@@ -17,6 +17,8 @@ const RECOVERED_MPS = 8;
 const SPIN_RATE_RAD_S = 1.4;
 const ALIGNED_ANGLE_RAD = Math.PI / 3;
 const SIDEWAYS_ANGLE_RAD = (5 * Math.PI) / 12;
+const NEAR_STOP_MAX_SPEED_MPS = 1.4;
+const NEAR_STOP_ANGLE_RAD = (35 * Math.PI) / 180;
 const SLIP_RATIO = 0.6;
 const MAX_DISPLAY_SECONDS = 99;
 
@@ -103,12 +105,16 @@ export class RejoinState {
         : 0;
     const displacedHeading = headingChange >= ALIGNED_ANGLE_RAD;
     const courseHeading = trackHeadingRad ?? this.heading;
+    const misalignmentThreshold =
+      dynamics !== null && dynamics.speed <= NEAR_STOP_MAX_SPEED_MPS
+        ? NEAR_STOP_ANGLE_RAD
+        : SIDEWAYS_ANGLE_RAD;
     const slowAndMisaligned =
       dynamics !== null &&
       dynamics.speed <= SLOW_SPIN_MAX_SPEED_MPS &&
       yaw !== null &&
       courseHeading !== null &&
-      angleBetween(yaw, courseHeading) >= SIDEWAYS_ANGLE_RAD;
+      angleBetween(yaw, courseHeading) >= misalignmentThreshold;
     const spinningInPlace = dynamics !== null && dynamics.speed < ROLLING_MPS;
     const spun =
       surface === 'OnTrack' &&

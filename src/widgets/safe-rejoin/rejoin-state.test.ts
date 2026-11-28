@@ -84,6 +84,24 @@ describe('rejoin incident state', () => {
     expect(state.status).toBeNull();
   });
 
+  it.each([
+    { speed: 0.000204, yawDeg: 54.84615, expected: 'hold' },
+    { speed: 4, yawDeg: 54.84615, expected: null },
+    { speed: 0, yawDeg: 34, expected: null },
+  ] as const)(
+    'evaluates a nose angle of $yawDeg degrees at $speed m/s',
+    ({ speed, yawDeg, expected }) => {
+      const state = new RejoinState();
+      observe(state, [0, 0.2, 0.4], {
+        surface: 'OnTrack',
+        fraction: 0.7053791,
+        trackHeadingRad: (13.57602 * Math.PI) / 180,
+        dynamics: { ...standing, speed, yaw: (yawDeg * Math.PI) / 180 },
+      });
+      expect(state.status).toBe(expected);
+    }
+  );
+
   it('uses the recorded track direction without a driving history', () => {
     const points = [
       { x: 4, y: 0, pct: 0.001 },
