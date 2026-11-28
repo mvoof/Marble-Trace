@@ -84,6 +84,9 @@
     "abs": {
       "description": "Ajuste de ABS do cockpit; o indicador acende quando o ABS está atuando."
     },
+    "safe-rejoin": {
+      "description": "Tráfego em aproximação e aviso de retorno após rodar ou sair da pista."
+    },
     "drs": {
       "description": "Estado do DRS: armado após o ponto de detecção, liberado na zona, aberto."
     },
@@ -457,6 +460,12 @@
       "showLevelDesc": "Mostra o ajuste de ABS do carro ao lado do selo. Desativado, somente o selo permanece.",
       "hideWhenCarHasNoAbs": "Ocultar em carros sem ajuste de ABS",
       "hideWhenCarHasNoAbsDesc": "Oculta o widget se o carro não tiver ajuste de ABS no cockpit. Desativado, o painel permanece mostrando --."
+    },
+    "safeRejoin": {
+      "minimumGapS": "Margem mínima (s)",
+      "minimumGapSDesc": "Tempo mínimo até o próximo carro chegar ao seu trecho da pista.",
+      "showTimer": "Exibir cronômetro",
+      "showTimerDesc": "HOLD indica quanto tempo esperar. CLEAR indica quanto tempo resta para começar a voltar à pista."
     },
     "drs": {
       "hideWhenCarHasNoDrs": "Ocultar em carros sem DRS",

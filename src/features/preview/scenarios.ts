@@ -23,6 +23,7 @@ import {
   mockPitTarget,
 } from './mocks/pit';
 import { mockFuel } from './mocks/fuel';
+import { seedSafeRejoin } from './safe-rejoin-seed';
 import { mockSafetyRating } from './mocks/safety-rating';
 import { respaceField, seedField } from './field-seed';
 import {
@@ -1108,6 +1109,16 @@ const WIDGET_SCENARIOS: PreviewScenario[] = [
       store.player.updateCarStatus(mockHybridCarStatus({ drs: 'Open' }));
       applyDynamics(store, { speed: 83, rpm: 11_200, gear: 8 });
     },
+  },
+  {
+    id: 'safe-rejoin-hold',
+    label: 'Safe Rejoin — approaching group',
+    apply: (store) => seedSafeRejoin(store, [1.5, 2.3, 3.1, 3.8]),
+  },
+  {
+    id: 'safe-rejoin-clear',
+    label: 'Safe Rejoin — open gap',
+    apply: (store) => seedSafeRejoin(store, [23]),
   },
   {
     id: 'engine-stalled',

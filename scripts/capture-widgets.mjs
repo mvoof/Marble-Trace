@@ -64,6 +64,8 @@ const SHOTS = {
   delta: ['DeltaWidget', 'default', { overhang: 320 }],
   'delta-best': ['DeltaWidget', 'best-lap'],
   drs: ['DrsWidget', 'open'],
+  'safe-rejoin': ['SafeRejoinWidget', 'hold'],
+  'safe-rejoin-clear': ['SafeRejoinWidget', 'clear'],
   engine: ['EnginePanelWidget', 'default'],
   'flat-flag': ['FlatFlagsWidget', 'showcase', { ground: false }],
   fuel: ['FuelWidget', 'showcase'],

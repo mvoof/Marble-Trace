@@ -15,6 +15,7 @@ import type { PlayerPositionStore } from '@entities/player/player-position.store
 import type { PlayerStore } from '@entities/player/player.store';
 import type { ReferenceLapStore } from '@entities/player/reference-lap.store';
 import type { SessionStore } from '@entities/session/session.store';
+import type { TrackMapWidgetStore } from '@entities/track/track-map.store';
 import type { UnitsStore } from '@entities/app-settings/units.store';
 
 /**
@@ -34,6 +35,7 @@ export interface WidgetCore {
   playerPosition: PlayerPositionStore;
   referenceLap: ReferenceLapStore;
   session: SessionStore;
+  trackMapWidget: TrackMapWidgetStore;
   units: UnitsStore;
   readonly startsWidgetStores: boolean;
 }

@@ -1241,6 +1241,33 @@
                     Ready
                   </button>
                 </div>
+                <div class="wg-setups" data-setups-for="safe-rejoin" hidden>
+                  <p class="wg-setups-label">Setup</p>
+                  <button
+                    type="button"
+                    class="wg-setup is-active"
+                    aria-pressed="true"
+                  >
+                    <img
+                      src="assets/widgets/safe-rejoin.png"
+                      alt=""
+                      hidden
+                      loading="lazy"
+                      decoding="async"
+                    />
+                    Hold
+                  </button>
+                  <button type="button" class="wg-setup" aria-pressed="false">
+                    <img
+                      src="assets/widgets/safe-rejoin-clear.png"
+                      alt=""
+                      hidden
+                      loading="lazy"
+                      decoding="async"
+                    />
+                    Clear
+                  </button>
+                </div>
                 <div
                   class="wg-setups"
                   data-setups-for="abs"
@@ -2752,6 +2779,28 @@
                   type="button"
                   class="wg-item"
                   aria-pressed="false"
+                  data-widget="safe-rejoin"
+                  data-desc-id="gw-desc-safe-rejoin"
+                  data-alt="Safe Rejoin iRacing overlay showing HOLD with an estimated wait and a count of approaching cars"
+                >
+                  <span class="wg-item-thumb">
+                    <img
+                      sizes="12rem"
+                      src="assets/widgets/safe-rejoin.png"
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </span>
+                  <span class="wg-item-name">Safe Rejoin</span>
+                  <span class="wg-item-count" aria-hidden="true">2</span>
+                </button>
+              </li>
+              <li data-wg-group="performance">
+                <button
+                  type="button"
+                  class="wg-item"
+                  aria-pressed="false"
                   data-widget="abs"
                   data-desc-id="gw-desc-abs"
                   data-alt="ABS iRacing overlay widget: in-car ABS setting with a badge lit while ABS is working"
@@ -3383,6 +3432,13 @@
                     <dd id="gw-desc-abs">
                       The in-car ABS setting, with a badge that lights while ABS
                       is working.
+                    </dd>
+                  </div>
+                  <div class="catalog-item">
+                    <dt>Safe Rejoin</dt>
+                    <dd id="gw-desc-safe-rejoin">
+                      HOLD or CLEAR after a spin or off-track, with a timer for
+                      the wait or the remaining window to start rejoining.
                     </dd>
                   </div>
                   <div class="catalog-item">

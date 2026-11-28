@@ -84,6 +84,9 @@
     "abs": {
       "description": "Réglage ABS du cockpit ; l’indicateur s’allume lorsque l’ABS fonctionne."
     },
+    "safe-rejoin": {
+      "description": "Aide au retour en piste après un tête-à-queue ou une sortie."
+    },
     "drs": {
       "description": "État du DRS : armé après le point de détection, disponible dans la zone, ouvert."
     },
@@ -457,6 +460,12 @@
       "showLevelDesc": "Afficher le réglage ABS de la voiture près du badge. Désactivé, seul le badge reste visible.",
       "hideWhenCarHasNoAbs": "Masquer si la voiture ne permet pas de régler l’ABS",
       "hideWhenCarHasNoAbsDesc": "Masquer le widget si la voiture n’a aucun réglage ABS dans le cockpit. Désactivé, la carte affiche --."
+    },
+    "safeRejoin": {
+      "minimumGapS": "Marge minimale (s)",
+      "minimumGapSDesc": "Temps minimum avant que la prochaine voiture atteigne votre portion de piste.",
+      "showTimer": "Afficher le chrono",
+      "showTimerDesc": "HOLD indique le temps d’attente. CLEAR indique combien de temps il reste pour commencer à revenir en piste."
     },
     "drs": {
       "hideWhenCarHasNoDrs": "Masquer si la voiture n’a pas de DRS",

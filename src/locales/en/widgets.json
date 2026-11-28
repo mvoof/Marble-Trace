@@ -84,6 +84,9 @@
     "abs": {
       "description": "ABS setting from the cockpit; the badge lights while ABS is working."
     },
+    "safe-rejoin": {
+      "description": "Approaching traffic and a rejoin cue after a spin or off-track."
+    },
     "drs": {
       "description": "DRS state: armed past the detection point, ready in the zone, open."
     },
@@ -916,6 +919,12 @@
       "showLevelDesc": "Draw the in-car ABS setting beside the badge. Off, only the badge is left.",
       "hideWhenCarHasNoAbs": "Hide on cars without ABS adjustment",
       "hideWhenCarHasNoAbsDesc": "Take the widget off the screen on a car with no ABS setting in the cockpit. Off, the plate stays and reads --."
+    },
+    "safeRejoin": {
+      "minimumGapS": "Minimum gap (s)",
+      "minimumGapSDesc": "Minimum time before the next approaching car reaches your part of the track.",
+      "showTimer": "Show timer",
+      "showTimerDesc": "On HOLD, shows how long to wait. On CLEAR, shows how long the window to start rejoining will stay open."
     },
     "drs": {
       "hideWhenCarHasNoDrs": "Hide on cars without DRS",

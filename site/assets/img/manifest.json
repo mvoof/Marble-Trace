@@ -1317,6 +1317,26 @@
       }
     ]
   },
+  "assets/widgets/safe-rejoin-clear.png": {
+    "width": 462,
+    "height": 144,
+    "variants": [
+      {
+        "width": 462,
+        "path": "assets/img/widgets/safe-rejoin-clear-462.webp"
+      }
+    ]
+  },
+  "assets/widgets/safe-rejoin.png": {
+    "width": 462,
+    "height": 144,
+    "variants": [
+      {
+        "width": 462,
+        "path": "assets/img/widgets/safe-rejoin-462.webp"
+      }
+    ]
+  },
   "assets/widgets/sector-matrix-behind.png": {
     "width": 990,
     "height": 528,

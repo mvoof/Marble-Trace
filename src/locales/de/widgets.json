@@ -84,6 +84,9 @@
     "abs": {
       "description": "ABS-Einstellung aus dem Cockpit; die Anzeige leuchtet bei aktivem ABS."
     },
+    "safe-rejoin": {
+      "description": "Sich nähernde Fahrzeuge und eine Rückkehrhilfe nach einem Dreher oder Ausritt."
+    },
     "drs": {
       "description": "DRS-Status: hinter dem Erkennungspunkt bereit, in der Zone freigegeben, offen."
     },
@@ -457,6 +460,12 @@
       "showLevelDesc": "ABS-Einstellung im Fahrzeug neben dem Abzeichen anzeigen. Aus: Nur das Abzeichen bleibt sichtbar.",
       "hideWhenCarHasNoAbs": "Bei Fahrzeugen ohne ABS-Einstellung ausblenden",
       "hideWhenCarHasNoAbsDesc": "Widget bei Fahrzeugen ohne ABS-Einstellung im Cockpit ausblenden. Aus: Anzeige bleibt und zeigt --."
+    },
+    "safeRejoin": {
+      "minimumGapS": "Mindestabstand (s)",
+      "minimumGapSDesc": "Mindestzeit, bis das nächste Fahrzeug deinen Streckenabschnitt erreicht.",
+      "showTimer": "Zeit anzeigen",
+      "showTimerDesc": "HOLD zeigt die Wartezeit. CLEAR zeigt, wie lange die Rückkehr noch begonnen werden kann."
     },
     "drs": {
       "hideWhenCarHasNoDrs": "Bei Fahrzeugen ohne DRS ausblenden",

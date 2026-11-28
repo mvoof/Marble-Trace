@@ -1,0 +1,218 @@
+import type {
+  CarDynamicsFrame,
+  TrackSurface,
+} from '@shared/contracts/generated/bindings';
+import {
+  validLapFraction,
+  wrappedLapDelta,
+  type RejoinTraffic,
+} from './rejoin-traffic';
+
+const SPIN_CONFIRM_S = 0.3;
+const RECOVERY_CONFIRM_S = 1;
+const MAX_SAMPLE_GAP_S = 0.5;
+const PROGRESS_FRESH_S = 0.25;
+const ROLLING_MPS = 5;
+const RECOVERED_MPS = 8;
+const SPIN_RATE_RAD_S = 1.4;
+const ALIGNED_ANGLE_RAD = Math.PI / 3;
+const SIDEWAYS_ANGLE_RAD = (5 * Math.PI) / 12;
+const SLIP_RATIO = 0.6;
+const MAX_DISPLAY_SECONDS = 99;
+
+export type RejoinStatus = 'hold' | 'clear';
+export const SLOW_SPIN_MAX_SPEED_MPS = 8;
+
+export interface RejoinSample {
+  nowS: number;
+  surface: TrackSurface | undefined;
+  fraction: number | undefined;
+  dynamics: CarDynamicsFrame | null;
+  trackHeadingRad?: number | null;
+}
+
+const angleBetween = (first: number, second: number) => {
+  const difference = first - second;
+
+  return Math.abs(Math.atan2(Math.sin(difference), Math.cos(difference)));
+};
+
+export class RejoinState {
+  status: RejoinStatus | null = null;
+
+  private lastSampleS: number | null = null;
+  private previousFraction: number | undefined;
+  private lastForwardProgressS: number | null = null;
+  private heading: number | null = null;
+  private spinSince: number | null = null;
+  private recoveredSince: number | null = null;
+  private rotating = false;
+  private sliding = false;
+
+  observe({
+    nowS,
+    surface,
+    fraction,
+    dynamics,
+    trackHeadingRad,
+  }: RejoinSample) {
+    if (
+      this.lastSampleS !== null &&
+      nowS - this.lastSampleS > MAX_SAMPLE_GAP_S
+    ) {
+      this.spinSince = null;
+      this.recoveredSince = null;
+      this.previousFraction = undefined;
+      this.lastForwardProgressS = null;
+      this.heading = null;
+
+      if (this.status !== null) {
+        this.status = 'hold';
+      }
+    }
+
+    this.lastSampleS = nowS;
+    const previousFraction = this.previousFraction;
+    this.previousFraction = fraction;
+    if (!validLapFraction(fraction)) {
+      this.lastForwardProgressS = null;
+    } else if (
+      validLapFraction(previousFraction) &&
+      previousFraction !== fraction
+    ) {
+      this.lastForwardProgressS =
+        wrappedLapDelta(previousFraction, fraction) > 0 ? nowS : null;
+    }
+
+    const forwardProgress =
+      this.lastForwardProgressS !== null &&
+      nowS - this.lastForwardProgressS <= PROGRESS_FRESH_S;
+    const yaw = dynamics?.yaw ?? null;
+    const forwardSpeed = dynamics?.velocity_x ?? 0;
+    const sidewaysSpeed = Math.abs(dynamics?.velocity_y ?? 0);
+    const yawRate = Math.abs(dynamics?.yaw_rate ?? 0);
+    this.rotating = yawRate >= SPIN_RATE_RAD_S;
+    this.sliding =
+      sidewaysSpeed > ROLLING_MPS &&
+      sidewaysSpeed > Math.abs(forwardSpeed) * SLIP_RATIO;
+
+    const offTrack = surface === 'OffTrack';
+    const headingChange =
+      yaw !== null && this.heading !== null
+        ? angleBetween(yaw, this.heading)
+        : 0;
+    const displacedHeading = headingChange >= ALIGNED_ANGLE_RAD;
+    const courseHeading = trackHeadingRad ?? this.heading;
+    const slowAndMisaligned =
+      dynamics !== null &&
+      dynamics.speed <= SLOW_SPIN_MAX_SPEED_MPS &&
+      yaw !== null &&
+      courseHeading !== null &&
+      angleBetween(yaw, courseHeading) >= SIDEWAYS_ANGLE_RAD;
+    const spinningInPlace = dynamics !== null && dynamics.speed < ROLLING_MPS;
+    const spun =
+      surface === 'OnTrack' &&
+      (slowAndMisaligned ||
+        (this.rotating &&
+          (this.sliding || displacedHeading || spinningInPlace)) ||
+        (this.spinSince !== null &&
+          displacedHeading &&
+          forwardSpeed < RECOVERED_MPS));
+    this.spinSince = spun ? (this.spinSince ?? nowS) : null;
+
+    if (this.status === null) {
+      if (
+        offTrack ||
+        (this.spinSince !== null && nowS - this.spinSince >= SPIN_CONFIRM_S)
+      ) {
+        this.status = 'hold';
+      } else if (
+        yaw !== null &&
+        surface === 'OnTrack' &&
+        forwardProgress &&
+        forwardSpeed >= RECOVERED_MPS &&
+        !this.rotating &&
+        !this.sliding &&
+        !spun
+      ) {
+        this.heading = yaw;
+      }
+
+      return;
+    }
+
+    // Sustained forward lap progress also works in a corner where the heading
+    // at the point of re-entry differs from the one we saw before the spin.
+    const recovered =
+      surface === 'OnTrack' &&
+      forwardProgress &&
+      forwardSpeed >= RECOVERED_MPS &&
+      !this.rotating &&
+      !this.sliding;
+    this.recoveredSince = recovered ? (this.recoveredSince ?? nowS) : null;
+
+    if (
+      this.recoveredSince !== null &&
+      nowS - this.recoveredSince >= RECOVERY_CONFIRM_S
+    ) {
+      this.status = null;
+      this.heading = yaw;
+      this.spinSince = null;
+      this.recoveredSince = null;
+    }
+  }
+
+  checkTraffic(
+    minimumGapS: number,
+    traffic: RejoinTraffic,
+    hasMotionData: boolean
+  ) {
+    const { arrivalS, nearby, uncertain } = traffic;
+    const danger =
+      this.rotating || this.sliding || !hasMotionData || nearby || uncertain;
+
+    if (danger || (arrivalS !== null && arrivalS <= minimumGapS)) {
+      this.status = 'hold';
+
+      return;
+    }
+
+    this.status = 'clear';
+  }
+
+  countdownS(traffic: RejoinTraffic, hasMotionData: boolean) {
+    if (this.status === 'clear') {
+      return traffic.windowRemainingS;
+    }
+
+    if (
+      this.status !== 'hold' ||
+      !hasMotionData ||
+      this.rotating ||
+      this.sliding
+    ) {
+      return null;
+    }
+
+    return traffic.waitForGapS;
+  }
+}
+
+export const formatRejoinCountdown = (
+  seconds: number | null,
+  status: RejoinStatus | null
+) => {
+  if (seconds === null || status === null || seconds <= 0) {
+    return '';
+  }
+
+  if (seconds > MAX_DISPLAY_SECONDS) {
+    return `${MAX_DISPLAY_SECONDS}+\u00a0s`;
+  }
+
+  const precision = seconds < 10 ? 10 : 1;
+  const round = status === 'hold' ? Math.ceil : Math.floor;
+  const display = round(seconds * precision) / precision;
+
+  return `${display.toFixed(display < 10 ? 1 : 0)}\u00a0s`;
+};

@@ -71,7 +71,7 @@ Every widget opens on a grid of live miniatures. A widget's page shows its previ
 
 Every widget is independently positioned, resized, and styled — drag it anywhere on screen, scale it to taste, adjust opacity so it never blocks your view. Each one ships with its own set of options: toggle individual data fields, switch layouts, pick colours, set visibility rules. You only see what you actually need, exactly where you want it.
 
-- **Driving HUD** — [Race Dash](#race-dash) · [Invisible Dash](#invisible-dash) · [RPM Lights](#rpm-lights) · [Engine Panel](#engine-panel) · [Battery](#battery) · [DRS](#drs) · [ABS](#abs) · [Input Trace](#input-trace) · [G-Meter](#g-meter) · [Coach](#coach)
+- **Driving HUD** — [Race Dash](#race-dash) · [Invisible Dash](#invisible-dash) · [RPM Lights](#rpm-lights) · [Engine Panel](#engine-panel) · [Battery](#battery) · [DRS](#drs) · [ABS](#abs) · [Safe Rejoin](#safe-rejoin) · [Input Trace](#input-trace) · [G-Meter](#g-meter) · [Coach](#coach)
 - **Timing & Standings** — [Standings](#standings) · [Relative](#relative) · [Relative Map](#relative-map) · [Delta](#delta) · [Sector Matrix](#sector-matrix) · [Lap Log](#lap-log) · [Timer](#timer)
 - **Awareness** — [Track Map](#track-map) · [Proximity Radar](#proximity-radar) · [Radar Bar](#radar-bar) · [Radio](#radio) · [Crew Radio](#crew-radio) · [Close Battle](#close-battle) · [Wheel to Wheel](#wheel-to-wheel) · [Flags (LED/Flat)](#flags-led--flat)
 - **Car & Session** — [Pit Service](#pit-service) · [Pit Line](#pit-line) · [Fuel](#fuel) · [Weather](#weather) · [Incident Tracker](#incident-tracker)
@@ -136,6 +136,12 @@ The ABS setting from the cockpit, 0 to 12, beside a badge that lights yellow whi
 <img src="site/assets/widgets/abs.png" alt="ABS" width="150">
 
 ---
+
+### Safe Rejoin
+
+After a spin or when the car goes off track, Safe Rejoin shows HOLD or CLEAR. The optional timer estimates how long to wait on HOLD and how long you have to start rejoining on CLEAR. A count shows how many approaching cars must pass before the first usable gap. The minimum gap is 2 seconds by default and can be set from 1 to 5 seconds.
+
+<img src="site/assets/widgets/safe-rejoin.png" alt="Safe Rejoin showing HOLD" width="154"> <img src="site/assets/widgets/safe-rejoin-clear.png" alt="Safe Rejoin showing CLEAR" width="154">
 
 ### Input Trace
 

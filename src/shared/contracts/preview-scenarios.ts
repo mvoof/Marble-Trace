@@ -71,6 +71,8 @@ export type PreviewScenarioId =
   | 'drs-armed'
   | 'drs-ready'
   | 'drs-open'
+  | 'safe-rejoin-hold'
+  | 'safe-rejoin-clear'
   | 'timer-final-minute'
   | 'timer-lap-limited'
   // Session-wide moments. Composed from the same domain builders, but scoped to
