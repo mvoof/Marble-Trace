@@ -1,10 +1,20 @@
 import type {
   CarIdxFrame,
   RelativeFrame,
+  SpotterState,
 } from '@shared/contracts/generated/bindings';
 
 const NEARBY_DISTANCE_M = 25;
 const MAX_APPROACH_SPEED_MPS = 150;
+const SPOTTER_CAR_COUNT: Record<SpotterState, number> = {
+  off: 0,
+  clear: 0,
+  carLeft: 1,
+  carRight: 1,
+  carLeftRight: 2,
+  twoCarsLeft: 2,
+  twoCarsRight: 2,
+};
 
 export type RejoinTraffic = {
   arrivalS: number | null;
@@ -55,10 +65,10 @@ export const estimateRejoinTraffic = (
     arrivalS: number;
     startsBlockingS: number;
   }[] = [];
-  const spotterNearby =
-    cars.spotter !== null && cars.spotter !== 'off' && cars.spotter !== 'clear';
-  let nearby = spotterNearby;
-  let trackedNearby = false;
+  const spotterCars =
+    cars.spotter === null ? 0 : SPOTTER_CAR_COUNT[cars.spotter];
+  let nearby = spotterCars > 0;
+  let trackedNearby = 0;
   let unknownDeparture = false;
   let uncertain = relative?.playerCarIdx !== playerIdx;
   let unknownArrivalLowerBoundS: number | null = null;
@@ -85,18 +95,24 @@ export const estimateRejoinTraffic = (
       continue;
     }
 
-    const distanceM = wrappedLapDelta(fraction, playerFraction) * trackLengthM;
+    const signedDistanceM =
+      wrappedLapDelta(fraction, playerFraction) * trackLengthM;
+    const speed = speeds.get(carIdx);
+    const speedKnown = speed != null && Number.isFinite(speed);
 
-    if (distanceM < 0) {
+    // A car just ahead has passed this rejoin point. Farther ahead, the
+    // remaining forward arc can still be short on a small oval.
+    if (signedDistanceM < 0 && signedDistanceM >= -NEARBY_DISTANCE_M) {
+      unknownDeparture ||= spotterCars > 0 && (!speedKnown || speed <= 0);
       continue;
     }
 
+    const distanceM =
+      signedDistanceM < 0 ? trackLengthM + signedDistanceM : signedDistanceM;
     const carNearby = distanceM <= NEARBY_DISTANCE_M;
     nearby ||= carNearby;
 
-    const speed = speeds.get(carIdx);
-
-    if (speed == null || !Number.isFinite(speed)) {
+    if (!speedKnown) {
       const soonestArrivalS = distanceM / MAX_APPROACH_SPEED_MPS;
       uncertain ||= soonestArrivalS <= minimumGapS;
       unknownArrivalLowerBoundS = Math.min(
@@ -112,7 +128,9 @@ export const estimateRejoinTraffic = (
       continue;
     }
 
-    trackedNearby ||= carNearby;
+    if (carNearby) {
+      trackedNearby += 1;
+    }
     const carArrivalS = distanceM / speed;
     const zoneEntryS = (distanceM - NEARBY_DISTANCE_M) / speed;
     const holdBeginsS = Math.min(carArrivalS - minimumGapS, zoneEntryS);
@@ -149,7 +167,7 @@ export const estimateRejoinTraffic = (
     !uncertain &&
     !unknownDeparture &&
     !unknownCouldExtendWait &&
-    (!spotterNearby || trackedNearby);
+    spotterCars <= trackedNearby;
   const unknownCouldCloseWindow =
     unknownArrivalLowerBoundS !== null &&
     windowRemainingS !== null &&

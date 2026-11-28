@@ -138,13 +138,9 @@ export class SafeRejoinWidgetStore implements SelfHidingWidgetStore {
             trackLengthM,
             minimumGapS
           );
-          const hasMotionData =
-            dynamics?.yaw_rate != null &&
-            dynamics.velocity_x !== null &&
-            dynamics.velocity_y !== null;
-          this.state.checkTraffic(minimumGapS, traffic, hasMotionData);
+          this.state.checkTraffic(minimumGapS, traffic);
           this.timerText = formatRejoinCountdown(
-            this.state.countdownS(traffic, hasMotionData),
+            this.state.countdownS(traffic),
             this.state.status
           );
           this.groupText =

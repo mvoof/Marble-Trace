@@ -161,6 +161,65 @@ describe('rejoin incident state', () => {
     expect(state.status).toBeNull();
   });
 
+  it('keeps the learned heading current through a slow turn', () => {
+    const state = new RejoinState();
+    const onTrack = { ...offTrack, surface: 'OnTrack' } as const;
+    observe(state, [0], { ...onTrack, dynamics: rolling });
+    observe(state, [0.1], { ...onTrack, fraction: 0.501, dynamics: rolling });
+
+    for (let sample = 0; sample <= 16; sample += 1) {
+      observe(state, [0.2 + sample / 10], {
+        ...onTrack,
+        fraction: 0.502 + sample / 10000,
+        dynamics: {
+          ...standing,
+          yaw: sample * 0.12,
+          yaw_rate: 1.2,
+          speed: 4,
+          velocity_x: 4,
+        },
+      });
+    }
+
+    observe(state, [2, 2.2, 2.4], {
+      ...onTrack,
+      fraction: 0.5036,
+      dynamics: { ...standing, yaw: 1.92 },
+    });
+    expect(state.status).toBeNull();
+  });
+
+  it.each(['yaw_rate', 'velocity_y'] as const)(
+    'requires a fresh second of recovery after missing %s',
+    (field) => {
+      const state = new RejoinState();
+      observe(state, [0], offTrack);
+      state.checkTraffic(2, quietTraffic);
+      const drive = (nowS: number, dynamics: typeof rolling) =>
+        state.observe({
+          nowS,
+          surface: 'OnTrack',
+          fraction: 0.5 + nowS / 100,
+          dynamics,
+        });
+
+      for (const nowS of [0.2, 0.4, 0.6, 0.8]) {
+        drive(nowS, rolling);
+      }
+
+      drive(1, { ...rolling, [field]: null });
+      state.checkTraffic(2, quietTraffic);
+      expect(state.status).toBe('hold');
+      for (const nowS of [1.2, 1.4, 1.6, 1.8, 2]) {
+        drive(nowS, rolling);
+      }
+
+      expect(state.status).toBe('hold');
+      drive(2.2, rolling);
+      expect(state.status).toBeNull();
+    }
+  );
+
   it('detects a spin on the racing surface and waits for sustained forward progress', () => {
     const state = new RejoinState();
     const onTrack = { ...offTrack, surface: 'OnTrack' } as const;
@@ -190,30 +249,26 @@ describe('rejoin incident state', () => {
     const state = new RejoinState();
     observe(state, [0], offTrack);
     const minimumGapS = 2;
-    state.checkTraffic(minimumGapS, nearbyTraffic, true);
+    state.checkTraffic(minimumGapS, nearbyTraffic);
     expect(state.status).toBe('hold');
 
-    state.checkTraffic(minimumGapS, { ...quietTraffic, arrivalS: 2.01 }, true);
+    state.checkTraffic(minimumGapS, { ...quietTraffic, arrivalS: 2.01 });
     expect(state.status).toBe('clear');
-    state.checkTraffic(minimumGapS, { ...quietTraffic, arrivalS: 2 }, true);
+    state.checkTraffic(minimumGapS, { ...quietTraffic, arrivalS: 2 });
     expect(state.status).toBe('hold');
-    state.checkTraffic(minimumGapS, quietTraffic, true);
+    state.checkTraffic(minimumGapS, quietTraffic);
     expect(state.status).toBe('clear');
   });
 
-  it.each([
-    [nearbyTraffic, true],
-    [{ ...quietTraffic, uncertain: true }, true],
-    [quietTraffic, false],
-  ])(
-    'holds after clearance when traffic or motion data disallows re-entry',
-    (traffic, hasMotionData) => {
+  it.each([nearbyTraffic, { ...quietTraffic, uncertain: true }])(
+    'holds after clearance when traffic disallows re-entry',
+    (traffic) => {
       const state = new RejoinState();
       observe(state, [0], offTrack);
-      state.checkTraffic(2, quietTraffic, true);
+      state.checkTraffic(2, quietTraffic);
       expect(state.status).toBe('clear');
 
-      state.checkTraffic(2, traffic, hasMotionData);
+      state.checkTraffic(2, traffic);
       expect(state.status).toBe('hold');
     }
   );
@@ -222,13 +277,13 @@ describe('rejoin incident state', () => {
     const state = new RejoinState();
     observe(state, [0], offTrack);
     const blocked = { ...quietTraffic, arrivalS: 1, waitForGapS: 7.4 };
-    state.checkTraffic(2, blocked, true);
-    expect(state.countdownS(blocked, true)).toBe(7.4);
+    state.checkTraffic(2, blocked);
+    expect(state.countdownS(blocked)).toBe(7.4);
 
     const opening = { ...quietTraffic, arrivalS: 8, windowRemainingS: 6 };
-    state.checkTraffic(2, opening, true);
-    expect(state.countdownS(opening, true)).toBe(6);
-    expect(state.countdownS(quietTraffic, true)).toBeNull();
+    state.checkTraffic(2, opening);
+    expect(state.countdownS(opening)).toBe(6);
+    expect(state.countdownS(quietTraffic)).toBeNull();
   });
 
   it('rounds the hold estimate up and the clear window down', () => {
@@ -267,6 +322,25 @@ describe('traffic arrival at the rejoin location', () => {
     expect(traffic.arrivalS).toBeCloseTo(5);
     expect(traffic.nearby).toBe(false);
     expect(traffic.uncertain).toBe(false);
+  });
+
+  it('counts a longer forward arc on a short track and skips the car that just passed', () => {
+    const traffic = estimateRejoinTraffic(
+      { ...cars, car_idx_lap_dist_pct: [0.1, 0.45, -1, 0.12] },
+      {
+        ...relative,
+        entries: [
+          { ...relative.entries[0], speed: 35 },
+          { ...relative.entries[2], speed: 100 },
+        ],
+      },
+      0,
+      0.1,
+      100,
+      2
+    );
+    expect(traffic.arrivalS).toBeCloseTo(65 / 35);
+    expect(traffic.groupSize).toBe(1);
   });
 
   it('keeps an approaching car with missing speed uncertain', () => {
@@ -335,7 +409,7 @@ describe('traffic arrival at the rejoin location', () => {
     );
     const state = new RejoinState();
     observe(state, [0], offTrack);
-    state.checkTraffic(2, traffic, true);
+    state.checkTraffic(2, traffic);
     expect(state.status).toBe('clear');
     expect(traffic.nearby).toBe(false);
     expect(traffic.waitForGapS).toBe(0);
@@ -358,5 +432,63 @@ describe('traffic arrival at the rejoin location', () => {
     expect(traffic.nearby).toBe(true);
     expect(traffic.waitForGapS).toBeNull();
     expect(traffic.groupSize).toBe(0);
+  });
+
+  it('clears the estimate if the spotter can refer to a stopped car just ahead', () => {
+    const field = { ...cars, car_idx_lap_dist_pct: [0.02, 0.015, 0.01, 0.025] };
+    const stoppedAhead = {
+      ...relative,
+      entries: [relative.entries[0], { ...relative.entries[2], speed: 0 }],
+    };
+    const alongside = estimateRejoinTraffic(
+      { ...field, spotter: 'carLeft' },
+      stoppedAhead,
+      0,
+      0.02,
+      trackLengthM,
+      2
+    );
+    expect(alongside.waitForGapS).toBeNull();
+    expect(alongside.groupSize).toBe(0);
+
+    const unblocked = estimateRejoinTraffic(
+      field,
+      stoppedAhead,
+      0,
+      0.02,
+      trackLengthM,
+      2
+    );
+    expect(unblocked.waitForGapS).toBeCloseTo(0.5);
+    expect(unblocked.groupSize).toBe(1);
+  });
+
+  it('requires tracked traffic for every spotter blocker', () => {
+    const field = {
+      ...cars,
+      car_idx_lap_dist_pct: [0.02, 0.015, 0.01, -1],
+      car_idx_track_surface: ['OffTrack', 'OnTrack', 'OnTrack', 'NotInWorld'],
+    } satisfies CarIdxFrame;
+    const unmatched = estimateRejoinTraffic(
+      { ...field, spotter: 'carLeftRight' },
+      relative,
+      0,
+      0.02,
+      trackLengthM,
+      2
+    );
+    expect(unmatched.waitForGapS).toBeNull();
+    expect(unmatched.groupSize).toBe(0);
+
+    const matched = estimateRejoinTraffic(
+      { ...field, spotter: 'carLeft' },
+      relative,
+      0,
+      0.02,
+      trackLengthM,
+      2
+    );
+    expect(matched.waitForGapS).toBeCloseTo(0.5);
+    expect(matched.groupSize).toBe(1);
   });
 });

@@ -12,6 +12,7 @@ const SPIN_CONFIRM_S = 0.3;
 const RECOVERY_CONFIRM_S = 1;
 const MAX_SAMPLE_GAP_S = 0.5;
 const PROGRESS_FRESH_S = 0.25;
+const TRACKING_SPEED_MPS = 0.5;
 const ROLLING_MPS = 5;
 const RECOVERED_MPS = 8;
 const SPIN_RATE_RAD_S = 1.4;
@@ -50,6 +51,7 @@ export class RejoinState {
   private recoveredSince: number | null = null;
   private rotating = false;
   private sliding = false;
+  private hasMotionData = false;
 
   observe({
     nowS,
@@ -76,27 +78,41 @@ export class RejoinState {
     this.lastSampleS = nowS;
     const previousFraction = this.previousFraction;
     this.previousFraction = fraction;
+    let advanced = false;
     if (!validLapFraction(fraction)) {
       this.lastForwardProgressS = null;
     } else if (
       validLapFraction(previousFraction) &&
       previousFraction !== fraction
     ) {
-      this.lastForwardProgressS =
-        wrappedLapDelta(previousFraction, fraction) > 0 ? nowS : null;
+      advanced = wrappedLapDelta(previousFraction, fraction) > 0;
+      this.lastForwardProgressS = advanced ? nowS : null;
     }
 
     const forwardProgress =
       this.lastForwardProgressS !== null &&
       nowS - this.lastForwardProgressS <= PROGRESS_FRESH_S;
     const yaw = dynamics?.yaw ?? null;
-    const forwardSpeed = dynamics?.velocity_x ?? 0;
-    const sidewaysSpeed = Math.abs(dynamics?.velocity_y ?? 0);
-    const yawRate = Math.abs(dynamics?.yaw_rate ?? 0);
-    this.rotating = yawRate >= SPIN_RATE_RAD_S;
+    const forwardSpeed = dynamics?.velocity_x ?? null;
+    const lateralVelocity = dynamics?.velocity_y ?? null;
+    const yawRate = dynamics?.yaw_rate ?? null;
+    this.hasMotionData =
+      Number.isFinite(forwardSpeed) &&
+      Number.isFinite(lateralVelocity) &&
+      Number.isFinite(yawRate);
+    this.rotating = yawRate !== null && Math.abs(yawRate) >= SPIN_RATE_RAD_S;
     this.sliding =
-      sidewaysSpeed > ROLLING_MPS &&
-      sidewaysSpeed > Math.abs(forwardSpeed) * SLIP_RATIO;
+      lateralVelocity !== null &&
+      forwardSpeed !== null &&
+      Math.abs(lateralVelocity) >
+        Math.max(ROLLING_MPS, Math.abs(forwardSpeed) * SLIP_RATIO);
+    const canTrackCourse =
+      advanced &&
+      this.hasMotionData &&
+      forwardSpeed !== null &&
+      forwardSpeed >= TRACKING_SPEED_MPS &&
+      !this.rotating &&
+      !this.sliding;
 
     const offTrack = surface === 'OffTrack';
     const headingChange =
@@ -104,7 +120,8 @@ export class RejoinState {
         ? angleBetween(yaw, this.heading)
         : 0;
     const displacedHeading = headingChange >= ALIGNED_ANGLE_RAD;
-    const courseHeading = trackHeadingRad ?? this.heading;
+    const courseHeading =
+      trackHeadingRad ?? (canTrackCourse ? null : this.heading);
     const misalignmentThreshold =
       dynamics !== null && dynamics.speed <= NEAR_STOP_MAX_SPEED_MPS
         ? NEAR_STOP_ANGLE_RAD
@@ -123,6 +140,7 @@ export class RejoinState {
           (this.sliding || displacedHeading || spinningInPlace)) ||
         (this.spinSince !== null &&
           displacedHeading &&
+          forwardSpeed !== null &&
           forwardSpeed < RECOVERED_MPS));
     this.spinSince = spun ? (this.spinSince ?? nowS) : null;
 
@@ -135,14 +153,18 @@ export class RejoinState {
       } else if (
         yaw !== null &&
         surface === 'OnTrack' &&
-        forwardProgress &&
-        forwardSpeed >= RECOVERED_MPS &&
-        !this.rotating &&
-        !this.sliding &&
+        canTrackCourse &&
         !spun
       ) {
         this.heading = yaw;
       }
+
+      return;
+    }
+
+    if (!this.hasMotionData) {
+      this.status = 'hold';
+      this.recoveredSince = null;
 
       return;
     }
@@ -152,6 +174,7 @@ export class RejoinState {
     const recovered =
       surface === 'OnTrack' &&
       forwardProgress &&
+      forwardSpeed !== null &&
       forwardSpeed >= RECOVERED_MPS &&
       !this.rotating &&
       !this.sliding;
@@ -168,14 +191,14 @@ export class RejoinState {
     }
   }
 
-  checkTraffic(
-    minimumGapS: number,
-    traffic: RejoinTraffic,
-    hasMotionData: boolean
-  ) {
+  checkTraffic(minimumGapS: number, traffic: RejoinTraffic) {
     const { arrivalS, nearby, uncertain } = traffic;
     const danger =
-      this.rotating || this.sliding || !hasMotionData || nearby || uncertain;
+      this.rotating ||
+      this.sliding ||
+      !this.hasMotionData ||
+      nearby ||
+      uncertain;
 
     if (danger || (arrivalS !== null && arrivalS <= minimumGapS)) {
       this.status = 'hold';
@@ -186,14 +209,14 @@ export class RejoinState {
     this.status = 'clear';
   }
 
-  countdownS(traffic: RejoinTraffic, hasMotionData: boolean) {
+  countdownS(traffic: RejoinTraffic) {
     if (this.status === 'clear') {
       return traffic.windowRemainingS;
     }
 
     if (
       this.status !== 'hold' ||
-      !hasMotionData ||
+      !this.hasMotionData ||
       this.rotating ||
       this.sliding
     ) {
