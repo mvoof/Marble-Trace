@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Relative — Speed Column:** Turn on Speed to see how fast nearby cars are going in km/h or mph. It starts after Gap and can be dragged to another position. Hide the unit labels for a narrower column.
 - **Application Updates — Download Progress:** See how much of the update has downloaded in the banner and in Settings → Updates. A progress bar shows the downloaded and total size when the server provides it. If the total is unknown, a spinner appears alongside the amount received.
 - **Standings — ±iR Forecast:** Choose **Driver** to see each driver's projected change, or **You** to see how your iRating would change if you finished at that position in your class.
+- **Safe Rejoin:** A compact HOLD/CLEAR widget for getting back on track after a spin or an off-track. Set the gap you need and optionally see how long to wait, how many cars to let pass, or how much time you have to start rejoining.
 
 ### Changed
 

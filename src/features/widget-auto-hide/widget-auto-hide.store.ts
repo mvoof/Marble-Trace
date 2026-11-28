@@ -137,6 +137,7 @@ export class WidgetAutoHideStore {
     // which exists for as long as the instance is mounted, hidden or not.
     if (
       widgetType === 'wheel-to-wheel' ||
+      widgetType === 'safe-rejoin' ||
       widgetType === 'radio' ||
       widgetType === 'crew-radio'
     ) {

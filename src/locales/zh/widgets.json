@@ -84,6 +84,9 @@
     "abs": {
       "description": "座舱中的 ABS 档位；ABS 介入时标牌亮起。"
     },
+    "safe-rejoin": {
+      "description": "在打转或驶出赛道后，显示接近的车辆和重返赛道提示。"
+    },
     "drs": {
       "description": "DRS 状态：通过检测点后待命、进入区域后可用、已开启。"
     },
@@ -916,6 +919,12 @@
       "showLevelDesc": "在标牌旁显示座舱 ABS 设置。关闭时只保留标牌。",
       "hideWhenCarHasNoAbs": "在无 ABS 调节的车上隐藏",
       "hideWhenCarHasNoAbsDesc": "在座舱内没有 ABS 设置的车上将小部件移出屏幕。关闭时，面板保留并显示 --。"
+    },
+    "safeRejoin": {
+      "minimumGapS": "最小间隔（秒）",
+      "minimumGapSDesc": "下一辆车到达你所在赛道路段前所需的最短时间。",
+      "showTimer": "显示计时",
+      "showTimerDesc": "HOLD 显示还要等待多久，CLEAR 显示还剩多少时间可以开始重返赛道。"
     },
     "drs": {
       "hideWhenCarHasNoDrs": "在无 DRS 的赛车上隐藏",

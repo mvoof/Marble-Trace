@@ -166,7 +166,10 @@
       updateScale();
       shot.srcset = img.getAttribute('srcset') || '';
       shot.src = img.getAttribute('src') || '';
-      shot.alt = activeItem.getAttribute('data-alt') || '';
+      shot.alt =
+        img.getAttribute('data-alt') ||
+        activeItem.getAttribute('data-alt') ||
+        '';
     };
 
     const showSetup = (setup, animate = true) => {

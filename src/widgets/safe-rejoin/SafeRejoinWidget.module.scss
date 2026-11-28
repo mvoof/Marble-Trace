@@ -1,0 +1,58 @@
+.root {
+  --rejoin-accent: #{$race-red};
+
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  padding: sp(xxs);
+  font-family: $font-widget;
+}
+
+.clear {
+  --rejoin-accent: #{$race-green};
+}
+
+.badge {
+  position: relative;
+  flex: 0 0 ws(85);
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding-left: sp(xs);
+  border-radius: radius(md) 0 0 radius(md);
+  clip-path: polygon(0 0, 100% 0, calc(100% - #{ws(9)}) 100%, 0 100%);
+  background: var(--rejoin-accent);
+  color: $widget-text-on-accent;
+  font-size: fs(md);
+  font-weight: 700;
+  font-style: italic;
+  line-height: 1;
+}
+
+.badgeAlone {
+  flex: 1 1 auto;
+  justify-content: center;
+  padding-left: 0;
+  border-radius: radius(md);
+  clip-path: none;
+}
+
+.timer {
+  flex: 1 1 auto;
+  padding-inline: sp(xxs) sp(xs);
+  color: $widget-text-primary;
+  font-family: $font-mono;
+  font-size: fs(xs);
+  font-weight: 700;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.group {
+  position: absolute;
+  right: ws(13);
+  font-family: $font-mono;
+  font-size: fs(xxs);
+  font-style: normal;
+}

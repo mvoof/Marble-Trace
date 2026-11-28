@@ -84,6 +84,9 @@
     "abs": {
       "description": "Nivel de ABS de la cabina; la placa se ilumina mientras el ABS actúa."
     },
+    "safe-rejoin": {
+      "description": "Tráfico que se acerca y aviso para volver a pista tras un trompo o una salida."
+    },
     "drs": {
       "description": "Estado del DRS: armado tras la detección, listo en la zona, abierto."
     },
@@ -916,6 +919,12 @@
       "showLevelDesc": "Muestra el ajuste de ABS de la cabina junto a la placa. Desactivado, solo queda la placa.",
       "hideWhenCarHasNoAbs": "Ocultar en coches sin ajuste de ABS",
       "hideWhenCarHasNoAbsDesc": "Quita el widget de la pantalla en un coche sin ajuste de ABS en la cabina. Desactivado, la placa se queda y muestra --."
+    },
+    "safeRejoin": {
+      "minimumGapS": "Margen mínimo (s)",
+      "minimumGapSDesc": "Tiempo mínimo antes de que el siguiente coche llegue a tu tramo de pista.",
+      "showTimer": "Mostrar temporizador",
+      "showTimerDesc": "En HOLD indica cuánto esperar. En CLEAR indica cuánto tiempo queda para iniciar la reincorporación."
     },
     "drs": {
       "hideWhenCarHasNoDrs": "Ocultar en coches sin DRS",
