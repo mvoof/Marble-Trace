@@ -25,9 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **Standings and Relative — Position Color:** The setting description now says it changes the color of your position number.
-- **Standings:** Keep positions, gaps and iRating estimates in sync during overtakes, retain classified cars when live telemetry drops, and clear the lap delta on untimed laps.
-- **Standings — Official Positions:** At the start of a race, a driver who crosses the line can take their published place even if another driver's starting slot still holds it.
+- **Standings and Relative — Position Color:** Corrected a setting description that said it also changed the color of your car number.
+- **Standings:** Fixed positions, gaps and iRating estimates falling out of sync during overtakes, classified cars disappearing when live telemetry dropped, and stale lap deltas appearing on untimed laps.
+- **Standings — Official Positions:** Fixed duplicate positions at race starts when one driver's published race position matched another driver's starting grid slot.
+- **Track Map — Incident Outlines:** Fixed an issue where incident outlines could disappear, especially when following the player, or appear shorter than the same incidents shown with a fill.
 
 ## [0.29.0] — 2026-11-19
 

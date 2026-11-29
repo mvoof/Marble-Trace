@@ -8,6 +8,7 @@ import type { TrackMapWidgetSettings } from '../../settings-schema';
 
 interface FlagZonesProps {
   svgPath: string;
+  trackViewBox: string;
   pathLength: number;
   strokeWidth: number;
 }
@@ -18,7 +19,7 @@ interface FlagZonesProps {
  * own settings instead of arriving as three more props.
  */
 export const FlagZones = observer(
-  ({ svgPath, pathLength, strokeWidth }: FlagZonesProps) => {
+  ({ svgPath, trackViewBox, pathLength, strokeWidth }: FlagZonesProps) => {
     const incidentsStore = useIncidentsWidgetStore();
 
     const settings = useWidgetSettings<TrackMapWidgetSettings>('track-map');
@@ -31,6 +32,7 @@ export const FlagZones = observer(
       <FlagZoneStripes
         zones={incidentsStore.zones}
         svgPath={svgPath}
+        trackViewBox={trackViewBox}
         pathLength={pathLength}
         strokeWidth={strokeWidth}
         blink={settings.blinkIncidentZones}
