@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.30.0] — 2026-11-29
+
 ### Added
 
 - **Relative — Session Header and Footer:** See session type, driver count, SOF, laps and time above the table, with temperatures, track wetness, pit stops, incidents and penalties below. Relative and Standings now share controls for individual items and separate chip styles for each bar. Turn off all items in a bar to hide it.
