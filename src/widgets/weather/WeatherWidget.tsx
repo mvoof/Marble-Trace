@@ -23,7 +23,9 @@ const TALL_MIN_WIDTH = 80;
 export const WeatherWidget = observer(() => {
   const {
     horizontal,
+    showAirTemp,
     showCompass,
+    showConditions,
     showForecast,
     showTrackTemp,
     showHumidity,
@@ -41,6 +43,9 @@ export const WeatherWidget = observer(() => {
   ].filter(Boolean).length;
   const hasStats = statsCount > 0;
   const hasNarrowStats = statsCount <= MAX_CELLS_IN_ONE_COLUMN;
+  const hasCurrentWeather = showConditions || showAirTemp;
+  const hasHorizontalTop = showCompass || hasCurrentWeather;
+  const hasContentBelowTop = showForecast || (showCompass && hasStats);
 
   if (horizontal) {
     return (
@@ -50,34 +55,35 @@ export const WeatherWidget = observer(() => {
           beside the conditions instead of keeping a row of their own, which
           takes the widget's whole lower band away.
         */}
-        <div
-          className={cx(
-            styles.horizontalTop,
-            showCompass ? '' : styles.horizontalTopFlush,
-            // Nothing below it to divide from: no cells row, no forecast.
-            !showCompass && !showForecast ? styles.horizontalTopLast : ''
-          )}
-        >
-          {showCompass && (
-            <div className={styles.compassSlot}>
-              <WindCompass horizontal />
-            </div>
-          )}
+        {hasHorizontalTop && (
+          <div
+            className={cx(
+              styles.horizontalTop,
+              showCompass ? '' : styles.horizontalTopFlush,
+              hasContentBelowTop ? '' : styles.horizontalTopLast
+            )}
+          >
+            {showCompass && (
+              <div className={styles.compassSlot}>
+                <WindCompass horizontal />
+              </div>
+            )}
 
-          <HorizontalCondition />
+            {hasCurrentWeather && <HorizontalCondition />}
 
-          {!showCompass && hasStats && (
-            <div
-              className={`${styles.inlineStats} ${
-                hasNarrowStats ? styles.inlineStatsNarrow : ''
-              }`}
-            >
-              <StatsGrid beside />
-            </div>
-          )}
-        </div>
+            {!showCompass && hasStats && (
+              <div
+                className={`${styles.inlineStats} ${
+                  hasNarrowStats ? styles.inlineStatsNarrow : ''
+                }`}
+              >
+                <StatsGrid beside />
+              </div>
+            )}
+          </div>
+        )}
 
-        {showCompass && <StatsGrid horizontal />}
+        {(showCompass || !hasCurrentWeather) && <StatsGrid horizontal />}
 
         <ForecastStrip />
       </WidgetPanel>

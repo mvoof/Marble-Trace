@@ -742,6 +742,8 @@
       "showCompassDesc": "Brújula animada con la dirección actual del viento.",
       "showCompassRing": "Anillo de la brújula",
       "showCompassRingDesc": "Puntos cardinales y el círculo de la brújula. Desactívalo para mostrar solo la flecha y el coche.",
+      "showConditions": "Condiciones meteorológicas",
+      "showConditionsDesc": "Estado actual del cielo y su icono.",
       "showAirTemp": "Temperatura del aire",
       "showAirTempDesc": "Temperatura ambiente a nivel de pista.",
       "showTrackTemp": "Temperatura de la pista",

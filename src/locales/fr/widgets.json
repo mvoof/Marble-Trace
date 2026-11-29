@@ -846,6 +846,8 @@
       "showCompassDesc": "Boussole animée indiquant la direction actuelle du vent.",
       "showCompassRing": "Cercle de la boussole",
       "showCompassRingDesc": "Points cardinaux et cercle. Désactivez pour ne garder que la flèche et la voiture.",
+      "showConditions": "Conditions météo",
+      "showConditionsDesc": "État actuel du ciel et son icône.",
       "showAirTemp": "Température de l’air",
       "showAirTempDesc": "Température de l’air ambiant au niveau de la piste.",
       "showTrackTemp": "Température de la piste",

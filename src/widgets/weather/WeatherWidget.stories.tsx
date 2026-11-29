@@ -58,6 +58,7 @@ interface StoryArgs {
   withForecast: boolean;
 
   showCompass: boolean;
+  showConditions: boolean;
   showAirTemp: boolean;
   showTrackTemp: boolean;
   showWind: boolean;
@@ -123,6 +124,7 @@ const meta: Meta<StoryArgs> = {
       store.liveWidgets.updateUserSettings('weather', {
         ...store.liveWidgets.getSettings<WeatherWidgetSettings>('weather'),
         showCompass: args.showCompass,
+        showConditions: args.showConditions,
         showAirTemp: args.showAirTemp,
         showTrackTemp: args.showTrackTemp,
         showWind: args.showWind,
@@ -138,6 +140,7 @@ const meta: Meta<StoryArgs> = {
       showForecast: false,
       withForecast: false,
       showCompass: true,
+      showConditions: true,
       showAirTemp: true,
       showTrackTemp: true,
       showWind: true,
