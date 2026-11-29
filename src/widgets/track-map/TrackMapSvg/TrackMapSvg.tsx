@@ -423,6 +423,7 @@ export const TrackMapSvg = observer(
           {/* Flag zones — over the surface, under the cars */}
           <FlagZones
             svgPath={svgPath}
+            trackViewBox={viewBox}
             pathLength={pathLength}
             strokeWidth={trackStrokePx * renderScale}
           />
