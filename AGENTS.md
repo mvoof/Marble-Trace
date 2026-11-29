@@ -43,6 +43,8 @@ Environment variables: `CONTRIBUTING.md` → Environment variables.
 - Object when a proposed solution seems wrong: give arguments, wait for confirmation.
 - Work on a branch. Commit when the work is done and the hooks pass, Conventional
   Commits style. **Pushing is the user's call, every time** — a new branch too.
+- Use Conventional Commits for pull request titles, with an optional scope.
+  For example, `fix: keep incident outlines visible and match their length to the fill`.
 - **Changelog, once per branch, right before the pull request** — not on every
   commit. `CHANGELOG.md` → `## [Unreleased]`, under Added / Changed / Removed /
   Fixed, in the user's words. Entry for a new feature, a change users see, or a
