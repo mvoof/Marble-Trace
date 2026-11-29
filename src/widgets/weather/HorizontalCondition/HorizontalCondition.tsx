@@ -18,7 +18,8 @@ export const HorizontalCondition = observer(() => {
   const { sessionInfo } = useSessionStore();
   const { environment } = useEnvironmentStore();
 
-  const { showAirTemp } = useWidgetSettings<WeatherWidgetSettings>('weather');
+  const { showAirTemp, showConditions } =
+    useWidgetSettings<WeatherWidgetSettings>('weather');
 
   const airTempC =
     environment?.airTemp ?? parseWeekendFloat(sessionInfo?.trackAirTemp);
@@ -29,13 +30,15 @@ export const HorizontalCondition = observer(() => {
 
   return (
     <div className={styles.condition}>
-      <div className={styles.skiesRow}>
-        <WeatherIcon size={ICON_SIZE_PX} className={styles.icon} />
+      {showConditions && (
+        <div className={styles.skiesRow}>
+          <WeatherIcon size={ICON_SIZE_PX} className={styles.icon} />
 
-        <span className={styles.skiesText}>
-          {getSkiesLabel(environment?.skies)}
-        </span>
-      </div>
+          <span className={styles.skiesText}>
+            {getSkiesLabel(environment?.skies)}
+          </span>
+        </div>
+      )}
 
       {showAirTemp && airTempC != null && (
         <span className={styles.airTemp}>

@@ -14,6 +14,7 @@ export const WeatherSettingsPanel = observer(() => {
       <Row setting="horizontal" />
       <Row setting="showCompass" />
       <Row setting="showCompassRing" dependsOn="showCompass" />
+      <Row setting="showConditions" />
       <Row setting="showAirTemp" />
       <Row setting="showTrackTemp" />
       <Row setting="showWind" />

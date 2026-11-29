@@ -67,6 +67,10 @@
   flex-shrink: 0;
 }
 
+.airTempValue:only-child {
+  margin-inline: auto;
+}
+
 .unit {
   font-size: fs(xxs);
   font-weight: 500;

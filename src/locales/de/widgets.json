@@ -846,6 +846,8 @@
       "showCompassDesc": "Animierter Kompass mit aktueller Windrichtung.",
       "showCompassRing": "Kompassring",
       "showCompassRingDesc": "Himmelsrichtungen und Kompasskreis. Aus zeigt nur Pfeil und Fahrzeug.",
+      "showConditions": "Wetterbedingungen",
+      "showConditionsDesc": "Aktueller Himmelszustand mit passendem Symbol.",
       "showAirTemp": "Lufttemperatur",
       "showAirTempDesc": "Lufttemperatur auf Streckenhöhe.",
       "showTrackTemp": "Streckentemperatur",

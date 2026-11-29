@@ -7,6 +7,7 @@ import {
 export const WEATHER_SETTINGS = defineSettings('weather', {
   showCompass: bool(true),
   showCompassRing: bool(true),
+  showConditions: bool(true),
   showAirTemp: bool(true),
   showTrackTemp: bool(true),
   showWind: bool(true),

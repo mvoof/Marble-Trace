@@ -742,6 +742,8 @@
       "showCompassDesc": "Animated compass showing current wind direction.",
       "showCompassRing": "Compass Ring",
       "showCompassRingDesc": "Cardinal directions and the compass circle. Turn off to show only the arrow and car.",
+      "showConditions": "Weather Conditions",
+      "showConditionsDesc": "Current sky conditions and their icon.",
       "showAirTemp": "Air Temperature",
       "showAirTempDesc": "Ambient air temperature at track level.",
       "showTrackTemp": "Track Temperature",

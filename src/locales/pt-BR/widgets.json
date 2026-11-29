@@ -846,6 +846,8 @@
       "showCompassDesc": "Bússola animada com a direção atual do vento.",
       "showCompassRing": "Anel da bússola",
       "showCompassRingDesc": "Pontos cardeais e círculo da bússola. Desative para mostrar somente a seta e o carro.",
+      "showConditions": "Condições meteorológicas",
+      "showConditionsDesc": "Condição atual do céu e seu ícone.",
       "showAirTemp": "Temperatura do ar",
       "showAirTempDesc": "Temperatura ambiente do ar no nível da pista.",
       "showTrackTemp": "Temperatura da pista",
