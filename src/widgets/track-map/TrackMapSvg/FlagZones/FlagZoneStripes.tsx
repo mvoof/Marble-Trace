@@ -15,6 +15,7 @@ import { cx } from '@shared/lib/class-names';
 interface FlagZoneStripesProps {
   zones: FlagZone[];
   svgPath: string;
+  trackViewBox: string;
   pathLength: number;
   strokeWidth: number;
   blink: boolean;
@@ -32,6 +33,8 @@ const TILE_SIZE_RATIO = 1.05;
 const GLOW_WIDTH_RATIO = 1.55;
 /** Width of one outline rail, as a share of the track surface. */
 const OUTLINE_RAIL_RATIO = 0.22;
+/** The default SVG miter join can extend this far from the path. */
+const MASK_PADDING_RATIO = 2;
 
 /**
  * The flag zones drawn onto the track surface: one more `<use>` of the same
@@ -43,6 +46,7 @@ export const FlagZoneStripes = observer(
   ({
     zones,
     svgPath,
+    trackViewBox,
     pathLength,
     strokeWidth,
     blink,
@@ -83,6 +87,12 @@ export const FlagZoneStripes = observer(
     // painting the centre back over would erase its colour.
     const isOutline = zoneStyle === 'outline';
     const innerWidth = strokeWidth * (1 - 2 * OUTLINE_RAIL_RATIO);
+    // Follow mode moves the viewport. Bound the mask in track coordinates so
+    // it still covers the same path when the viewport pans, zooms or rotates.
+    const [trackX, trackY, trackWidth, trackHeight] = trackViewBox
+      .split(' ')
+      .map(Number);
+    const maskPadding = strokeWidth * MASK_PADDING_RATIO;
 
     const renderLayer = (
       layerSegments: typeof segments,
@@ -165,7 +175,14 @@ export const FlagZoneStripes = observer(
           </pattern>
 
           {isOutline && (
-            <mask id={maskId} maskUnits="userSpaceOnUse">
+            <mask
+              id={maskId}
+              maskUnits="userSpaceOnUse"
+              x={trackX - maskPadding}
+              y={trackY - maskPadding}
+              width={trackWidth + 2 * maskPadding}
+              height={trackHeight + 2 * maskPadding}
+            >
               {segments.map((segment) => (
                 <path
                   key={`show-${segment.key}`}
