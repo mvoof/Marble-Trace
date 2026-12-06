@@ -95,6 +95,7 @@ export const RELATIVE_SETTINGS = defineSettings('relative', {
   /** Mic beside the driver on the radio, in the channel's colour. */
   showRadioMark: bool(true, { label: 'common.showRadioMark' }),
   abbreviateNames: bool(true),
+  lapStatusColors: choice(['raceOnly', 'allSessions', 'off'], 'raceOnly'),
   showDriverFlags: bool(true),
   /** Highlight color for the player's own row. */
   playerRowColor: color(DEFAULT_PLAYER_ROW_COLOR, {

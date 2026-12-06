@@ -15,11 +15,7 @@ import { useReactiveDomWrite } from '@shared/hooks/useReactiveDomWrite';
 import { cx } from '@shared/lib/class-names';
 import { computeRelativeGap, lapProgressOf } from '@shared/lib/driver';
 import { CountryFlag } from '@shared/ui/CountryFlag/CountryFlag';
-import {
-  useLiveParts,
-  writeState,
-  writeText,
-} from '@shared/ui/live/live-parts';
+import { writeState, writeText } from '@shared/ui/live/live-parts';
 import {
   buildRelativeBlockEnds,
   buildRelativeGridTemplate,
@@ -31,6 +27,7 @@ import type { RelativeColumn } from '@widgets/relative/relative-columns';
 import { TrackDistance } from '../TrackDistance/TrackDistance';
 import { CarSpeed } from '../CarSpeed/CarSpeed';
 import type { RelativeWidgetSettings } from '../settings-schema';
+import { useRelativeWidgetStore } from '../relative.store';
 import styles from './DriverRow.module.scss';
 
 /** A car more than half a lap off the player is a lap down, or lapping. */
@@ -56,7 +53,7 @@ export const DriverRow = observer(({ carIdx, index }: DriverRowProps) => {
 
   const driver = computed.relativeIdentityByCarIdx.get(carIdx);
 
-  const parts = useLiveParts<'name'>();
+  const relative = useRelativeWidgetStore();
 
   const gapRef = useReactiveDomWrite<HTMLSpanElement>(
     (element, scheduleWrite) => {
@@ -86,14 +83,34 @@ export const DriverRow = observer(({ carIdx, index }: DriverRowProps) => {
             ? 'behind'
             : 'player';
 
-      const driverProgress = lapProgressOf(liveDriver);
+      scheduleWrite(() => {
+        const gapText = liveDriver.isPlayer ? '-' : relativeGapText;
+
+        writeText(element, gapText);
+        writeState(element, 'sign', gapSign);
+      });
+    },
+    [computed, carIdx]
+  );
+
+  const nameRef = useReactiveDomWrite<HTMLSpanElement>(
+    (element, scheduleWrite) => {
+      if (!relative.showsLapStatusColors) {
+        scheduleWrite(() => writeState(element, 'lap', null));
+
+        return;
+      }
+
+      const liveDriver = computed.relativeEntryOf(carIdx);
+      const livePlayer = computed.relativePlayerEntry;
+      const driverProgress = liveDriver ? lapProgressOf(liveDriver) : null;
       const playerProgress = livePlayer ? lapProgressOf(livePlayer) : null;
       const lapDiff =
         driverProgress !== null && playerProgress !== null
           ? driverProgress - playerProgress
           : 0;
 
-      const lapState = liveDriver.isPlayer
+      const lapState = liveDriver?.isPlayer
         ? null
         : lapDiff < -LAP_STATE_THRESHOLD
           ? 'behind'
@@ -101,17 +118,9 @@ export const DriverRow = observer(({ carIdx, index }: DriverRowProps) => {
             ? 'lapping'
             : null;
 
-      scheduleWrite(() => {
-        const gapText = liveDriver.isPlayer ? '-' : relativeGapText;
-
-        writeText(element, gapText);
-
-        writeState(element, 'sign', gapSign);
-
-        parts.state('name', 'lap', lapState);
-      });
+      scheduleWrite(() => writeState(element, 'lap', lapState));
     },
-    [computed, carIdx, parts]
+    [relative, computed, carIdx]
   );
 
   if (!driver) {
@@ -178,7 +187,7 @@ export const DriverRow = observer(({ carIdx, index }: DriverRowProps) => {
                   <TowTime />
                 ) : undefined
               }
-              nameRef={parts.ref('name')}
+              nameRef={nameRef}
             />
           </div>
         );

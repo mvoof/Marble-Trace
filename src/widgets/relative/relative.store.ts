@@ -68,6 +68,15 @@ export class RelativeWidgetStore {
     );
   }
 
+  get showsLapStatusColors(): boolean {
+    const mode = this.settings.lapStatusColors;
+
+    return (
+      mode === 'allSessions' ||
+      (mode !== 'off' && this.root.session.currentSessionType === 'Race')
+    );
+  }
+
   /**
    * Alone on track the other rows are stale garage entries, so only the
    * player's row stays. Drag mode keeps the full strip to place the widget by.
