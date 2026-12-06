@@ -1,3 +1,14 @@
 @use 'fonts';
 @use 'reset';
 @use 'flag-icons';
+
+// Ant Design applies a filter to the entire popover, including its arrow.
+:root .ant-popover,
+:root .ant-tooltip,
+:root .ant-tooltip-unique-container {
+  filter: none;
+}
+
+:root .ant-dropdown .ant-dropdown-arrow::after {
+  box-shadow: none;
+}

@@ -86,6 +86,8 @@ export const WidgetSettingsPopup = observer(
             colorBgContainer: '#15161a',
             colorBgElevated: '#1d1f25',
             colorPrimary: '#e0e0e0',
+            boxShadow: 'none',
+            boxShadowSecondary: 'none',
             zIndexPopupBase: 100000,
           },
         }}

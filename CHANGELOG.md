@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Popups:** Removed the shadows around popovers, menus, tooltips and dialogs in the main window and overlay editor.
+
 ### Fixed
 
 - **Live Positions:** Widget settings now explain that positions follow progress on track after the race starts and best lap times in practice and qualifying.
