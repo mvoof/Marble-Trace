@@ -5737,40 +5737,38 @@
             <details id="winter-settings" class="winter-settings" hidden>
               <summary aria-label="Winter decorations" title="Winter decorations">&#10052;</summary>
               <div class="winter-controls">
-                <label><input id="winter-garland" type="checkbox" /> Garland</label>
-                <label><input id="winter-snow" type="checkbox" /> Snow</label>
+                <label><input id="winter-branches" type="checkbox" /> Header decorations</label>
                 <label>
-                  Garland animation
-                  <select id="winter-mode">
-                    <option value="twinkle">Soft twinkle</option>
-                    <option value="waterfall">Waterfall</option>
-                    <option value="wave">Wave</option>
-                    <option value="sparkle" selected>Fireflies</option>
-                    <option value="chase">Chasing lights</option>
-                    <option value="steady">Steady glow</option>
+                  Light pattern
+                  <select id="winter-light-mode">
+                    <option value="wave" selected>Running wave</option>
+                    <option value="alternate">Alternating</option>
+                    <option value="twinkle">Twinkle</option>
+                    <option value="breathe">Breathing</option>
                   </select>
                 </label>
                 <label>
-                  Garland color
-                  <select id="winter-color">
-                    <option value="warm">Warm white</option>
-                    <option value="gold">Gold</option>
-                    <option value="ice">Ice blue</option>
-                    <option value="multi" selected>Multicolor</option>
+                  Decoration style
+                  <select id="winter-decoration-style">
+                    <option value="ornaments" selected>Baubles and beads</option>
+                    <option value="lights">Lights only</option>
                   </select>
                 </label>
                 <label>
-                  Garland brightness
-                  <input id="winter-brightness" type="range" min="35" max="140" step="5" value="100" />
+                  Decoration placement
+                  <select id="winter-placement">
+                    <option value="full" selected>Full width</option>
+                    <option value="edges">Edges</option>
+                  </select>
                 </label>
+                <label><input id="winter-colored-lights" type="checkbox" /> Colored lights</label>
+                <label><input id="winter-header-snow" type="checkbox" checked /> Snow and sparkles in the header</label>
+                <label><input id="winter-cursor" type="checkbox" /> Cursor sparkles</label>
                 <label>
-                  Garland speed
+                  Decoration animation speed
                   <input id="winter-speed" type="range" min="20" max="280" step="10" value="100" />
                 </label>
-                <label>
-                  Strand length
-                  <input id="winter-length" type="range" min="60" max="150" step="10" value="100" />
-                </label>
+                <label><input id="winter-snow" type="checkbox" /> Snow</label>
                 <label>
                   Snow density
                   <input id="winter-density" type="range" min="25" max="150" value="100" />

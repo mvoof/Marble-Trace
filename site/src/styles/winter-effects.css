@@ -6,6 +6,74 @@
   width: 100%;
 }
 
+.site-header.has-winter-branches {
+  --color-header-bg: #0e1319;
+  --color-header-bg-scrolled: rgb(14 19 25 / 96%);
+  --color-header-border: rgb(255 255 255 / 12%);
+  --color-brand: #f3f5f7;
+  --color-nav-text: #e0e5ea;
+  --color-nav-text-hover: #fff;
+  --color-nav-hover-bg: rgb(255 255 255 / 9%);
+  --color-nav-active-bar: #f3f5f7;
+  --color-social: #e0e5ea;
+  --color-social-hover: #fff;
+  --color-btn-download-bg: #f0f3f6;
+  --color-btn-download-bg-hover: #fff;
+  --color-btn-download-text: #111418;
+}
+
+.site-header.has-winter-branches::before {
+  background: linear-gradient(
+    108deg,
+    transparent 18%,
+    rgb(175 190 210 / 11%) 18.2%,
+    rgb(175 190 210 / 18%)
+  );
+}
+
+.site-header.has-winter-branches .brand-icon-wrap {
+  background: #222b35;
+}
+
+.site-header.has-winter-branches .lang-switch-menu {
+  background: #171d25;
+}
+
+.site-header.has-winter-branches .lang-switch-link[aria-current='page'] {
+  color: var(--color-brand);
+}
+
+.site-header.has-winter-branches .lang-switch-link:hover,
+.site-header.has-winter-branches .lang-switch-current:hover,
+.site-header.has-winter-branches .mobile-toggle:hover {
+  background: var(--color-nav-hover-bg);
+}
+
+.winter-cursor {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.winter-branches {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  mask-image: linear-gradient(
+    to bottom,
+    #000 12%,
+    rgb(0 0 0 / 52%) 39%,
+    rgb(0 0 0 / 72%) 84%,
+    transparent 100%
+  );
+}
+
 .footer-copyright {
   display: flex;
   align-items: center;
@@ -31,7 +99,8 @@
   display: none;
 }
 
-.mobile-menu-open .winter-effects {
+.mobile-menu-open .winter-effects,
+.mobile-menu-open .winter-branches {
   visibility: hidden;
 }
 
@@ -42,8 +111,8 @@
   inset-inline-start: 0;
   display: grid;
   gap: 0.6rem;
-  width: min(15rem, 75vw);
-  max-height: min(27rem, 70dvh);
+  width: min(20rem, 83vw);
+  max-height: min(32rem, 70dvh);
   overflow: auto;
   padding: 0.85rem;
   border: 1px solid var(--color-card-border);

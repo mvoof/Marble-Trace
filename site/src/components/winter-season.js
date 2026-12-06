@@ -1,41 +1,68 @@
-﻿import { mountWinterEffects } from './winter-effects.js';
+﻿import { mountWinterSnow } from './winter-effects.js';
+import { mountWinterBranches } from './winter-branches.js';
+import { mountWinterCursor } from './winter-cursor.js';
 
 const settings = document.querySelector('#winter-settings');
-const garland = settings.querySelector('#winter-garland');
+const branches = settings.querySelector('#winter-branches');
 const snow = settings.querySelector('#winter-snow');
-const brightness = settings.querySelector('#winter-brightness');
+const cursor = settings.querySelector('#winter-cursor');
+const lightMode = settings.querySelector('#winter-light-mode');
+const decorationStyle = settings.querySelector('#winter-decoration-style');
+const placement = settings.querySelector('#winter-placement');
+const coloredLights = settings.querySelector('#winter-colored-lights');
+const headerSnow = settings.querySelector('#winter-header-snow');
 const density = settings.querySelector('#winter-density');
-const color = settings.querySelector('#winter-color');
-const mode = settings.querySelector('#winter-mode');
 const speed = settings.querySelector('#winter-speed');
-const length = settings.querySelector('#winter-length');
-const ranges = { brightness, density, speed, length };
-const selects = { color, mode };
+const ranges = { density, speed };
+const selects = { lightMode, decorationStyle, placement };
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const DAY_IN_DECEMBER = 1;
 const DAY_IN_JANUARY = 15;
 const STORAGE_KEY = 'mt-winter-settings';
 
 let activeSeason;
-let stopEffects;
+let stopBranches;
+let stopSnow;
+let stopCursor;
 let seasonTimer;
 
 const refreshEffects = () => {
-  stopEffects?.();
-  stopEffects = undefined;
+  stopBranches?.();
+  stopSnow?.();
+  stopCursor?.();
+  stopBranches = undefined;
+  stopSnow = undefined;
+  stopCursor = undefined;
 
-  if (activeSeason && (garland.checked || snow.checked)) {
-    stopEffects = mountWinterEffects({
-      garland: garland.checked,
-      snow: snow.checked,
-      brightness: brightness.valueAsNumber / 100,
-      density: density.valueAsNumber / 100,
-      color: color.value,
-      mode: mode.value,
+  if (activeSeason === undefined) {
+    return;
+  }
+
+  const animate = !reduceMotion.matches;
+
+  if (branches.checked) {
+    stopBranches = mountWinterBranches({
+      animate,
       speed: speed.valueAsNumber / 100,
-      length: length.valueAsNumber / 100,
-      animate: !reduceMotion.matches,
+      options: {
+        lightMode: lightMode.value,
+        ornaments: decorationStyle.value === 'ornaments',
+        edgesOnly: placement.value === 'edges',
+        coloredLights: coloredLights.checked,
+        snow: headerSnow.checked,
+      },
     });
+  }
+
+  if (snow.checked) {
+    stopSnow = mountWinterSnow({
+      animate,
+      density: density.valueAsNumber / 100,
+    });
+  }
+
+  if (cursor.checked && animate) {
+    stopCursor = mountWinterCursor();
   }
 };
 
@@ -75,19 +102,22 @@ const refreshSeason = () => {
       }
     }
 
-    garland.checked = saved?.garland ?? defaults;
+    branches.checked = saved?.branches ?? saved?.garland ?? defaults;
     snow.checked = saved?.snow ?? defaults;
+    cursor.checked = saved?.cursor ?? true;
+    coloredLights.checked =
+      saved?.coloredLights ?? coloredLights.defaultChecked;
+    headerSnow.checked = saved?.headerSnow ?? headerSnow.defaultChecked;
 
     for (const [name, control] of Object.entries(ranges)) {
       control.value = saved?.[name] ?? control.defaultValue;
     }
 
     for (const [name, control] of Object.entries(selects)) {
-      const options = Array.from(control.options);
-      control.value = (
-        options.find((option) => option.value === saved?.[name]) ??
-        options.find((option) => option.defaultSelected)
-      ).value;
+      const option = Array.from(control.options).find(
+        (option) => option.value === saved?.[name]
+      );
+      control.selectedIndex = option?.index ?? 0;
     }
 
     refreshEffects();
@@ -102,14 +132,16 @@ settings.addEventListener('change', () => {
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({
-        garland: garland.checked,
+        branches: branches.checked,
         snow: snow.checked,
-        brightness: brightness.value,
+        cursor: cursor.checked,
+        lightMode: lightMode.value,
+        decorationStyle: decorationStyle.value,
+        placement: placement.value,
+        coloredLights: coloredLights.checked,
+        headerSnow: headerSnow.checked,
         density: density.value,
-        color: color.value,
-        mode: mode.value,
         speed: speed.value,
-        length: length.value,
       })
     );
   } catch {
