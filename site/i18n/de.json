@@ -516,5 +516,21 @@
   "Close the screenshot": "Bildschirmfoto schließen",
   "Winter decorations": "Winterdekoration",
   "Garland": "Lichterkette",
-  "Snow": "Schnee"
+  "Snow": "Schnee",
+  "Garland brightness": "Helligkeit der Lichterkette",
+  "Snow density": "Schneedichte",
+  "Garland color": "Farbe der Lichterkette",
+  "Warm white": "Warmweiß",
+  "Gold": "Gold",
+  "Ice blue": "Eisblau",
+  "Multicolor": "Mehrfarbig",
+  "Garland animation": "Animation der Lichterkette",
+  "Soft twinkle": "Sanftes Funkeln",
+  "Waterfall": "Wasserfall",
+  "Wave": "Welle",
+  "Fireflies": "Glühwürmchen",
+  "Chasing lights": "Lauflicht",
+  "Steady glow": "Gleichmäßiges Leuchten",
+  "Garland speed": "Geschwindigkeit der Lichterkette",
+  "Strand length": "Stranglänge"
 }

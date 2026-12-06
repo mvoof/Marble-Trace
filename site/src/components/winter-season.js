@@ -3,6 +3,14 @@
 const settings = document.querySelector('#winter-settings');
 const garland = settings.querySelector('#winter-garland');
 const snow = settings.querySelector('#winter-snow');
+const brightness = settings.querySelector('#winter-brightness');
+const density = settings.querySelector('#winter-density');
+const color = settings.querySelector('#winter-color');
+const mode = settings.querySelector('#winter-mode');
+const speed = settings.querySelector('#winter-speed');
+const length = settings.querySelector('#winter-length');
+const ranges = { brightness, density, speed, length };
+const selects = { color, mode };
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const DAY_IN_DECEMBER = 1;
 const DAY_IN_JANUARY = 15;
@@ -19,6 +27,12 @@ const refreshEffects = () => {
     stopEffects = mountWinterEffects({
       garland: garland.checked,
       snow: snow.checked,
+      brightness: brightness.valueAsNumber / 100,
+      density: density.valueAsNumber / 100,
+      color: color.value,
+      mode: mode.value,
+      speed: speed.valueAsNumber / 100,
+      length: length.valueAsNumber / 100,
       animate: !reduceMotion.matches,
     });
   }
@@ -39,17 +53,28 @@ const refreshSeason = () => {
     settings.open = false;
 
     const defaults = !reduceMotion.matches;
-    garland.checked = defaults;
-    snow.checked = defaults;
-
+    let saved;
     if (season !== undefined) {
       try {
-        const saved = JSON.parse(localStorage.getItem('mt-winter-' + season));
-        garland.checked = saved?.garland ?? defaults;
-        snow.checked = saved?.snow ?? defaults;
+        saved = JSON.parse(localStorage.getItem('mt-winter-' + season));
       } catch {
         // Preferences still work for this visit when storage is unavailable.
       }
+    }
+
+    garland.checked = saved?.garland ?? defaults;
+    snow.checked = saved?.snow ?? defaults;
+
+    for (const [name, control] of Object.entries(ranges)) {
+      control.value = saved?.[name] ?? control.defaultValue;
+    }
+
+    for (const [name, control] of Object.entries(selects)) {
+      const options = Array.from(control.options);
+      control.value = (
+        options.find((option) => option.value === saved?.[name]) ??
+        options.find((option) => option.defaultSelected)
+      ).value;
     }
 
     refreshEffects();
@@ -63,7 +88,16 @@ settings.addEventListener('change', () => {
   try {
     localStorage.setItem(
       'mt-winter-' + activeSeason,
-      JSON.stringify({ garland: garland.checked, snow: snow.checked })
+      JSON.stringify({
+        garland: garland.checked,
+        snow: snow.checked,
+        brightness: brightness.value,
+        density: density.value,
+        color: color.value,
+        mode: mode.value,
+        speed: speed.value,
+        length: length.value,
+      })
     );
   } catch {
     // The switches still take effect below.
