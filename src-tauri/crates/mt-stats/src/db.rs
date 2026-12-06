@@ -242,6 +242,17 @@ impl StatsDb {
         .collect()
     }
 
+    pub(crate) fn has_read_file(&self, stamp: &FileStamp) -> Result<bool, String> {
+        self.connection
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM ibt_file
+                 WHERE path = ?1 AND size = ?2 AND modified_at = ?3 AND status = ?4)",
+                params![stamp.path, stamp.size, stamp.modified_at, STATUS_READ],
+                |row| row.get(0),
+            )
+            .map_err(to_message)
+    }
+
     /// Stores what one file held, replacing whatever an earlier read of it
     /// stored.
     pub fn record_read(
@@ -612,7 +623,7 @@ enum FileOutcome<'a> {
 
 /// Online files group by their subsession; an offline file is a session of
 /// its own.
-fn session_key(file: &SessionFile) -> String {
+pub(crate) fn session_key(file: &SessionFile) -> String {
     match file.subsession_id {
         Some(id) if id > 0 => format!("sub:{id}"),
         _ => format!(

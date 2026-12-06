@@ -18,7 +18,7 @@ const LAP_TIME_MIN_SETTLE_S: f64 = 2.2;
 const STATE_CHECKERED: i32 = 5;
 
 const TYPE_BOOL: i32 = 1;
-const TYPE_INT: i32 = 2;
+pub(super) const TYPE_INT: i32 = 2;
 const TYPE_BITFIELD: i32 = 3;
 const TYPE_FLOAT: i32 = 4;
 const TYPE_DOUBLE: i32 = 5;

@@ -57,6 +57,7 @@ const sessionLap = (
 const emptySet: AnalysisSet = { session: null, laps: [], sectors: [] };
 
 const fakeApi = (): LapAnalysisApi => ({
+  getCurrentRecording: vi.fn().mockResolvedValue(null),
   getSessionLaps: vi.fn(async () => ({
     session: SESSION,
     laps: [
@@ -105,6 +106,74 @@ describe('isAnalysable', () => {
 });
 
 describe('LapAnalysisStore', () => {
+  const drive = {
+    enteredAt: 100,
+    leftAt: 200,
+    subsessionId: 1,
+    sessionNum: 2,
+    trackId: 3,
+    carId: 4,
+  };
+
+  it('retries an IBT that has not arrived and leaves removed laps out', async () => {
+    const api = fakeApi();
+    vi.mocked(api.getCurrentRecording)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValue([
+        'a.ibt',
+        { session: SESSION, laps: [sessionLap(2)] },
+      ]);
+    const store = new LapAnalysisStore(api);
+    store.currentRecording.setAutoOpen(true);
+    store.currentRecording.setDrive(drive);
+
+    await store.currentRecording.open(true);
+    expect(store.currentRecording.state).toBe('waiting');
+    await store.currentRecording.open(true);
+    expect(api.addAnalysisLaps).toHaveBeenCalledWith(SESSION.key, [ref(2)]);
+
+    await store.remove(ref(2));
+    await store.currentRecording.open(true);
+    await store.currentRecording.open();
+    expect(api.addAnalysisLaps).toHaveBeenCalledTimes(1);
+    expect(store.setupPath).toBe('a.ibt');
+  });
+
+  it('opens the current setup manually when the IBT has no complete laps', async () => {
+    const api = fakeApi();
+    vi.mocked(api.getCurrentRecording).mockResolvedValue([
+      'a.ibt',
+      { session: SESSION, laps: [sessionLap(1, { partial: true })] },
+    ]);
+    const store = new LapAnalysisStore(api);
+    store.currentRecording.setDrive(drive);
+
+    await store.currentRecording.open();
+    await store.fetchSetup();
+
+    expect(store.session).toEqual(SESSION);
+    expect(store.laps).toEqual([]);
+    expect(api.getCarSetup).toHaveBeenCalledWith('a.ibt');
+    expect(api.addAnalysisLaps).not.toHaveBeenCalled();
+  });
+
+  it('ignores a recording that arrives after the driver goes back on track', async () => {
+    const api = fakeApi();
+    vi.mocked(api.getCurrentRecording).mockResolvedValue([
+      'a.ibt',
+      { session: SESSION, laps: [sessionLap(2)] },
+    ]);
+    const store = new LapAnalysisStore(api);
+    store.currentRecording.setDrive(drive);
+
+    const opening = store.currentRecording.open();
+    store.currentRecording.setDrive(null);
+    await opening;
+
+    expect(store.session).toBeNull();
+    expect(api.addAnalysisLaps).not.toHaveBeenCalled();
+  });
+
   it('adds every analysable lap of the open session', async () => {
     const api = fakeApi();
     const store = new LapAnalysisStore(api);

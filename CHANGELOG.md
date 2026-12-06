@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Popups:** Removed the shadows around popovers, menus, tooltips and dialogs in the main window and overlay editor.
 
+### Added
+
+- **Analysis — Current Session:** Load the current session’s recording and setup manually or automatically after returning to the garage. You can still add, hide and remove individual laps.
+
 ### Fixed
 
 - **Live Positions:** Widget settings now explain that positions follow progress on track after the race starts and best lap times in practice and qualifying.

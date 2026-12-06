@@ -4,6 +4,7 @@ import { Button, Popover, Switch } from 'antd';
 import { Settings } from 'lucide-react';
 
 import { useAppSettingsStore } from '@entities/app-settings/app-settings-context';
+import { useLapAnalysisStore } from '@features/lap-analysis/lap-analysis-context';
 import styles from './AnalysisSection.module.scss';
 
 const ICON_SIZE = 14;
@@ -12,10 +13,20 @@ const ICON_SIZE = 14;
 export const AnalysisSettings = observer(() => {
   const { t } = useTranslation('main-app');
   const appSettings = useAppSettingsStore();
+  const analysis = useLapAnalysisStore();
   const keep = appSettings.appSettings.analysisKeepWhileGameRuns;
 
   const content = (
     <div className={styles.settings}>
+      <label className={styles.settingsRow}>
+        <Switch
+          size="small"
+          checked={analysis.currentRecording.autoOpen}
+          onChange={(checked) => analysis.currentRecording.setAutoOpen(checked)}
+        />
+        {t('dataPage.analysis.autoOpenCurrentRecording')}
+      </label>
+
       <label className={styles.settingsRow}>
         <Switch
           size="small"

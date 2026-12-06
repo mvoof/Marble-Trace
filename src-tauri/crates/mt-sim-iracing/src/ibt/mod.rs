@@ -81,6 +81,53 @@ pub fn read_session_file(path: &Path) -> Result<SessionFile, String> {
     read_from(BufReader::with_capacity(READ_BUFFER, file), length)
 }
 
+/// Checks a finalized recording's identity without reading all its rows.
+pub fn probe_finished_recording(path: &Path) -> Result<Option<(SessionFile, i64)>, String> {
+    let file = File::open(path).map_err(|error| error.to_string())?;
+    let length = file.metadata().map_err(|error| error.to_string())?.len();
+
+    probe_recording_from(BufReader::new(file), length)
+}
+
+fn probe_recording_from(
+    mut reader: impl Read + Seek,
+    length: u64,
+) -> Result<Option<(SessionFile, i64)>, String> {
+    let opened = open_file(&mut reader, length)?;
+    let header = &opened.header;
+
+    if header.record_count == 0
+        || header.rows_offset + header.record_count * header.buf_len as u64 != length
+        || !header.start_time.is_finite()
+        || !header.end_time.is_finite()
+        || header.end_time < header.start_time
+    {
+        return Ok(None);
+    }
+
+    let Some(variable) = opened.vars.iter().find(|variable| {
+        variable.name == "SessionNum"
+            && variable.count == 1
+            && variable.var_type == samples::TYPE_INT
+            && variable.offset + size_of::<i32>() <= header.buf_len
+    }) else {
+        return Ok(None);
+    };
+    let offset = header.rows_offset + (header.record_count - 1) * header.buf_len as u64;
+    let mut session_num = [0; size_of::<i32>()];
+    reader
+        .seek(SeekFrom::Start(offset + variable.offset as u64))
+        .and_then(|_| reader.read_exact(&mut session_num))
+        .map_err(|error| error.to_string())?;
+    let identity = FileYaml::parse(&opened.yaml)?.into_session_file(
+        header.started_at,
+        header.started_at,
+        Default::default(),
+    );
+
+    Ok(Some((identity, i64::from(i32::from_le_bytes(session_num)))))
+}
+
 /// Reads the header, the variables and the session YAML, and leaves the
 /// reader at the first row.
 pub(crate) fn open_file<R: Read + Seek>(reader: &mut R, length: u64) -> Result<OpenedFile, String> {

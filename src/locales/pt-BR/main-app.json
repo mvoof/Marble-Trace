@@ -726,6 +726,11 @@
     "analysis": {
       "empty": "Ainda não há voltas. Escolha uma sessão abaixo e adicione as voltas à análise.",
       "changeSession": "Sessões",
+      "currentRecording": "Sessão atual",
+      "autoOpenCurrentRecording": "Abrir a sessão atual ao voltar à garagem",
+      "currentRecordingHint": "Volte à garagem para carregar a gravação atual.",
+      "currentRecordingWaiting": "Aguardando o iRacing terminar de gravar o arquivo IBT.",
+      "noRecordingLaps": "Nenhuma volta selecionada.",
       "sessionsTitle": "Escolher sessão",
       "addLaps": "Adicionar voltas",
       "laps": "Voltas",

@@ -726,6 +726,11 @@
     "analysis": {
       "empty": "Aún no hay vueltas. Elige una sesión abajo y añade sus vueltas al análisis.",
       "changeSession": "Sesiones",
+      "currentRecording": "Sesión actual",
+      "autoOpenCurrentRecording": "Abrir la sesión actual al volver al garaje",
+      "currentRecordingHint": "Vuelve al garaje para cargar la grabación actual.",
+      "currentRecordingWaiting": "Esperando a que iRacing termine de escribir el archivo IBT.",
+      "noRecordingLaps": "No hay vueltas seleccionadas.",
       "sessionsTitle": "Elige una sesión",
       "addLaps": "Añadir vueltas",
       "laps": "Vueltas",

@@ -726,6 +726,11 @@
     "analysis": {
       "empty": "No laps yet. Pick a session below and add its laps to the analysis.",
       "changeSession": "Sessions",
+      "currentRecording": "Current session",
+      "autoOpenCurrentRecording": "Open the current session on return to the garage",
+      "currentRecordingHint": "Return to the garage to load the current recording.",
+      "currentRecordingWaiting": "Waiting for iRacing to finish writing the IBT file.",
+      "noRecordingLaps": "No laps selected.",
       "sessionsTitle": "Pick a session",
       "addLaps": "Add laps",
       "laps": "Laps",

@@ -734,6 +734,11 @@
     "analysis": {
       "empty": "Кругов пока нет. Выберите сессию ниже и добавьте её круги в анализ.",
       "changeSession": "Сессии",
+      "currentRecording": "Текущая сессия",
+      "autoOpenCurrentRecording": "Открывать текущую сессию при выходе в гараж",
+      "currentRecordingHint": "Вернитесь в гараж, чтобы загрузить запись текущей сессии.",
+      "currentRecordingWaiting": "iRacing ещё не записал готовый файл IBT.",
+      "noRecordingLaps": "Нет выбранных кругов.",
       "sessionsTitle": "Выберите сессию",
       "addLaps": "Добавить круги",
       "laps": "Круги",

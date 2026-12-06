@@ -726,6 +726,11 @@
     "analysis": {
       "empty": "Aucun tour pour l’instant. Choisissez une session ci-dessous et ajoutez ses tours à l’analyse.",
       "changeSession": "Sessions",
+      "currentRecording": "Session en cours",
+      "autoOpenCurrentRecording": "Ouvrir la session en cours au retour au garage",
+      "currentRecordingHint": "Retournez au garage pour charger l’enregistrement en cours.",
+      "currentRecordingWaiting": "Attente de la fin de l’écriture du fichier IBT par iRacing.",
+      "noRecordingLaps": "Aucun tour sélectionné.",
       "sessionsTitle": "Choisir une session",
       "addLaps": "Ajouter des tours",
       "laps": "Tours",

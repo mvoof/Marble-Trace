@@ -12,6 +12,23 @@ import type {
 export const getSessionLaps = (key: string) =>
   invoke<SessionLaps | null>('get_session_laps', { key });
 
+export interface RecordingSession {
+  subsessionId: number | null;
+  trackId: number;
+  carId: number;
+  sessionNum: number;
+}
+
+export interface CompletedDrive extends RecordingSession {
+  enteredAt: number;
+  leftAt: number;
+}
+
+export const getCurrentRecording = (drive: CompletedDrive) =>
+  invoke<[path: string, session: SessionLaps] | null>('get_current_recording', {
+    ...drive,
+  });
+
 export const getAnalysisSet = () => invoke<AnalysisSet>('get_analysis_set');
 
 /** Laps of another session than the set's replace it. */
