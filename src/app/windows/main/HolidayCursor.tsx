@@ -2,6 +2,7 @@
 import { createPortal } from 'react-dom';
 import { observer } from 'mobx-react-lite';
 import { createHolidayDust } from './AppHeader/header-garland.js';
+import { isMainWindowWatched } from './main-window-visibility';
 import styles from './HolidayCursor.module.scss';
 
 const POINTER_THRESHOLD = 3.5;
@@ -41,6 +42,13 @@ export const HolidayCursor = observer(() => {
 
     const draw = (timestamp: number) => {
       frame = 0;
+
+      if (!isMainWindowWatched()) {
+        reset();
+
+        return;
+      }
+
       const seconds = Math.min(
         MAX_FRAME_SECONDS,
         Math.max(0, (timestamp - lastTimestamp) / 1000)
@@ -64,7 +72,7 @@ export const HolidayCursor = observer(() => {
     };
 
     const move = (event: PointerEvent) => {
-      if (event.pointerType !== 'mouse') {
+      if (event.pointerType !== 'mouse' || !isMainWindowWatched()) {
         return;
       }
 
@@ -80,7 +88,11 @@ export const HolidayCursor = observer(() => {
     };
 
     const burst = (event: PointerEvent) => {
-      if (event.pointerType === 'mouse' && event.button === 0) {
+      if (
+        event.pointerType === 'mouse' &&
+        event.button === 0 &&
+        isMainWindowWatched()
+      ) {
         spawn(event, CLICK_PARTICLES, CLICK_SPEED);
       }
     };

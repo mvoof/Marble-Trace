@@ -9,6 +9,7 @@ import {
   type WaveLine,
 } from './header-wave';
 import { createGarlandRenderer } from './header-garland.js';
+import { isMainWindowWatched } from '../main-window-visibility';
 import styles from './HeaderAnimation.module.scss';
 
 /** Backing-store resolution cap: the wave is too soft to need more. */
@@ -88,10 +89,6 @@ const drawLine = (
   context.stroke();
 };
 
-/** Someone can see the window: focused and not minimised. */
-const isWatched = () =>
-  document.visibilityState === 'visible' && document.hasFocus();
-
 /** Pause the decoration when WebView2 is behind the game or minimised. */
 export const HeaderAnimation = observer(({ holiday }: { holiday: boolean }) => {
   const sim = useSimStore();
@@ -122,6 +119,7 @@ export const HeaderAnimation = observer(({ holiday }: { holiday: boolean }) => {
     let targetLift = 0;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const garland = holiday ? createGarlandRenderer() : undefined;
+    const canInteract = () => isMainWindowWatched() && !reducedMotion.matches;
 
     const clearPointer = () => {
       targetLift = 0;
@@ -130,7 +128,7 @@ export const HeaderAnimation = observer(({ holiday }: { holiday: boolean }) => {
 
     const trackPointer = (event: PointerEvent) => {
       const bounds = header.getBoundingClientRect();
-      if (event.pointerType !== 'mouse' || reducedMotion.matches) {
+      if (event.pointerType !== 'mouse' || !canInteract()) {
         clearPointer();
 
         return;
@@ -187,7 +185,7 @@ export const HeaderAnimation = observer(({ holiday }: { holiday: boolean }) => {
     };
 
     const tapGarland = (event: PointerEvent) => {
-      if (event.button === 0 && !reducedMotion.matches) {
+      if (event.button === 0 && canInteract()) {
         const bounds = header.getBoundingClientRect();
         garland?.movePointer(
           event.clientX - bounds.left,
@@ -202,7 +200,7 @@ export const HeaderAnimation = observer(({ holiday }: { holiday: boolean }) => {
         (targetLift - pointerLift) *
         (1 - Math.exp(-POINTER_EASING * Math.max(0, elapsedSeconds)));
       clock = advanceWaveClock(clock, elapsedSeconds, {
-        isWatched: isWatched(),
+        isWatched: isMainWindowWatched(),
         isConnected: isConnectedRef.current,
       });
       draw(elapsedSeconds);
@@ -217,7 +215,7 @@ export const HeaderAnimation = observer(({ holiday }: { holiday: boolean }) => {
     const syncLoop = () => {
       const isRunning = frameHandle !== 0;
 
-      const shouldRun = isWatched() && (!holiday || !reducedMotion.matches);
+      const shouldRun = holiday ? canInteract() : isMainWindowWatched();
 
       if (shouldRun && !isRunning) {
         lastTimestamp = performance.now();
