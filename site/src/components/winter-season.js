@@ -14,6 +14,7 @@ const selects = { color, mode };
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const DAY_IN_DECEMBER = 1;
 const DAY_IN_JANUARY = 15;
+const STORAGE_KEY = 'mt-winter-settings';
 
 let activeSeason;
 let stopEffects;
@@ -56,7 +57,14 @@ const refreshSeason = () => {
     let saved;
     if (season !== undefined) {
       try {
-        saved = JSON.parse(localStorage.getItem('mt-winter-' + season));
+        const stored = localStorage.getItem(STORAGE_KEY);
+        const previous =
+          stored === null ? localStorage.getItem('mt-winter-' + season) : null;
+        saved = JSON.parse(stored ?? previous);
+
+        if (previous !== null) {
+          localStorage.setItem(STORAGE_KEY, previous);
+        }
       } catch {
         // Preferences still work for this visit when storage is unavailable.
       }
@@ -87,7 +95,7 @@ const refreshSeason = () => {
 settings.addEventListener('change', () => {
   try {
     localStorage.setItem(
-      'mt-winter-' + activeSeason,
+      STORAGE_KEY,
       JSON.stringify({
         garland: garland.checked,
         snow: snow.checked,
