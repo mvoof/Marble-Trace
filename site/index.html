@@ -5733,10 +5733,55 @@
             >
           </nav>
 
-          <p translate="no">
-            &copy; <span data-current-year>2026</span> Marble Trace &middot;
-            GPL-3.0
-          </p>
+          <div class="footer-copyright">
+            <details id="winter-settings" class="winter-settings" hidden>
+              <summary aria-label="Winter decorations" title="Winter decorations">&#10052;</summary>
+              <div class="winter-controls">
+                <label><input id="winter-garland" type="checkbox" /> Garland</label>
+                <label><input id="winter-snow" type="checkbox" /> Snow</label>
+                <label>
+                  Garland animation
+                  <select id="winter-mode">
+                    <option value="twinkle">Soft twinkle</option>
+                    <option value="waterfall">Waterfall</option>
+                    <option value="wave">Wave</option>
+                    <option value="sparkle" selected>Fireflies</option>
+                    <option value="chase">Chasing lights</option>
+                    <option value="steady">Steady glow</option>
+                  </select>
+                </label>
+                <label>
+                  Garland color
+                  <select id="winter-color">
+                    <option value="warm">Warm white</option>
+                    <option value="gold">Gold</option>
+                    <option value="ice">Ice blue</option>
+                    <option value="multi" selected>Multicolor</option>
+                  </select>
+                </label>
+                <label>
+                  Garland brightness
+                  <input id="winter-brightness" type="range" min="35" max="140" step="5" value="100" />
+                </label>
+                <label>
+                  Garland speed
+                  <input id="winter-speed" type="range" min="20" max="280" step="10" value="100" />
+                </label>
+                <label>
+                  Strand length
+                  <input id="winter-length" type="range" min="60" max="150" step="10" value="100" />
+                </label>
+                <label>
+                  Snow density
+                  <input id="winter-density" type="range" min="25" max="150" value="100" />
+                </label>
+              </div>
+            </details>
+            <p translate="no">
+              &copy; <span data-current-year>2026</span> Marble Trace &middot;
+              GPL-3.0
+            </p>
+          </div>
 
           <!-- Required by the TAURI trademark policy wherever the mark is
                used (v2.tauri.app/about/trademark); the rest are here for the
@@ -5808,5 +5853,6 @@
     <script type="module" src="src/components/release.js"></script>
     <script type="module" src="src/components/copyright-year.js"></script>
     <script type="module" src="src/components/language-banner.js"></script>
+    <script type="module" src="src/components/winter-season.js"></script>
   </body>
 </html>
