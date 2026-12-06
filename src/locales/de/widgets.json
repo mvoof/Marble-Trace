@@ -397,7 +397,7 @@
       "abbreviateIRatingDesc": "Auf Tausender runden („9.9k“); aus zeigt den genauen Wert („9873“) und verbreitert die Tabelle.",
       "showIRatingChip": "iRating-Hintergrund",
       "showIRatingChipDesc": "iRating auf weißem Chip anzeigen; aus zeigt eine einfache Zahl.",
-      "lapStatusColors": "Farben für Rundenrückstand",
+      "lapStatusColors": "Farben für Rundenvorsprung und -rückstand",
       "lapStatusColors_raceOnly": "Nur Rennen",
       "lapStatusColors_allSessions": "Alle Sitzungen",
       "lapStatusColors_off": "Aus",
