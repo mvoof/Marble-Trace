@@ -58,6 +58,7 @@ export const RelativeSettingsPanel = observer(() => {
 
       <Card title={t('settingsPanels.common.driverName')}>
         <Row setting="abbreviateNames" />
+        <Row setting="lapStatusColors" stacked wrapOptions />
         <Row setting="showDriverFlags" />
         <Row setting="showRadioMark" />
         <Row setting="showPitIndicator" />
