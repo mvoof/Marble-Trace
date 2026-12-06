@@ -333,7 +333,9 @@
       "launchMinimizedDesc": "启动应用程序时最小化到任务栏。"
     },
     "holiday": {
-      "title": "节日动画",
+      "designTitle": "样式",
+      "lightsTitle": "灯光",
+      "effectsTitle": "效果",
       "lightMode": "灯光模式",
       "decorations": "装饰",
       "ornaments": "彩球与串珠",
@@ -353,10 +355,14 @@
     },
     "appearance": {
       "title": "外观",
-      "headerAnimationTitle": "背景动画",
-      "headerAnimationDesc": "标题栏后方的平缓波浪。窗口最小化或失去焦点时暂停。",
-      "seasonalAnimationTitle": "显示节日动画",
-      "seasonalAnimationDesc": "从 12 月 1 日到 1 月 15 日（含当天），用节日花环替换波浪。"
+      "headerAnimationTitle": "显示标题栏动画",
+      "modeTitle": "动画样式",
+      "modes": {
+        "auto": "自动",
+        "wave": "波浪",
+        "holiday": "节日松枝"
+      },
+      "autoDescription": "12 月 1 日至 1 月 15 日（含当天）显示节日松枝，其余时间显示波浪。"
     },
     "interactionMode": {
       "title": "交互模式",

@@ -1,11 +1,15 @@
 import { makeAutoObservable } from 'mobx';
 
 const SEASONAL_PREFERENCE = 'marble-trace:seasonal-header';
+const HEADER_MODE = 'marble-trace:header-animation-mode';
 const HOLIDAY_OPTIONS = 'marble-trace:holiday-options';
 const DECEMBER = 11;
 const JANUARY = 0;
 const LAST_SEASON_DAY = 15;
 const DATE_CHECK_INTERVAL = 60_000;
+
+export const HEADER_ANIMATION_MODES = ['auto', 'wave', 'holiday'] as const;
+export type HeaderAnimationMode = (typeof HEADER_ANIMATION_MODES)[number];
 
 export const HOLIDAY_LIGHT_MODES = [
   'wave',
@@ -68,30 +72,41 @@ const isHolidaySeason = (date: Date) => {
 };
 
 export class HeaderAppearanceStore {
-  seasonalAnimationEnabled: boolean;
+  mode: HeaderAnimationMode;
   holidayOptions: HolidayOptions;
   private holidaySeason = isHolidaySeason(new Date());
 
-  constructor() {
+  constructor(
+    private readonly settings: {
+      readonly appSettings: { readonly headerAnimation: boolean };
+    }
+  ) {
     const preferences = globalThis.window?.localStorage;
-    this.seasonalAnimationEnabled =
-      preferences?.getItem(SEASONAL_PREFERENCE) !== 'false';
+    const savedMode = preferences?.getItem(HEADER_MODE);
+    this.mode =
+      HEADER_ANIMATION_MODES.find((mode) => mode === savedMode) ??
+      (preferences?.getItem(SEASONAL_PREFERENCE) === 'false' ? 'wave' : 'auto');
     this.holidayOptions = readHolidayOptions(
       preferences?.getItem(HOLIDAY_OPTIONS)
     );
-    makeAutoObservable(this);
+    makeAutoObservable<this, 'settings'>(this, { settings: false });
   }
 
-  get showGarland() {
-    return this.seasonalAnimationEnabled && this.holidaySeason;
+  get animation(): 'off' | 'wave' | 'holiday' {
+    if (!this.settings.appSettings.headerAnimation) {
+      return 'off';
+    }
+
+    if (this.mode === 'auto') {
+      return this.holidaySeason ? 'holiday' : 'wave';
+    }
+
+    return this.mode;
   }
 
-  setSeasonalAnimation = (enabled: boolean) => {
-    globalThis.window?.localStorage?.setItem(
-      SEASONAL_PREFERENCE,
-      String(enabled)
-    );
-    this.seasonalAnimationEnabled = enabled;
+  setMode = (mode: HeaderAnimationMode) => {
+    globalThis.window?.localStorage?.setItem(HEADER_MODE, mode);
+    this.mode = mode;
   };
 
   updateHolidayOptions = (patch: Partial<HolidayOptions>) => {

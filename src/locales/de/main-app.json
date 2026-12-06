@@ -235,7 +235,9 @@
       "launchMinimizedDesc": "Anwendung minimiert in der Taskleiste starten."
     },
     "holiday": {
-      "title": "Weihnachtsanimation",
+      "designTitle": "Gestaltung",
+      "lightsTitle": "Lichter",
+      "effectsTitle": "Effekte",
       "lightMode": "Lichteffekt",
       "decorations": "Schmuck",
       "ornaments": "Kugeln und Perlen",
@@ -255,10 +257,14 @@
     },
     "appearance": {
       "title": "Darstellung",
-      "headerAnimationTitle": "Hintergrundanimation",
-      "headerAnimationDesc": "Die sanfte Welle hinter der Kopfzeile. Wird angehalten, wenn das Fenster minimiert oder nicht fokussiert ist.",
-      "seasonalAnimationTitle": "Weihnachtsanimation anzeigen",
-      "seasonalAnimationDesc": "Vom 1. Dezember bis einschließlich 15. Januar ersetzt eine festliche Girlande die Welle."
+      "headerAnimationTitle": "Kopfzeilenanimation anzeigen",
+      "modeTitle": "Animationsstil",
+      "modes": {
+        "auto": "Automatisch",
+        "wave": "Welle",
+        "holiday": "Weihnachtszweige"
+      },
+      "autoDescription": "Vom 1. Dezember bis einschließlich 15. Januar erscheinen Weihnachtszweige. In der übrigen Zeit erscheint die Welle."
     },
     "interactionMode": {
       "title": "Interaktionsmodus",

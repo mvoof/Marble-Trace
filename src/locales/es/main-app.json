@@ -337,7 +337,9 @@
       "launchMinimizedDesc": "Inicia la aplicación minimizada en la barra de tareas."
     },
     "holiday": {
-      "title": "Animación navideña",
+      "designTitle": "Diseño",
+      "lightsTitle": "Luces",
+      "effectsTitle": "Efectos",
       "lightMode": "Patrón de luces",
       "decorations": "Adornos",
       "ornaments": "Bolas y cuentas",
@@ -357,10 +359,14 @@
     },
     "appearance": {
       "title": "Apariencia",
-      "headerAnimationTitle": "Animación de fondo",
-      "headerAnimationDesc": "La onda tranquila detrás del encabezado. Se detiene cuando la ventana está minimizada o sin foco.",
-      "seasonalAnimationTitle": "Mostrar animación navideña",
-      "seasonalAnimationDesc": "Del 1 de diciembre al 15 de enero inclusive, una guirnalda festiva sustituye a la onda."
+      "headerAnimationTitle": "Mostrar animación en el encabezado",
+      "modeTitle": "Estilo de animación",
+      "modes": {
+        "auto": "Automático",
+        "wave": "Onda",
+        "holiday": "Ramas navideñas"
+      },
+      "autoDescription": "Del 1 de diciembre al 15 de enero inclusive se muestran ramas navideñas. El resto del año se muestra la onda."
     },
     "interactionMode": {
       "title": "Modos de interacción",

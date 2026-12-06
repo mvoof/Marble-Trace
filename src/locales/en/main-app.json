@@ -337,7 +337,9 @@
       "launchMinimizedDesc": "Start the application minimized to the taskbar."
     },
     "holiday": {
-      "title": "Holiday animation",
+      "designTitle": "Design",
+      "lightsTitle": "Lights",
+      "effectsTitle": "Effects",
       "lightMode": "Light pattern",
       "decorations": "Decorations",
       "ornaments": "Baubles and beads",
@@ -357,10 +359,14 @@
     },
     "appearance": {
       "title": "Appearance",
-      "headerAnimationTitle": "Background animation",
-      "headerAnimationDesc": "The calm wave behind the header. Pauses when the window is minimised or not focused.",
-      "seasonalAnimationTitle": "Show holiday animation",
-      "seasonalAnimationDesc": "Replaces the wave with a festive garland from December 1 through January 15."
+      "headerAnimationTitle": "Show header animation",
+      "modeTitle": "Animation style",
+      "modes": {
+        "auto": "Auto",
+        "wave": "Wave",
+        "holiday": "Holiday branches"
+      },
+      "autoDescription": "Auto shows holiday branches from December 1 through January 15, and the wave the rest of the year."
     },
     "interactionMode": {
       "title": "Interaction Mode",

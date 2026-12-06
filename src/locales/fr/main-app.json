@@ -235,7 +235,9 @@
       "launchMinimizedDesc": "Démarrer l’application réduite dans la barre des tâches."
     },
     "holiday": {
-      "title": "Animation des fêtes",
+      "designTitle": "Présentation",
+      "lightsTitle": "Lumières",
+      "effectsTitle": "Effets",
       "lightMode": "Jeu de lumières",
       "decorations": "Décorations",
       "ornaments": "Boules et perles",
@@ -255,10 +257,14 @@
     },
     "appearance": {
       "title": "Apparence",
-      "headerAnimationTitle": "Animation d’arrière-plan",
-      "headerAnimationDesc": "La vague douce derrière l’en-tête. Elle s’arrête lorsque la fenêtre est réduite ou n’a pas le focus.",
-      "seasonalAnimationTitle": "Afficher l’animation des fêtes",
-      "seasonalAnimationDesc": "Du 1er décembre au 15 janvier inclus, une guirlande festive remplace la vague."
+      "headerAnimationTitle": "Afficher l’animation de l’en-tête",
+      "modeTitle": "Style d’animation",
+      "modes": {
+        "auto": "Auto",
+        "wave": "Vague",
+        "holiday": "Branches festives"
+      },
+      "autoDescription": "Du 1er décembre au 15 janvier inclus, les branches festives sont affichées. Le reste de l’année, la vague est affichée."
     },
     "interactionMode": {
       "title": "Mode interaction",

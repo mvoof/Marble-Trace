@@ -128,9 +128,8 @@ export const MainWindow = observer(() => {
       <AntdApp style={{ height: '100%' }}>
         <Layout className={styles.layout}>
           <AppHeader />
-          {appearance.showGarland && appearance.holidayOptions.cursorTrail && (
-            <HolidayCursor />
-          )}
+          {appearance.animation === 'holiday' &&
+            appearance.holidayOptions.cursorTrail && <HolidayCursor />}
 
           <CrewLeaveDialog
             open={navigation.isAskingToLeave}

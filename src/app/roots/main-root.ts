@@ -95,7 +95,7 @@ export class MainRoot extends RendererCore implements AppWindowStores {
     this.carCatalogue = new CarCatalogueStore();
     this.voiceCrew = new VoiceCrewStore(this);
     this.navigation = new MainNavigationStore(this);
-    this.headerAppearance = new HeaderAppearanceStore();
+    this.headerAppearance = new HeaderAppearanceStore(this.appSettings);
     this.appLinks = new AppLinksStore(this);
     this.statistics = new StatisticsStore(this);
     this.lapAnalysis = new LapAnalysisStore(lapAnalysisApi);

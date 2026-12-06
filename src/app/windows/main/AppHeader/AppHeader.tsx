@@ -17,7 +17,6 @@ import {
 } from '@features/main-navigation/main-navigation.store';
 import { useAppLinksStore } from '@features/app-links/app-links-context';
 import { useAppUpdateStore } from '@features/app-update/app-update-context';
-import { useAppSettingsStore } from '@entities/app-settings/app-settings-context';
 import { useHeaderAppearanceStore } from '@features/header-appearance/header-appearance-context';
 import { AppStatus } from '../AppStatus/AppStatus';
 import { HeaderAnimation } from './HeaderAnimation';
@@ -47,7 +46,6 @@ export const AppHeader = observer(() => {
   const navigation = useMainNavigationStore();
   const appLinks = useAppLinksStore();
   const appUpdate = useAppUpdateStore();
-  const appSettings = useAppSettingsStore();
   const appearance = useHeaderAppearanceStore();
   const { t } = useTranslation('main-app');
   // Elements in state, not refs: the pocket measures them in its own layout
@@ -56,7 +54,8 @@ export const AppHeader = observer(() => {
   const [itemsElement, setItemsElement] = useState<HTMLElement | null>(null);
 
   const isSettingsOpen = navigation.section === 'settings';
-  const showGarland = appearance.showGarland;
+  const { animation } = appearance;
+  const showGarland = animation === 'holiday';
 
   useEffect(() => appearance.watchDate(), [appearance]);
 
@@ -68,9 +67,7 @@ export const AppHeader = observer(() => {
       }
       data-tauri-drag-region
     >
-      {(showGarland || appSettings.appSettings.headerAnimation) && (
-        <HeaderAnimation holiday={showGarland} />
-      )}
+      {animation !== 'off' && <HeaderAnimation holiday={showGarland} />}
 
       <HeaderPocket
         header={headerElement}
