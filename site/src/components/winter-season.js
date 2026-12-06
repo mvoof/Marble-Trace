@@ -57,13 +57,18 @@ const refreshSeason = () => {
     let saved;
     if (season !== undefined) {
       try {
+        const previousKey = 'mt-winter-' + season;
         const stored = localStorage.getItem(STORAGE_KEY);
         const previous =
-          stored === null ? localStorage.getItem('mt-winter-' + season) : null;
+          stored === null ? localStorage.getItem(previousKey) : null;
         saved = JSON.parse(stored ?? previous);
 
         if (previous !== null) {
           localStorage.setItem(STORAGE_KEY, previous);
+        }
+
+        if (stored !== null || previous !== null) {
+          localStorage.removeItem(previousKey);
         }
       } catch {
         // Preferences still work for this visit when storage is unavailable.
