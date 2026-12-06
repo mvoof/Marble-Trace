@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Popups:** Removed the shadows around popovers, menus, tooltips and dialogs in the main window and overlay editor.
+
 ### Added
 
 - **Analysis — Current Session:** Load the current session’s recording and setup manually or automatically after returning to the garage. You can still add, hide and remove individual laps.
