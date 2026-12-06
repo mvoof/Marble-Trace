@@ -7,7 +7,10 @@ import {
 } from '@shared/lib/widget-settings-dsl';
 
 export const TIMER_SETTINGS = defineSettings('timer', {
-  showSessionType: bool(true),
+  showSessionType: bool(true, {
+    label: 'common.showSessionType',
+    description: 'timer.showSessionTypeDesc',
+  }),
   showLaps: bool(true),
   /** Whose lap the footer counts: the race's (the leader's) or the player's. */
   lapCounter: choice(LAP_COUNTER, 'session', { label: 'common.lapCounter' }),

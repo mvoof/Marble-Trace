@@ -41,30 +41,45 @@ const COLUMNS = {
     { label: 'common.nameColumnWidth' }
   ),
   /** The always-there columns, each with its own switch since the redesign. */
-  showPosition: bool(true),
-  showDriverName: bool(true),
+  showPosition: bool(true, { label: 'common.showPosition' }),
+  showDriverName: bool(true, { label: 'common.showDriverName' }),
   showGap: bool(true),
   /** Car number badge, in its own column right after the position. */
   showCarNumber: bool(true),
-  showLicBadge: bool(true),
+  showLicBadge: bool(true, {
+    label: 'common.showLicBadge',
+    description: 'relative.showLicBadgeDesc',
+  }),
   /** Keep the class letter in the SR badge ("A 4.99") or the rating alone ("4.99"). */
-  showLicenseLetter: bool(true),
+  showLicenseLetter: bool(true, {
+    label: 'common.showLicenseLetter',
+    description: 'relative.showLicenseLetterDesc',
+  }),
   /**
    * Keep the safety rating beside the class letter ("A 4.99"), or show the
    * letter alone ("A"). Without the letter the rating always shows.
    */
-  showSafetyRatingValue: bool(true),
+  showSafetyRatingValue: bool(true, {
+    label: 'common.showSafetyRatingValue',
+    description: 'relative.showSafetyRatingValueDesc',
+  }),
   licBadgeStyle: choice(LIC_BADGE_STYLE, 'badge', {
     label: 'common.licBadgeStyle',
   }),
-  showIRating: bool(true),
+  showIRating: bool(true, { label: 'common.showIRating' }),
   /** Round the iRating to a thousand ("9.9k") or spell it out ("9873"), which widens the column. */
-  abbreviateIRating: bool(true),
+  abbreviateIRating: bool(true, {
+    label: 'common.abbreviateIRating',
+    description: 'relative.abbreviateIRatingDesc',
+  }),
   /** The iRating on its white chip, or as a plain white number. */
-  showIRatingChip: bool(true),
+  showIRatingChip: bool(true, { label: 'common.showIRatingChip' }),
   /** Driver's profile country flag, in its own column before the name. */
-  showCountryFlag: bool(false),
-  showSpeed: bool(false),
+  showCountryFlag: bool(false, {
+    label: 'common.showCountryFlag',
+    description: 'relative.showCountryFlagDesc',
+  }),
+  showSpeed: bool(false, { label: 'common.showSpeed' }),
   showSpeedUnits: bool(true),
   /** Meters or feet along the track to each car, after the gap. */
   showDistance: bool(false),
@@ -80,9 +95,15 @@ export const RELATIVE_SETTINGS = defineSettings('relative', {
    * Source of the position number in the leftmost column. Row order is always by
    * gap on track — that is what the widget is for — so this affects the number only.
    */
-  useLivePositions: bool(true),
+  useLivePositions: bool(true, {
+    label: 'common.useLivePositions',
+    description: 'relative.useLivePositionsDesc',
+  }),
   /** Alone on track the strip holds only stale garage entries. */
-  qualifyingVisibility: choice(QUALIFYING_VISIBILITY, 'auto'),
+  qualifyingVisibility: choice(QUALIFYING_VISIBILITY, 'auto', {
+    label: 'common.qualifyingVisibilityOtherDrivers',
+    description: 'relative.qualifyingVisibilityDesc',
+  }),
   rowPadding: choice(ROW_PADDING, 'narrow', { label: 'common.rowPadding' }),
   ...COLUMNS,
   /**
@@ -96,7 +117,10 @@ export const RELATIVE_SETTINGS = defineSettings('relative', {
   showRadioMark: bool(true, { label: 'common.showRadioMark' }),
   abbreviateNames: bool(true),
   lapStatusColors: choice(['raceOnly', 'allSessions', 'off'], 'raceOnly'),
-  showDriverFlags: bool(true),
+  showDriverFlags: bool(true, {
+    label: 'common.showDriverFlags',
+    description: 'relative.showDriverFlagsDesc',
+  }),
   /** Highlight color for the player's own row. */
   playerRowColor: color(DEFAULT_PLAYER_ROW_COLOR, {
     label: 'common.playerRowColor',
