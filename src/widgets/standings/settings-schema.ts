@@ -43,40 +43,55 @@ const COLUMNS = {
     { label: 'common.nameColumnWidth' }
   ),
   /** The always-there columns, each with its own switch since the redesign. */
-  showPosition: bool(true),
+  showPosition: bool(true, { label: 'common.showPosition' }),
   showCarNumber: bool(true),
-  showDriverName: bool(true),
+  showDriverName: bool(true, { label: 'common.showDriverName' }),
   showPosChange: bool(true),
   /** Driver's profile country flag, in its own column before the name. */
-  showCountryFlag: bool(false),
+  showCountryFlag: bool(false, {
+    label: 'common.showCountryFlag',
+    description: 'standings.showCountryFlagDesc',
+  }),
   /** The team under the driver's name; a row only grows it in a team event. */
   showTeamName: bool(true),
   showBrand: bool(true),
   showTire: bool(true),
-  showLicBadge: bool(true),
+  showLicBadge: bool(true, {
+    label: 'common.showLicBadge',
+    description: 'standings.showLicBadgeDesc',
+  }),
   /**
    * Spell the license out ("A 4.99") or drop the class letter and keep the
    * safety rating alone ("4.99"). The letter is what the badge's color already
    * says, so dropping it costs the column nothing but its width.
    */
-  showLicenseLetter: bool(true),
+  showLicenseLetter: bool(true, {
+    label: 'common.showLicenseLetter',
+    description: 'standings.showLicenseLetterDesc',
+  }),
   /**
    * Keep the safety rating beside the class letter ("A 4.99"), or show the
    * letter alone ("A"). Without the letter the rating always shows.
    */
-  showSafetyRatingValue: bool(true),
+  showSafetyRatingValue: bool(true, {
+    label: 'common.showSafetyRatingValue',
+    description: 'standings.showSafetyRatingValueDesc',
+  }),
   licBadgeStyle: choice(LIC_BADGE_STYLE, 'badge', {
     label: 'common.licBadgeStyle',
   }),
-  showIRating: bool(true),
+  showIRating: bool(true, { label: 'common.showIRating' }),
   /**
    * Round the iRating to a thousand ("9.9k") instead of spelling it out ("9873").
    * The full value needs a wider column, so this widens the table the way
    * toggling a column does.
    */
-  abbreviateIRating: bool(true),
+  abbreviateIRating: bool(true, {
+    label: 'common.abbreviateIRating',
+    description: 'standings.abbreviateIRatingDesc',
+  }),
   /** The iRating on its white chip, or as a plain white number. */
-  showIRatingChip: bool(true),
+  showIRatingChip: bool(true, { label: 'common.showIRatingChip' }),
   /** Projected iR change column (Elo-based estimate, not real SDK data). */
   showIrChange: bool(true),
   /** Gap to the leader of the table's current reference (overall or class). */
@@ -113,7 +128,10 @@ export const STANDINGS_SETTINGS = defineSettings('standings', {
    * Drives the position number, the row order of the table, the move animation
    * and its arrows, and which order the ±iR projection uses.
    */
-  useLivePositions: bool(true),
+  useLivePositions: bool(true, {
+    label: 'common.useLivePositions',
+    description: 'standings.useLivePositionsDesc',
+  }),
   /** Rows shown in front of the player when they no longer fit in the top block (0 = pin the player row only). */
   driversAhead: num(0, PLAYER_WINDOW),
   /** Rows shown behind the player when they no longer fit in the top block. */
@@ -130,7 +148,10 @@ export const STANDINGS_SETTINGS = defineSettings('standings', {
   /** Lap and time on pit road of each car's latest stop, beside its name. */
   showPitStopTime: bool(true),
   abbreviateNames: bool(false),
-  showDriverFlags: bool(true),
+  showDriverFlags: bool(true, {
+    label: 'common.showDriverFlags',
+    description: 'standings.showDriverFlagsDesc',
+  }),
   /**
    * Drop rows for cars the sim marked as retired or disqualified. The player's own
    * row is always kept, and cars merely sitting in the garage are not affected.

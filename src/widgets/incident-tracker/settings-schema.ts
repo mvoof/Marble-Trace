@@ -12,7 +12,10 @@ export const INCIDENT_TRACKER_SETTINGS = defineSettings('incidentTracker', {
    * Penalties served and the incidents left before the next one. Hidden
    * anyway in a session that hands out none.
    */
-  showPenalties: bool(true),
+  showPenalties: bool(true, {
+    label: 'common.showPenalties',
+    description: 'incidentTracker.showPenaltiesDesc',
+  }),
   /** Clean corners still needed for the session to come out level. */
   showCleanCorners: bool(true),
   /** What the chip beside the rating shows: the change so far, or the rating it leads to. */

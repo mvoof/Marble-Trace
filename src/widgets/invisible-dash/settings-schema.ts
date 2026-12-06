@@ -22,10 +22,16 @@ export type InvisibleDashBackdropScope =
 const PERCENT = { min: 0, max: 100 };
 
 export const INVISIBLE_DASH_SETTINGS = defineSettings('invisibleDash', {
-  showSpeed: bool(true),
+  showSpeed: bool(true, {
+    label: 'common.showSpeed',
+    description: 'invisibleDash.showSpeedDesc',
+  }),
   showRpm: bool(true),
   showGear: bool(true),
-  showPosition: bool(true),
+  showPosition: bool(true, {
+    label: 'common.showPosition',
+    description: 'invisibleDash.showPositionDesc',
+  }),
   showLap: bool(true),
   showShiftBar: bool(true),
   renderMode: choice(INVISIBLE_DASH_RENDER_MODE, 'projection'),
@@ -65,7 +71,7 @@ export const INVISIBLE_DASH_SETTINGS = defineSettings('invisibleDash', {
    */
   curvature: num(30, PERCENT),
   rpmFormat: choice(INVISIBLE_DASH_RPM_FORMAT, 'absolute'),
-  useLivePositions: bool(true),
+  useLivePositions: bool(true, { description: 'common.useLivePositionsDesc' }),
   classPositionInMulticlass: bool(true),
   /**
    * Colours the speed against the lit corner target: on it within 5 km/h,

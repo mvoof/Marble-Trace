@@ -33,7 +33,10 @@ const RADAR_SHAPE = {
   qualifyingVisibility: choice(QUALIFYING_VISIBILITY, 'auto', {
     label: 'common.qualifyingVisibility',
   }),
-  showDistance: bool(true),
+  showDistance: bool(true, {
+    label: 'common.showDistance',
+    description: 'radar.showDistanceDesc',
+  }),
 };
 
 export const RADAR_BAR_SETTINGS = defineSettings('radar', RADAR_SHAPE);

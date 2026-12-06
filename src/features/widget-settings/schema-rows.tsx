@@ -21,7 +21,8 @@ import { untypedRows, useBoundSetting } from './setting-rows';
  * description the same key with `Desc`; a choice's members are
  * `<setting>_<member>`, or `common.<setting>_<member>` for a choice several
  * widgets share. A field with a `label` reads from that key instead — a
- * `common.*` string several widgets share.
+ * `common.*` string several widgets share. A field with a `description`
+ * overrides the help text independently.
  *
  * Kept here, not beside the schema: the schema is read by every window through
  * the manifest, and antd must not reach the overlay or the remote page.
@@ -55,7 +56,7 @@ interface RowProps<Shape extends SettingsShape> {
 
 export interface Labels {
   title: string;
-  /** Absent when the locale has no `<key>Desc` — a row can be a title alone. */
+  /** Absent when the locale has no help text for this row. */
   desc?: string;
 }
 
@@ -80,7 +81,13 @@ export const schemaRows = <Shape extends SettingsShape>(
     setting: keyof Shape & string,
     option: string | number
   ): string => {
-    const own = `${labelKeyOf(setting)}_${option}`;
+    const optionKey = `${labelKeyOf(setting)}_${option}`;
+
+    if (i18n.exists(optionKey, { ns: 'widgets' })) {
+      return optionKey;
+    }
+
+    const own = `settingsPanels.${schema.localeBlock}.${setting}_${option}`;
 
     return i18n.exists(own, { ns: 'widgets' })
       ? own
@@ -93,7 +100,10 @@ export const schemaRows = <Shape extends SettingsShape>(
 
     return (setting: keyof Shape & string): Labels => {
       const labelKey = labelKeyOf(setting);
-      const descKey = `${labelKey}Desc`;
+      const { description } = schema.shape[setting];
+      const descKey = description
+        ? `settingsPanels.${description}`
+        : `${labelKey}Desc`;
 
       return {
         title: t(labelKey),

@@ -16,9 +16,11 @@ interface FieldBase<Kind extends string, Value> {
   /**
    * Where the panel row reads its title from, when it is not the setting key
    * in the widget's own locale block: a `common.*` key shared by several
-   * widgets. The row reads `<label>` and `<label>Desc`.
+   * widgets. The row uses `<label>Desc` for help text by default.
    */
   label?: string;
+  /** Override the help text with a key relative to `settingsPanels`. */
+  description?: string;
 }
 
 export type BoolField = FieldBase<'bool', boolean>;
@@ -80,7 +82,7 @@ type NullableOf<Inner> = Inner extends PlainField
 
 export type Field = PlainField | NullableOf<PlainField>;
 
-type Meta = Pick<FieldBase<string, unknown>, 'label'>;
+type Meta = Pick<FieldBase<string, unknown>, 'label' | 'description'>;
 
 interface NumberBounds {
   min: number;

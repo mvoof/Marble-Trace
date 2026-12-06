@@ -32,7 +32,7 @@ export const PIT_LINE_SETTINGS = defineSettings('pitLine', {
    */
   revealOnApproachM: num(300, { min: 0, max: 1000 }),
   /** Keep the bars on screen instead of only around a pit stop. */
-  alwaysVisible: bool(false),
+  alwaysVisible: bool(false, { label: 'common.alwaysVisible' }),
 });
 
 export type PitLineWidgetSettings = SettingsOf<typeof PIT_LINE_SETTINGS.shape>;

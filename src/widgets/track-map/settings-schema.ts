@@ -32,7 +32,10 @@ export const TRACK_MAP_SETTINGS = defineSettings('trackMap', {
    * Picks which order the leader label follows: the live on-track one, or the
    * sim's official positions, which only refresh at the start/finish line.
    */
-  useLivePositions: bool(true),
+  useLivePositions: bool(true, {
+    label: 'common.useLivePositions',
+    description: 'trackMap.useLivePositionsDesc',
+  }),
   trackStrokePx: num(10, { min: 1, max: 30 }),
   trackBorderPx: num(3, { min: 0, max: 20 }),
   sectorStrokePx: num(6, { min: 1, max: 20 }),
@@ -69,12 +72,21 @@ export const TRACK_MAP_SETTINGS = defineSettings('trackMap', {
    * debris flag, so the incident itself is what gets located — see
    * `mt-computations/src/rating/incidents.rs`.
    */
-  showIncidentZones: bool(true),
+  showIncidentZones: bool(true, {
+    label: 'common.showIncidentZones',
+    description: 'trackMap.showIncidentZonesDesc',
+  }),
   /** Blinks an active incident zone instead of holding it steady. */
   blinkIncidentZones: bool(true),
-  flagZoneStyle: choice(FLAG_ZONE_STYLE, 'filled'),
+  flagZoneStyle: choice(FLAG_ZONE_STYLE, 'filled', {
+    label: 'common.flagZoneStyle',
+    description: 'trackMap.flagZoneStyleDesc',
+  }),
   /** Whether other drivers stay on the map during a qualifying session. */
-  qualifyingVisibility: choice(QUALIFYING_VISIBILITY, 'always'),
+  qualifyingVisibility: choice(QUALIFYING_VISIBILITY, 'always', {
+    label: 'common.qualifyingVisibilityOtherDrivers',
+    description: 'trackMap.qualifyingVisibilityDesc',
+  }),
 });
 
 export type TrackMapWidgetSettings = SettingsOf<

@@ -17,7 +17,10 @@ export const LAP_LOG_SETTINGS = defineSettings('lapLog', {
   /** How tall a lap row is — the tables' three steps; the mockup's is wide. */
   rowPadding: choice(ROW_PADDING, 'wide'),
   /** The BEST chip in the header. */
-  bestLapChip: choice(TIME_VISIBILITY, 'always'),
+  bestLapChip: choice(TIME_VISIBILITY, 'always', {
+    label: 'common.bestLapChip',
+    description: 'lapLog.bestLapChipDesc',
+  }),
   /** The AVG VALID footer. */
   averageFooter: choice(TIME_VISIBILITY, 'always'),
 });

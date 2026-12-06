@@ -38,7 +38,7 @@ const COLUMNS = {
    * Worth its column in a multi-make class and pure noise in a one-make one.
    */
   showBrand: bool(false),
-  showDistance: bool(true),
+  showDistance: bool(true, { label: 'common.showDistance' }),
   /**
    * The whole laps between you and the car, as `1L` beside the gap. Off in a
    * sprint, where nobody is ever a lap apart and the column is pure width.

@@ -27,7 +27,7 @@ export const PIT_SERVICE_SETTINGS = defineSettings('pitService', {
   showTires: bool(true),
   showRepairs: bool(true),
   showFooter: bool(false),
-  alwaysVisible: bool(false),
+  alwaysVisible: bool(false, { label: 'common.alwaysVisible' }),
   /**
    * Seconds the widget shows itself after a command — a tire picked, the fuel
    * stepped, auto mode handed over — so a key pressed on track can be read back

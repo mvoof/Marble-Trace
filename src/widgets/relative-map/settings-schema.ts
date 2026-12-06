@@ -35,10 +35,16 @@ export const LINEAR_MAP_SETTINGS = defineSettings('linearMap', {
    * debris flag, so the incident itself is what gets located — see
    * `mt-computations/src/rating/incidents.rs`.
    */
-  showIncidentZones: bool(true),
+  showIncidentZones: bool(true, {
+    label: 'common.showIncidentZones',
+    description: 'linearMap.showIncidentZonesDesc',
+  }),
   /** Blinks an active incident zone instead of holding it steady. */
   blinkIncidentZones: bool(true),
-  flagZoneStyle: choice(FLAG_ZONE_STYLE, 'filled'),
+  flagZoneStyle: choice(FLAG_ZONE_STYLE, 'filled', {
+    label: 'common.flagZoneStyle',
+    description: 'linearMap.flagZoneStyleDesc',
+  }),
 });
 
 export type LinearMapWidgetSettings = SettingsOf<

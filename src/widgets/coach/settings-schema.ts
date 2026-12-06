@@ -26,7 +26,10 @@ export const COACH_SETTINGS = defineSettings('coach', {
   /** Judge corner exits on the throttle: how late it was opened and how much pedal is missing. */
   showCornerExitCalls: bool(true),
   /** Current speed against the best lap's speed at this point, under the trace. */
-  showSpeed: bool(true),
+  showSpeed: bool(true, {
+    label: 'common.showSpeed',
+    description: 'coach.showSpeedDesc',
+  }),
   /** Lap time of the stored reference lap the trace is compared against. */
   showReferenceLapTime: bool(true),
   /** Which reference is in use right now — the dry one or the wet one. */

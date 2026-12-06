@@ -15,7 +15,10 @@ export const SECTOR_MATRIX_SETTINGS = defineSettings('sectorMatrix', {
   /** The LAST chip in the footer. */
   lastLapChip: choice(TIME_VISIBILITY, 'always'),
   /** The BEST chip in the footer. */
-  bestLapChip: choice(TIME_VISIBILITY, 'always'),
+  bestLapChip: choice(TIME_VISIBILITY, 'always', {
+    label: 'common.bestLapChip',
+    description: 'sectorMatrix.bestLapChipDesc',
+  }),
 });
 
 export type SectorMatrixWidgetSettings = SettingsOf<
