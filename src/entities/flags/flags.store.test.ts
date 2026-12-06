@@ -6,12 +6,25 @@ import { FlagsStore } from './flags.store';
 
 type FlagsStoreDeps = ConstructorParameters<typeof FlagsStore>[0];
 
-const storeWith = (overrides: Partial<RaceFlags>) =>
+const storeWith = (overrides: Partial<RaceFlags>, isPaceCarOnTrack = false) =>
   new FlagsStore({
-    liveWidgets: {},
+    liveWidgets: { settingsOfType: () => ({ holdDuration: 3 }) },
     player: { carStatus: { flags: mockFlags(overrides) } },
-    backendComputed: { isPaceCarOnTrack: false },
+    backendComputed: { isPaceCarOnTrack },
   } as unknown as FlagsStoreDeps);
+
+it('displays the pace car immediately when the flags store starts mid-session', () => {
+  const store = storeWith({}, true);
+
+  store.init();
+
+  try {
+    expect(store.ledDisplayFlag).toBe('sc');
+    expect(store.displayFlags).toEqual(['sc']);
+  } finally {
+    store.dispose();
+  }
+});
 
 describe('FlagsStore — the track-cut slowdown', () => {
   it('lists the furled flag on its own', () => {

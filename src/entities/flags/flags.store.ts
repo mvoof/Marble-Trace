@@ -244,7 +244,8 @@ export class FlagsStore {
               })();
             }
           }
-        }
+        },
+        { fireImmediately: true }
       )
     );
   }
