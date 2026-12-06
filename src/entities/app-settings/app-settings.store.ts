@@ -10,6 +10,7 @@ import {
 import { relaunchApp } from '@shared/api/updater.service';
 import { DEFAULT_OVERLAY_UPDATE_HZ } from '@shared/contracts/generated/backend-constants';
 import { mergeWithDefaults } from '@shared/lib/deep-merge';
+import { clearHeaderAppearancePreferences } from './header-appearance-preferences';
 import { detectSystemLanguage } from '@entities/app-settings/system-locale';
 import { createRemoteToken } from '@shared/lib/remote-screen';
 import i18n from '@/i18n';
@@ -432,6 +433,7 @@ export class AppSettingsStore {
    */
   async resetSettings() {
     await deleteSettingsFile();
+    clearHeaderAppearancePreferences();
     await relaunchApp();
   }
 

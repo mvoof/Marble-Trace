@@ -1,0 +1,62 @@
+.controls {
+  display: grid;
+  gap: rem(20);
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: rem(12);
+}
+
+.field {
+  display: grid;
+  justify-items: start;
+  gap: rem(8);
+  min-width: 0;
+}
+
+.label {
+  font-size: rem(14);
+  font-weight: 500;
+  color: $sys-text-primary;
+}
+
+.description {
+  font-size: rem(12);
+  color: $sys-text-secondary;
+}
+
+.segmented {
+  max-width: 100%;
+
+  :global(.ant-segmented-group) {
+    flex-wrap: wrap;
+  }
+}
+
+.holidayOptions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, #{rem(230)}), 1fr));
+  align-items: start;
+  gap: rem(16);
+  padding-top: rem(20);
+  border-top: 1px solid $sys-border-sub;
+}
+
+.group {
+  min-width: 0;
+  display: grid;
+  gap: rem(16);
+  padding: rem(14);
+  border: 1px solid $sys-border-sub;
+  border-radius: rem(8);
+}
+
+.groupTitle {
+  margin: 0;
+  font-size: rem(13);
+  font-weight: 600;
+  color: $sys-text-secondary;
+}

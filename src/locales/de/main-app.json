@@ -234,10 +234,37 @@
       "launchMinimizedTitle": "Minimiert starten",
       "launchMinimizedDesc": "Anwendung minimiert in der Taskleiste starten."
     },
+    "holiday": {
+      "designTitle": "Gestaltung",
+      "lightsTitle": "Lichter",
+      "effectsTitle": "Effekte",
+      "lightMode": "Lichteffekt",
+      "decorations": "Schmuck",
+      "ornaments": "Kugeln und Perlen",
+      "lights": "Nur Lichter",
+      "placement": "Position",
+      "fullWidth": "Gesamte Breite",
+      "edges": "An den Rändern",
+      "coloredLights": "Bunte Lichter",
+      "snow": "Schnee und Funken in der Kopfzeile",
+      "cursorTrail": "Funkelnder Mauszeiger im ganzen Fenster",
+      "modes": {
+        "wave": "Lauflicht",
+        "alternate": "Abwechselnd",
+        "twinkle": "Funkeln",
+        "breathe": "Atmen"
+      }
+    },
     "appearance": {
       "title": "Darstellung",
-      "headerAnimationTitle": "Hintergrundanimation",
-      "headerAnimationDesc": "Die sanfte Welle hinter der Kopfzeile. Wird angehalten, wenn das Fenster minimiert oder nicht fokussiert ist."
+      "headerAnimationTitle": "Kopfzeilenanimation anzeigen",
+      "modeTitle": "Animationsstil",
+      "modes": {
+        "auto": "Automatisch",
+        "wave": "Welle",
+        "holiday": "Weihnachtszweige"
+      },
+      "autoDescription": "Vom 1. Dezember bis einschließlich 15. Januar erscheinen Weihnachtszweige. In der übrigen Zeit erscheint die Welle."
     },
     "interactionMode": {
       "title": "Interaktionsmodus",

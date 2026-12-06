@@ -344,10 +344,37 @@
       "launchMinimizedTitle": "Запуск свёрнутым",
       "launchMinimizedDesc": "Запускать приложение свёрнутым в трей."
     },
+    "holiday": {
+      "designTitle": "Оформление",
+      "lightsTitle": "Огоньки",
+      "effectsTitle": "Эффекты",
+      "lightMode": "Режим огней",
+      "decorations": "Украшения",
+      "ornaments": "Шары и бусы",
+      "lights": "Только огни",
+      "placement": "Расположение",
+      "fullWidth": "Во всю ширину",
+      "edges": "По краям",
+      "coloredLights": "Цветные огни",
+      "snow": "Снег и искры в шапке",
+      "cursorTrail": "Искры за курсором по всему окну",
+      "modes": {
+        "wave": "Бегущая волна",
+        "alternate": "Чередование",
+        "twinkle": "Живое мерцание",
+        "breathe": "Плавное дыхание"
+      }
+    },
     "appearance": {
       "title": "Внешний вид",
-      "headerAnimationTitle": "Фоновая анимация",
-      "headerAnimationDesc": "Спокойная волна за шапкой окна. Замирает, когда окно свёрнуто или не в фокусе."
+      "headerAnimationTitle": "Показывать анимацию в шапке",
+      "modeTitle": "Вид анимации",
+      "modes": {
+        "auto": "Авто",
+        "wave": "Волна",
+        "holiday": "Новогодние ветки"
+      },
+      "autoDescription": "С 1 декабря по 15 января включительно показываются новогодние ветки, в остальное время — волна."
     },
     "interactionMode": {
       "title": "Режим взаимодействия",

@@ -13,7 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Website — Winter Decorations:** Garland and snowfall appear from December 1 through January 14. The snowflake next to the footer copyright opens the effect settings, and the site remembers your choices.
+- **Main Window — Header Animation:** Choose Auto, Wave or Holiday Branches in Settings → General → Appearance. Auto shows holiday branches from December 1 through January 15 and the wave the rest of the year. When branches are visible, choose their placement, decorations, lights and cursor sparkles. One switch turns off the header animation and its effects.
+- **Website — Winter Decorations:** From December 1 through January 15, the header has spruce branches, ornaments and twinkling lights. Use the snowflake by the footer copyright to choose the decorations, lighting, snowfall and cursor sparkles. The website remembers your choices.
 - **Analysis — Current Session:** Load the current session’s recording and setup manually or automatically after returning to the garage. You can still add, hide and remove individual laps.
 - **Relative — Lap Status Colors:** Choose when driver names show lap-ahead and lap-behind colors. Race only is the default, with All sessions and Off also available.
 

@@ -9,6 +9,11 @@ import {
 } from './i18n/translate.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
+const HOLIDAY_RENDERER = join(
+  ROOT,
+  '..',
+  'src/app/windows/main/AppHeader/header-garland.js'
+);
 const LOCALE_PATH = /^\/(ru|es|zh|de|fr|pt-BR)(\/(index\.html)?)?(\?.*)?$/;
 
 /**
@@ -213,6 +218,9 @@ const sitemapLastmod = () => {
 // pages' URL rebasing has to step around, and every picture is a file anyway.
 export default defineConfig({
   base: './',
+  server: {
+    fs: { allow: [ROOT, HOLIDAY_RENDERER] },
+  },
   build: {
     assetsInlineLimit: 0,
   },

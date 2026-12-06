@@ -13,6 +13,7 @@ on:
     branches: [main]
     paths:
       - 'site/**'
+      - 'src/app/windows/main/AppHeader/header-garland.js'
       # The app's version, read into the page's structured data
       - 'package.json'
       - '.github/workflows/deploy-site.yml'

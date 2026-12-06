@@ -336,10 +336,37 @@
       "launchMinimizedTitle": "Launch Minimized",
       "launchMinimizedDesc": "Start the application minimized to the taskbar."
     },
+    "holiday": {
+      "designTitle": "Design",
+      "lightsTitle": "Lights",
+      "effectsTitle": "Effects",
+      "lightMode": "Light pattern",
+      "decorations": "Decorations",
+      "ornaments": "Baubles and beads",
+      "lights": "Lights only",
+      "placement": "Placement",
+      "fullWidth": "Full width",
+      "edges": "Edges",
+      "coloredLights": "Colored lights",
+      "snow": "Snow and sparkles in the header",
+      "cursorTrail": "Cursor sparkles throughout the window",
+      "modes": {
+        "wave": "Running wave",
+        "alternate": "Alternating",
+        "twinkle": "Twinkle",
+        "breathe": "Breathing"
+      }
+    },
     "appearance": {
       "title": "Appearance",
-      "headerAnimationTitle": "Background animation",
-      "headerAnimationDesc": "The calm wave behind the header. Pauses when the window is minimised or not focused."
+      "headerAnimationTitle": "Show header animation",
+      "modeTitle": "Animation style",
+      "modes": {
+        "auto": "Auto",
+        "wave": "Wave",
+        "holiday": "Holiday branches"
+      },
+      "autoDescription": "Auto shows holiday branches from December 1 through January 15, and the wave the rest of the year."
     },
     "interactionMode": {
       "title": "Interaction Mode",

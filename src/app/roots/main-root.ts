@@ -23,6 +23,7 @@ import { TrackRotationStore } from '@entities/track/track-rotation.store';
 import { DisplaysStore } from '@entities/layout/displays.store';
 import { CarCatalogueStore } from '@entities/cars/car-catalogue.store';
 import { MainNavigationStore } from '@features/main-navigation/main-navigation.store';
+import { HeaderAppearanceStore } from '@features/header-appearance/header-appearance.store';
 import { AppLinksStore } from '@features/app-links/app-links.store';
 import { LayoutFilesStore } from '@features/layout-files/layout-files.store';
 import { StatisticsStore } from '@features/statistics/statistics.store';
@@ -58,6 +59,7 @@ export class MainRoot extends RendererCore implements AppWindowStores {
   carCatalogue: CarCatalogueStore;
   voiceCrew: VoiceCrewStore;
   navigation: MainNavigationStore;
+  headerAppearance: HeaderAppearanceStore;
   appLinks: AppLinksStore;
   statistics: StatisticsStore;
   lapAnalysis: LapAnalysisStore;
@@ -93,6 +95,7 @@ export class MainRoot extends RendererCore implements AppWindowStores {
     this.carCatalogue = new CarCatalogueStore();
     this.voiceCrew = new VoiceCrewStore(this);
     this.navigation = new MainNavigationStore(this);
+    this.headerAppearance = new HeaderAppearanceStore(this.appSettings);
     this.appLinks = new AppLinksStore(this);
     this.statistics = new StatisticsStore(this);
     this.lapAnalysis = new LapAnalysisStore(lapAnalysisApi);

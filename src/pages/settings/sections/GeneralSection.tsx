@@ -5,6 +5,7 @@ import type { UnitSystem } from '@shared/contracts/domain';
 import type { AppLanguage } from '@shared/contracts/domain';
 import { useAppSettingsStore } from '@entities/app-settings/app-settings-context';
 import { useUnitsStore } from '@entities/app-settings/units-context';
+import { HeaderAppearanceSettings } from './HeaderAppearanceSettings';
 import { SettingsCard } from '@shared/ui/SettingsCard/SettingsCard';
 import styles from '../SettingsPage.module.scss';
 
@@ -83,26 +84,7 @@ export const GeneralSection = observer(() => {
         </div>
       </SettingsCard>
 
-      <SettingsCard title={t('settingsPage.appearance.title')}>
-        <div className={styles.fieldGroup}>
-          <div className={styles.fieldRow}>
-            <div className={styles.fieldTexts}>
-              <div className={styles.fieldTitle}>
-                {t('settingsPage.appearance.headerAnimationTitle')}
-              </div>
-
-              <div className={styles.fieldDesc}>
-                {t('settingsPage.appearance.headerAnimationDesc')}
-              </div>
-            </div>
-
-            <Switch
-              checked={appSettings.appSettings.headerAnimation}
-              onChange={(isOn) => appSettings.update({ headerAnimation: isOn })}
-            />
-          </div>
-        </div>
-      </SettingsCard>
+      <HeaderAppearanceSettings />
     </>
   );
 });

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
 import {
@@ -17,9 +17,9 @@ import {
 } from '@features/main-navigation/main-navigation.store';
 import { useAppLinksStore } from '@features/app-links/app-links-context';
 import { useAppUpdateStore } from '@features/app-update/app-update-context';
-import { useAppSettingsStore } from '@entities/app-settings/app-settings-context';
+import { useHeaderAppearanceStore } from '@features/header-appearance/header-appearance-context';
 import { AppStatus } from '../AppStatus/AppStatus';
-import { HeaderWave } from './HeaderWave';
+import { HeaderAnimation } from './HeaderAnimation';
 import { HeaderPocket } from './HeaderPocket';
 import { WindowControls } from './WindowControls';
 import Logo from '@assets/brand-mark.svg?react';
@@ -46,7 +46,7 @@ export const AppHeader = observer(() => {
   const navigation = useMainNavigationStore();
   const appLinks = useAppLinksStore();
   const appUpdate = useAppUpdateStore();
-  const appSettings = useAppSettingsStore();
+  const appearance = useHeaderAppearanceStore();
   const { t } = useTranslation('main-app');
   // Elements in state, not refs: the pocket measures them in its own layout
   // effect, which runs before a parent's refs are attached.
@@ -54,16 +54,26 @@ export const AppHeader = observer(() => {
   const [itemsElement, setItemsElement] = useState<HTMLElement | null>(null);
 
   const isSettingsOpen = navigation.section === 'settings';
+  const { animation } = appearance;
+  const showGarland = animation === 'holiday';
+
+  useEffect(() => appearance.watchDate(), [appearance]);
 
   return (
     <header
       ref={setHeaderElement}
-      className={styles.header}
+      className={
+        showGarland ? `${styles.header} ${styles.holiday}` : styles.header
+      }
       data-tauri-drag-region
     >
-      {appSettings.appSettings.headerAnimation && <HeaderWave />}
+      {animation !== 'off' && <HeaderAnimation holiday={showGarland} />}
 
-      <HeaderPocket header={headerElement} items={itemsElement} />
+      <HeaderPocket
+        header={headerElement}
+        items={itemsElement}
+        coverTopEdge={showGarland}
+      />
 
       <div className={styles.brand} data-tauri-drag-region>
         <span className={styles.logoTile} data-tauri-drag-region>
