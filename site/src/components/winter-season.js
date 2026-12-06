@@ -17,7 +17,7 @@ const ranges = { density, speed };
 const selects = { lightMode, decorationStyle, placement };
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const DAY_IN_DECEMBER = 1;
-const DAY_IN_JANUARY = 15;
+const LAST_DAY_IN_JANUARY = 15;
 const STORAGE_KEY = 'mt-winter-settings';
 
 let activeSeason;
@@ -72,8 +72,9 @@ const refreshSeason = () => {
   const now = new Date();
   const year = now.getFullYear();
   const december = new Date(year, 11, DAY_IN_DECEMBER);
-  const january = new Date(year, 0, DAY_IN_JANUARY);
-  const season = now >= december ? year : now < january ? year - 1 : undefined;
+  const endOfSeason = new Date(year, 0, LAST_DAY_IN_JANUARY + 1);
+  const season =
+    now >= december ? year : now < endOfSeason ? year - 1 : undefined;
 
   if (activeSeason !== season) {
     activeSeason = season;
