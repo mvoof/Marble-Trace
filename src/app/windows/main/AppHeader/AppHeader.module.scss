@@ -17,6 +17,27 @@ $band-height: rem(60);
   z-index: 30;
 }
 
+.holiday {
+  .brandName,
+  .versionChip,
+  .tools {
+    text-shadow:
+      0 0 2px $sys-bg-sunken,
+      0 0 3px $sys-bg-sunken,
+      0 1px 2px $sys-bg-sunken;
+  }
+
+  .versionChip {
+    color: $sys-text-secondary;
+  }
+
+  .brand svg,
+  .tools svg {
+    filter: drop-shadow(0 0 1px $sys-bg-sunken)
+      drop-shadow(0 1px 2px $sys-bg-sunken);
+  }
+}
+
 // The wave canvas sits at the bottom; the pocket covers it; the rest above.
 .pocket {
   position: absolute;
@@ -24,12 +45,16 @@ $band-height: rem(60);
   left: 0;
   z-index: 1;
   pointer-events: none;
+}
 
-  path {
-    fill: $sys-bg-sunken;
-    stroke: $sys-edge-sunken;
-    stroke-width: 1;
-  }
+.pocketTopCover,
+.pocketOutline {
+  fill: $sys-bg-sunken;
+}
+
+.pocketOutline {
+  stroke: $sys-edge-sunken;
+  stroke-width: 1;
 }
 
 .brand,

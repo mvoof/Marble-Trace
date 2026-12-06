@@ -336,10 +336,31 @@
       "launchMinimizedTitle": "Launch Minimized",
       "launchMinimizedDesc": "Start the application minimized to the taskbar."
     },
+    "holiday": {
+      "title": "Holiday animation",
+      "lightMode": "Light pattern",
+      "decorations": "Decorations",
+      "ornaments": "Baubles and beads",
+      "lights": "Lights only",
+      "placement": "Placement",
+      "fullWidth": "Full width",
+      "edges": "Edges",
+      "coloredLights": "Colored lights",
+      "snow": "Snow and sparkles in the header",
+      "cursorTrail": "Cursor sparkles throughout the window",
+      "modes": {
+        "wave": "Running wave",
+        "alternate": "Alternating",
+        "twinkle": "Twinkle",
+        "breathe": "Breathing"
+      }
+    },
     "appearance": {
       "title": "Appearance",
       "headerAnimationTitle": "Background animation",
-      "headerAnimationDesc": "The calm wave behind the header. Pauses when the window is minimised or not focused."
+      "headerAnimationDesc": "The calm wave behind the header. Pauses when the window is minimised or not focused.",
+      "seasonalAnimationTitle": "Show holiday animation",
+      "seasonalAnimationDesc": "Replaces the wave with a festive garland from December 1 through January 15."
     },
     "interactionMode": {
       "title": "Interaction Mode",

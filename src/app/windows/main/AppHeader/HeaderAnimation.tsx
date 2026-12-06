@@ -1,13 +1,15 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { observer } from 'mobx-react-lite';
 import { useSimStore } from '@entities/sim/sim-context';
+import { useHeaderAppearanceStore } from '@features/header-appearance/header-appearance-context';
 import {
   advanceWaveClock,
   INITIAL_WAVE_CLOCK,
   waveLines,
   type WaveLine,
 } from './header-wave';
-import styles from './HeaderWave.module.scss';
+import { createGarlandRenderer } from './header-garland.js';
+import styles from './HeaderAnimation.module.scss';
 
 /** Backing-store resolution cap: the wave is too soft to need more. */
 const MAX_PIXEL_RATIO = 2;
@@ -19,6 +21,10 @@ const STROKE_FADE_SPAN = 0.35;
 const SHOULDER_STRENGTH = 0.5;
 /** Keeps the shoulder stops off the gradient's ends, where it is transparent. */
 const FADE_STOP_MARGIN = 0.02;
+const POINTER_BAND_HEIGHT = 24;
+const POINTER_LIFT = 10;
+const POINTER_EASING = 14;
+const MAX_GARLAND_FRAME_SECONDS = 0.05;
 
 const rgba = ([red, green, blue]: WaveLine['rgb'], alpha: number) =>
   `rgba(${red},${green},${blue},${alpha})`;
@@ -86,25 +92,23 @@ const drawLine = (
 const isWatched = () =>
   document.visibilityState === 'visible' && document.hasFocus();
 
-/**
- * The calm wave along the bottom of the header. It moves only while the
- * window is watched — WebView2 keeps firing frames in a minimised or
- * background window, and this one sits behind the game for a whole session —
- * and turns from grey to colour when the sim connects.
- */
-export const HeaderWave = observer(() => {
+/** Pause the decoration when WebView2 is behind the game or minimised. */
+export const HeaderAnimation = observer(({ holiday }: { holiday: boolean }) => {
   const sim = useSimStore();
+  const { holidayOptions } = useHeaderAppearanceStore();
   const isConnected = sim.status === 'connected';
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const isConnectedRef = useRef(isConnected);
+  const holidayOptionsRef = useRef(holidayOptions);
   // Redraws a paused wave after the sim's state changes; set by the loop's effect.
   const redrawHeldFrameRef = useRef<() => void>(() => {});
 
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
     const context = canvas?.getContext('2d');
+    const header = canvas?.parentElement;
 
-    if (!canvas || !context) {
+    if (!canvas || !context || !header) {
       return;
     }
 
@@ -113,15 +117,68 @@ export const HeaderWave = observer(() => {
     let clock = INITIAL_WAVE_CLOCK;
     let frameHandle = 0;
     let lastTimestamp = 0;
+    let pointerPosition = 0;
+    let pointerLift = 0;
+    let targetLift = 0;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const garland = holiday ? createGarlandRenderer() : undefined;
 
-    const draw = () => {
+    const clearPointer = () => {
+      targetLift = 0;
+      garland?.clearPointer();
+    };
+
+    const trackPointer = (event: PointerEvent) => {
+      const bounds = header.getBoundingClientRect();
+      if (event.pointerType !== 'mouse' || reducedMotion.matches) {
+        clearPointer();
+
+        return;
+      }
+
+      if (garland) {
+        garland.movePointer(
+          event.clientX - bounds.left,
+          event.clientY - bounds.top
+        );
+
+        return;
+      }
+
+      if (bounds.bottom - event.clientY > POINTER_BAND_HEIGHT) {
+        clearPointer();
+
+        return;
+      }
+
+      pointerPosition = event.clientX - bounds.left;
+      targetLift = POINTER_LIFT;
+    };
+
+    const draw = (elapsedSeconds: number) => {
       context.clearRect(0, 0, width, height);
+
+      if (garland) {
+        const seconds = Math.min(
+          MAX_GARLAND_FRAME_SECONDS,
+          Math.max(0, elapsedSeconds)
+        );
+        garland.draw(
+          context,
+          seconds,
+          reducedMotion.matches,
+          holidayOptionsRef.current
+        );
+
+        return;
+      }
 
       const lines = waveLines({
         width,
         height,
         phase: clock.phase,
         liveness: clock.liveness,
+        pointer: { position: pointerPosition, lift: pointerLift },
       });
 
       for (const line of lines) {
@@ -129,12 +186,26 @@ export const HeaderWave = observer(() => {
       }
     };
 
+    const tapGarland = (event: PointerEvent) => {
+      if (event.button === 0 && !reducedMotion.matches) {
+        const bounds = header.getBoundingClientRect();
+        garland?.movePointer(
+          event.clientX - bounds.left,
+          event.clientY - bounds.top,
+          true
+        );
+      }
+    };
+
     const step = (elapsedSeconds: number) => {
+      pointerLift +=
+        (targetLift - pointerLift) *
+        (1 - Math.exp(-POINTER_EASING * Math.max(0, elapsedSeconds)));
       clock = advanceWaveClock(clock, elapsedSeconds, {
         isWatched: isWatched(),
         isConnected: isConnectedRef.current,
       });
-      draw();
+      draw(elapsedSeconds);
     };
 
     const render = (timestamp: number) => {
@@ -146,12 +217,16 @@ export const HeaderWave = observer(() => {
     const syncLoop = () => {
       const isRunning = frameHandle !== 0;
 
-      if (isWatched() && !isRunning) {
+      const shouldRun = isWatched() && (!holiday || !reducedMotion.matches);
+
+      if (shouldRun && !isRunning) {
         lastTimestamp = performance.now();
         frameHandle = requestAnimationFrame(render);
-      } else if (!isWatched() && isRunning) {
+      } else if (!shouldRun && isRunning) {
         cancelAnimationFrame(frameHandle);
         frameHandle = 0;
+        clearPointer();
+        pointerLift = 0;
         // The held frame shows the sim's state as it is.
         step(0);
       }
@@ -169,6 +244,7 @@ export const HeaderWave = observer(() => {
       canvas.width = Math.round(width * pixelRatio);
       canvas.height = Math.round(height * pixelRatio);
       context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+      garland?.resize(width, height);
 
       // Resizing the backing store clears it; a held frame would go blank.
       if (frameHandle === 0) {
@@ -187,6 +263,10 @@ export const HeaderWave = observer(() => {
     resizeObserver.observe(canvas);
     resize();
     syncLoop();
+    header.addEventListener('pointermove', trackPointer);
+    header.addEventListener('pointerdown', tapGarland);
+    header.addEventListener('pointerleave', clearPointer);
+    reducedMotion.addEventListener('change', syncLoop);
     window.addEventListener('focus', syncLoop);
     window.addEventListener('blur', syncLoop);
     document.addEventListener('visibilitychange', syncLoop);
@@ -195,16 +275,23 @@ export const HeaderWave = observer(() => {
       cancelAnimationFrame(frameHandle);
       resizeObserver.disconnect();
       redrawHeldFrameRef.current = () => {};
+      header.removeEventListener('pointermove', trackPointer);
+      header.removeEventListener('pointerdown', tapGarland);
+      header.removeEventListener('pointerleave', clearPointer);
+      reducedMotion.removeEventListener('change', syncLoop);
       window.removeEventListener('focus', syncLoop);
       window.removeEventListener('blur', syncLoop);
       document.removeEventListener('visibilitychange', syncLoop);
     };
-  }, []);
+  }, [holiday]);
 
   useEffect(() => {
     isConnectedRef.current = isConnected;
+    holidayOptionsRef.current = holidayOptions;
     redrawHeldFrameRef.current();
-  }, [isConnected]);
+  }, [isConnected, holidayOptions]);
 
-  return <canvas ref={canvasRef} className={styles.wave} aria-hidden="true" />;
+  return (
+    <canvas ref={canvasRef} className={styles.canvas} aria-hidden="true" />
+  );
 });

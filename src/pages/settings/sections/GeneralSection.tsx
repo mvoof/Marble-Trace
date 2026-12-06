@@ -5,13 +5,20 @@ import type { UnitSystem } from '@shared/contracts/domain';
 import type { AppLanguage } from '@shared/contracts/domain';
 import { useAppSettingsStore } from '@entities/app-settings/app-settings-context';
 import { useUnitsStore } from '@entities/app-settings/units-context';
+import { useHeaderAppearanceStore } from '@features/header-appearance/header-appearance-context';
+import {
+  HOLIDAY_LIGHT_MODES,
+  type HolidayLightMode,
+} from '@features/header-appearance/header-appearance.store';
 import { SettingsCard } from '@shared/ui/SettingsCard/SettingsCard';
 import styles from '../SettingsPage.module.scss';
 
 export const GeneralSection = observer(() => {
   const appSettings = useAppSettingsStore();
   const units = useUnitsStore();
+  const appearance = useHeaderAppearanceStore();
   const { t } = useTranslation('main-app');
+  const { holidayOptions, updateHolidayOptions } = appearance;
 
   const languageOptions: { value: AppLanguage; label: string }[] = [
     { value: 'system', label: t('settingsPage.language.system') },
@@ -101,6 +108,98 @@ export const GeneralSection = observer(() => {
               onChange={(isOn) => appSettings.update({ headerAnimation: isOn })}
             />
           </div>
+          <div className={styles.fieldRow}>
+            <div className={styles.fieldTexts}>
+              <div id="seasonal-animation-title" className={styles.fieldTitle}>
+                {t('settingsPage.appearance.seasonalAnimationTitle')}
+              </div>
+
+              <div id="seasonal-animation-desc" className={styles.fieldDesc}>
+                {t('settingsPage.appearance.seasonalAnimationDesc')}
+              </div>
+            </div>
+
+            <Switch
+              aria-labelledby="seasonal-animation-title"
+              aria-describedby="seasonal-animation-desc"
+              checked={appearance.seasonalAnimationEnabled}
+              onChange={appearance.setSeasonalAnimation}
+            />
+          </div>
+        </div>
+      </SettingsCard>
+
+      <SettingsCard title={t('settingsPage.holiday.title')}>
+        <div className={styles.fieldGroup}>
+          <div className={styles.fieldRow}>
+            <span id="holiday-light-mode" className={styles.fieldTitle}>
+              {t('settingsPage.holiday.lightMode')}
+            </span>
+            <Select
+              aria-labelledby="holiday-light-mode"
+              className={styles.selectWidth}
+              value={holidayOptions.lightMode}
+              options={HOLIDAY_LIGHT_MODES.map((mode) => ({
+                value: mode,
+                label: t(`settingsPage.holiday.modes.${mode}`),
+              }))}
+              onChange={(lightMode: HolidayLightMode) =>
+                updateHolidayOptions({ lightMode })
+              }
+            />
+          </div>
+
+          <div className={styles.fieldRow}>
+            <span id="holiday-decoration-style" className={styles.fieldTitle}>
+              {t('settingsPage.holiday.decorations')}
+            </span>
+            <Segmented
+              aria-labelledby="holiday-decoration-style"
+              value={holidayOptions.ornaments ? 'ornaments' : 'lights'}
+              options={[
+                {
+                  label: t('settingsPage.holiday.ornaments'),
+                  value: 'ornaments',
+                },
+                { label: t('settingsPage.holiday.lights'), value: 'lights' },
+              ]}
+              onChange={(style) =>
+                updateHolidayOptions({ ornaments: style === 'ornaments' })
+              }
+            />
+          </div>
+
+          <div className={styles.fieldRow}>
+            <span id="holiday-placement" className={styles.fieldTitle}>
+              {t('settingsPage.holiday.placement')}
+            </span>
+            <Segmented
+              aria-labelledby="holiday-placement"
+              value={holidayOptions.edgesOnly ? 'edges' : 'full'}
+              options={[
+                { label: t('settingsPage.holiday.fullWidth'), value: 'full' },
+                { label: t('settingsPage.holiday.edges'), value: 'edges' },
+              ]}
+              onChange={(placement) =>
+                updateHolidayOptions({ edgesOnly: placement === 'edges' })
+              }
+            />
+          </div>
+
+          {(['coloredLights', 'snow', 'cursorTrail'] as const).map((option) => (
+            <div key={option} className={styles.fieldRow}>
+              <span id={`holiday-${option}`} className={styles.fieldTitle}>
+                {t(`settingsPage.holiday.${option}`)}
+              </span>
+              <Switch
+                aria-labelledby={`holiday-${option}`}
+                checked={holidayOptions[option]}
+                onChange={(enabled) =>
+                  updateHolidayOptions({ [option]: enabled })
+                }
+              />
+            </div>
+          ))}
         </div>
       </SettingsCard>
     </>

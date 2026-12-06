@@ -25,6 +25,14 @@ export type PocketBounds = {
   bottom: number;
 };
 
+// Extend the fill across the subpixel seam without adding a top stroke.
+export const pocketTopCover = ({ left, width }: PocketBounds) => {
+  const overhang = SHOULDER_WIDTH + SHOULDER_OVERHANG;
+  const coverDepth = 1;
+
+  return `M${left - overhang},0 H${left + width + overhang} V${coverDepth} H${left - overhang} Z`;
+};
+
 /**
  * The pocket's outline: a notch hanging from the header's top edge, its
  * shoulders flaring into it, its floor just under the items.

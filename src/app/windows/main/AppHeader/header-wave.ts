@@ -30,6 +30,7 @@ const BASELINE_OFFSET = 3;
 const POINTS_PER_LINE = 160;
 /** Over how many px the wave flattens into its baseline at either end. */
 const EDGE_TAPER = 40;
+const POINTER_SPREAD = 48;
 
 type LineSpec = {
   /** Phase offset from the first line, so the three never coincide. */
@@ -163,6 +164,7 @@ export type WaveFrame = {
   height: number;
   phase: number;
   liveness: number;
+  pointer?: { position: number; lift: number };
 };
 
 /**
@@ -175,6 +177,7 @@ export const waveLines = ({
   height,
   phase,
   liveness,
+  pointer,
 }: WaveFrame): WaveLine[] => {
   const bumps = bumpsAt(phase);
   const baseline = height - BASELINE_OFFSET;
@@ -204,6 +207,10 @@ export const waveLines = ({
             bump.centre * width + lineIndex * BUMP_STAGGER,
             bump.spread
           );
+      }
+
+      if (pointer) {
+        lift += pointer.lift * gaussian(x, pointer.position, POINTER_SPREAD);
       }
 
       points.push({ x, y: baseline - lift * taper });

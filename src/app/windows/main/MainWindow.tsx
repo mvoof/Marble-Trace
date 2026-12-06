@@ -10,7 +10,9 @@ import { HomePage } from '@pages/home/HomePage';
 import { AnalysisPage } from '@pages/analysis/AnalysisPage';
 import { CrewLeaveDialog } from '@pages/crew/CrewLeaveDialog';
 import { useMainNavigationStore } from '@features/main-navigation/main-navigation-context';
+import { useHeaderAppearanceStore } from '@features/header-appearance/header-appearance-context';
 import { AppHeader } from './AppHeader/AppHeader';
+import { HolidayCursor } from './HolidayCursor';
 import { UpdateBanner } from './UpdateBanner/UpdateBanner';
 import { SettingsLockBanner } from './SettingsLockBanner/SettingsLockBanner';
 import styles from './MainWindow.module.scss';
@@ -24,6 +26,7 @@ export const MainWindow = observer(() => {
   const simStore = useSimStore();
   const root = useMainRoot();
   const navigation = useMainNavigationStore();
+  const appearance = useHeaderAppearanceStore();
 
   useAutoHideScrollbars();
 
@@ -125,6 +128,9 @@ export const MainWindow = observer(() => {
       <AntdApp style={{ height: '100%' }}>
         <Layout className={styles.layout}>
           <AppHeader />
+          {appearance.showGarland && appearance.holidayOptions.cursorTrail && (
+            <HolidayCursor />
+          )}
 
           <CrewLeaveDialog
             open={navigation.isAskingToLeave}

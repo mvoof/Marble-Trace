@@ -234,10 +234,31 @@
       "launchMinimizedTitle": "Iniciar minimizado",
       "launchMinimizedDesc": "Inicia o aplicativo minimizado na barra de tarefas."
     },
+    "holiday": {
+      "title": "Animação de fim de ano",
+      "lightMode": "Padrão das luzes",
+      "decorations": "Enfeites",
+      "ornaments": "Bolas e miçangas",
+      "lights": "Só luzes",
+      "placement": "Posição",
+      "fullWidth": "Largura total",
+      "edges": "Nas bordas",
+      "coloredLights": "Luzes coloridas",
+      "snow": "Neve e brilhos no cabeçalho",
+      "cursorTrail": "Brilhos do cursor em toda a janela",
+      "modes": {
+        "wave": "Onda contínua",
+        "alternate": "Alternância",
+        "twinkle": "Cintilação",
+        "breathe": "Pulsação suave"
+      }
+    },
     "appearance": {
       "title": "Aparência",
       "headerAnimationTitle": "Animação de fundo",
-      "headerAnimationDesc": "A onda suave atrás do cabeçalho. Ela pausa quando a janela está minimizada ou sem foco."
+      "headerAnimationDesc": "A onda suave atrás do cabeçalho. Ela pausa quando a janela está minimizada ou sem foco.",
+      "seasonalAnimationTitle": "Mostrar animação de fim de ano",
+      "seasonalAnimationDesc": "De 1º de dezembro a 15 de janeiro, inclusive, uma guirlanda festiva substitui a onda."
     },
     "interactionMode": {
       "title": "Modo de interação",
