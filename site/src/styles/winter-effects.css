@@ -1,0 +1,23 @@
+﻿.winter-effects {
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: 1001;
+  pointer-events: none;
+  width: 100%;
+}
+
+.winter-settings {
+  font-size: 0.875rem;
+}
+
+.winter-settings summary {
+  cursor: pointer;
+}
+
+.winter-settings label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.4rem 0.75rem 0 0;
+  cursor: pointer;
+}
