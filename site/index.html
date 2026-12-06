@@ -5763,7 +5763,8 @@
                 </label>
                 <label><input id="winter-colored-lights" type="checkbox" /> Colored lights</label>
                 <label><input id="winter-header-snow" type="checkbox" checked /> Snow and sparkles in the header</label>
-                <label><input id="winter-cursor" type="checkbox" /> Cursor sparkles</label>
+                <label><input id="winter-cursor" type="checkbox" aria-describedby="winter-cursor-motion-hint" /> Cursor sparkles</label>
+                <small id="winter-cursor-motion-hint" hidden>Cursor sparkles are paused while reduced motion is enabled.</small>
                 <label>
                   Decoration animation speed
                   <input id="winter-speed" type="range" min="20" max="280" step="10" value="100" />

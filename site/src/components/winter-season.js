@@ -6,6 +6,7 @@ const settings = document.querySelector('#winter-settings');
 const branches = settings.querySelector('#winter-branches');
 const snow = settings.querySelector('#winter-snow');
 const cursor = settings.querySelector('#winter-cursor');
+const cursorMotionHint = settings.querySelector('#winter-cursor-motion-hint');
 const lightMode = settings.querySelector('#winter-light-mode');
 const decorationStyle = settings.querySelector('#winter-decoration-style');
 const placement = settings.querySelector('#winter-placement');
@@ -27,6 +28,10 @@ let stopCursor;
 let seasonTimer;
 
 const refreshEffects = () => {
+  const animate = !reduceMotion.matches;
+  cursor.disabled = !animate;
+  cursorMotionHint.hidden = animate;
+
   stopBranches?.();
   stopSnow?.();
   stopCursor?.();
@@ -37,8 +42,6 @@ const refreshEffects = () => {
   if (activeSeason === undefined) {
     return;
   }
-
-  const animate = !reduceMotion.matches;
 
   if (branches.checked) {
     stopBranches = mountWinterBranches({

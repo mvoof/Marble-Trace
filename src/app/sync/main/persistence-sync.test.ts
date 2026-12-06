@@ -140,6 +140,26 @@ describe('the last-good settings copy', () => {
     expect(root.appSettings.lastGoodRestoreStatus).toBe('idle');
   });
 
+  it('clears only header appearance preferences before relaunching after a reset', async () => {
+    const preferences = new Map([
+      ['marble-trace:seasonal-header', 'false'],
+      ['marble-trace:header-animation-mode', 'holiday'],
+      ['marble-trace:holiday-options', '{"cursorTrail":false}'],
+      ['unrelated-preference', 'keep'],
+    ]);
+    vi.stubGlobal('window', {
+      localStorage: { removeItem: (key: string) => preferences.delete(key) },
+    });
+    updaterService.relaunchApp.mockImplementationOnce(async () => {
+      expect(settingsService.deleteSettingsFile).toHaveBeenCalledOnce();
+      expect([...preferences]).toEqual([['unrelated-preference', 'keep']]);
+    });
+
+    await root.appSettings.resetSettings();
+
+    expect(updaterService.relaunchApp).toHaveBeenCalledOnce();
+  });
+
   it('stays and says so when a restore fails', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     settingsService.restoreLastGoodSettings.mockRejectedValueOnce(

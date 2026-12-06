@@ -1,12 +1,13 @@
 import { makeAutoObservable } from 'mobx';
+import {
+  HEADER_ANIMATION_MODE_KEY,
+  HOLIDAY_OPTIONS_KEY,
+  LEGACY_SEASONAL_HEADER_KEY,
+} from '@entities/app-settings/header-appearance-preferences';
 
-const SEASONAL_PREFERENCE = 'marble-trace:seasonal-header';
-const HEADER_MODE = 'marble-trace:header-animation-mode';
-const HOLIDAY_OPTIONS = 'marble-trace:holiday-options';
 const DECEMBER = 11;
 const JANUARY = 0;
 const LAST_SEASON_DAY = 15;
-const DATE_CHECK_INTERVAL = 60_000;
 
 export const HEADER_ANIMATION_MODES = ['auto', 'wave', 'holiday'] as const;
 export type HeaderAnimationMode = (typeof HEADER_ANIMATION_MODES)[number];
@@ -82,12 +83,14 @@ export class HeaderAppearanceStore {
     }
   ) {
     const preferences = globalThis.window?.localStorage;
-    const savedMode = preferences?.getItem(HEADER_MODE);
+    const savedMode = preferences?.getItem(HEADER_ANIMATION_MODE_KEY);
     this.mode =
       HEADER_ANIMATION_MODES.find((mode) => mode === savedMode) ??
-      (preferences?.getItem(SEASONAL_PREFERENCE) === 'false' ? 'wave' : 'auto');
+      (preferences?.getItem(LEGACY_SEASONAL_HEADER_KEY) === 'false'
+        ? 'wave'
+        : 'auto');
     this.holidayOptions = readHolidayOptions(
-      preferences?.getItem(HOLIDAY_OPTIONS)
+      preferences?.getItem(HOLIDAY_OPTIONS_KEY)
     );
     makeAutoObservable<this, 'settings'>(this, { settings: false });
   }
@@ -105,32 +108,47 @@ export class HeaderAppearanceStore {
   }
 
   setMode = (mode: HeaderAnimationMode) => {
-    globalThis.window?.localStorage?.setItem(HEADER_MODE, mode);
+    globalThis.window?.localStorage?.setItem(HEADER_ANIMATION_MODE_KEY, mode);
     this.mode = mode;
   };
 
   updateHolidayOptions = (patch: Partial<HolidayOptions>) => {
     const options = { ...this.holidayOptions, ...patch };
     globalThis.window?.localStorage?.setItem(
-      HOLIDAY_OPTIONS,
+      HOLIDAY_OPTIONS_KEY,
       JSON.stringify(options)
     );
     this.holidayOptions = options;
   };
 
-  refreshDate = () => {
-    this.holidaySeason = isHolidaySeason(new Date());
+  refreshDate = (date = new Date()) => {
+    this.holidaySeason = isHolidaySeason(date);
   };
 
   watchDate = () => {
-    this.refreshDate();
-    const timer = window.setInterval(this.refreshDate, DATE_CHECK_INTERVAL);
+    let timer: number | undefined;
 
-    window.addEventListener('focus', this.refreshDate);
+    const refreshAtMidnight = () => {
+      window.clearTimeout(timer);
+      const now = new Date();
+      this.refreshDate(now);
+      const midnight = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate() + 1
+      );
+      timer = window.setTimeout(
+        refreshAtMidnight,
+        midnight.getTime() - now.getTime()
+      );
+    };
+
+    refreshAtMidnight();
+    window.addEventListener('focus', refreshAtMidnight);
 
     return () => {
-      window.clearInterval(timer);
-      window.removeEventListener('focus', this.refreshDate);
+      window.clearTimeout(timer);
+      window.removeEventListener('focus', refreshAtMidnight);
     };
   };
 }

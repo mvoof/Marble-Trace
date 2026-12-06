@@ -25,6 +25,8 @@ export const HolidayCursor = observer(() => {
     }
 
     const dust = createHolidayDust();
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const canAnimate = () => isMainWindowWatched() && !reducedMotion.matches;
     let previous: { x: number; y: number } | undefined;
     let frame = 0;
     let lastTimestamp = 0;
@@ -43,7 +45,7 @@ export const HolidayCursor = observer(() => {
     const draw = (timestamp: number) => {
       frame = 0;
 
-      if (!isMainWindowWatched()) {
+      if (!canAnimate()) {
         reset();
 
         return;
@@ -72,7 +74,7 @@ export const HolidayCursor = observer(() => {
     };
 
     const move = (event: PointerEvent) => {
-      if (event.pointerType !== 'mouse' || !isMainWindowWatched()) {
+      if (event.pointerType !== 'mouse' || !canAnimate()) {
         return;
       }
 
@@ -88,11 +90,7 @@ export const HolidayCursor = observer(() => {
     };
 
     const burst = (event: PointerEvent) => {
-      if (
-        event.pointerType === 'mouse' &&
-        event.button === 0 &&
-        isMainWindowWatched()
-      ) {
+      if (event.pointerType === 'mouse' && event.button === 0 && canAnimate()) {
         spawn(event, CLICK_PARTICLES, CLICK_SPEED);
       }
     };
@@ -116,6 +114,7 @@ export const HolidayCursor = observer(() => {
       passive: true,
     });
     window.addEventListener('blur', reset);
+    reducedMotion.addEventListener('change', reset);
     document.addEventListener('visibilitychange', reset);
 
     return () => {
@@ -124,6 +123,7 @@ export const HolidayCursor = observer(() => {
       window.removeEventListener('pointermove', move, true);
       window.removeEventListener('pointerdown', burst, true);
       window.removeEventListener('blur', reset);
+      reducedMotion.removeEventListener('change', reset);
       document.removeEventListener('visibilitychange', reset);
     };
   }, []);

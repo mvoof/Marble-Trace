@@ -19,6 +19,7 @@ export const mountWinterCursor = () => {
   const listeners = new AbortController();
   const { signal } = listeners;
   let previous;
+  let accumulatedTravel = 0;
   let frame = 0;
   let previousTime;
   let width;
@@ -49,6 +50,7 @@ export const mountWinterCursor = () => {
   };
 
   const spawn = (event, count, speed) => {
+    accumulatedTravel = 0;
     dust.spawn(event.clientX, event.clientY, count, speed);
 
     if (!frame) {
@@ -63,12 +65,16 @@ export const mountWinterCursor = () => {
     }
 
     const position = { x: event.clientX, y: event.clientY };
-    const travel = previous
-      ? Math.hypot(position.x - previous.x, position.y - previous.y)
-      : 0;
+    if (previous) {
+      accumulatedTravel += Math.hypot(
+        position.x - previous.x,
+        position.y - previous.y
+      );
+    }
+
     previous = position;
 
-    if (travel > MOVE_THRESHOLD) {
+    if (accumulatedTravel >= MOVE_THRESHOLD) {
       spawn(event, 2, 0.85);
     }
   };
@@ -83,6 +89,7 @@ export const mountWinterCursor = () => {
     cancelAnimationFrame(frame);
     frame = 0;
     previous = undefined;
+    accumulatedTravel = 0;
     dust.reset();
     context.clearRect(0, 0, width, height);
   };

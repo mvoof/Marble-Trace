@@ -214,8 +214,12 @@ export const HeaderAnimation = observer(({ holiday }: { holiday: boolean }) => {
 
     const syncLoop = () => {
       const isRunning = frameHandle !== 0;
-
       const shouldRun = holiday ? canInteract() : isMainWindowWatched();
+
+      if (reducedMotion.matches) {
+        clearPointer();
+        pointerLift = 0;
+      }
 
       if (shouldRun && !isRunning) {
         lastTimestamp = performance.now();
