@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **LED Flags and Flat Flags:** Show flags that are already active when the widget starts. The pace car now appears on LED Flags even with Always Show turned off.
 - **Live Positions:** Widget settings now explain that positions follow progress on track after the race starts and best lap times in practice and qualifying.
 
 ## [0.30.0] — 2026-11-29
