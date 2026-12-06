@@ -726,6 +726,11 @@
     "analysis": {
       "empty": "Noch keine Runden. Wähle unten eine Session und füge ihre Runden zur Analyse hinzu.",
       "changeSession": "Sessions",
+      "currentRecording": "Aktuelle Sitzung",
+      "autoOpenCurrentRecording": "Aktuelle Sitzung bei Rückkehr in die Garage öffnen",
+      "currentRecordingHint": "Kehre in die Garage zurück, um die aktuelle Aufzeichnung zu laden.",
+      "currentRecordingWaiting": "Warten, bis iRacing die IBT-Datei fertig geschrieben hat.",
+      "noRecordingLaps": "Keine Runden ausgewählt.",
       "sessionsTitle": "Session auswählen",
       "addLaps": "Runden hinzufügen",
       "laps": "Runden",

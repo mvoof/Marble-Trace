@@ -23,7 +23,7 @@ use mt_model::contract::event_sink::EventSink;
 use mt_model::contract::events::EVENT_STATS_IMPORT;
 use mt_model::utils::lock_or_recover;
 
-use crate::db::{FileStamp, StatsDb};
+use crate::db::{session_key, FileStamp, StatsDb};
 use crate::lap_cache::LapTelemetryReader;
 use crate::lap_store::{pack_file, stored_lap_keys, FileAnalysis, StoredLap};
 use crate::scan::{list_session_files, pending_files};
@@ -32,6 +32,7 @@ use crate::scan::{list_session_files, pending_files};
 const CONNECTION_POLL: Duration = Duration::from_secs(3);
 const THREAD_NAME: &str = "stats-import";
 const UTF8_BOM: [u8; 3] = [0xEF, 0xBB, 0xBF];
+const RECORDING_SETTLE_SECONDS: i64 = 2;
 
 /// Reads one session file; the sim's adapter provides it.
 pub type SessionFileReader = fn(&Path) -> Result<SessionFile, String>;
@@ -211,6 +212,76 @@ impl StatsService {
 
     pub fn recent_sessions(&self, limit: u32) -> Result<Vec<RecentSession>, String> {
         lock_or_recover(&self.db).recent_sessions(limit)
+    }
+
+    /// Imports just the recording from the completed drive while the archive
+    /// pass is paused. Incomplete files are retried without marking them broken.
+    pub fn current_recording(
+        &self,
+        drive: std::ops::RangeInclusive<i64>,
+        probe: impl Fn(&Path) -> Result<Option<(SessionFile, i64)>, String>,
+        matches_drive: impl Fn(&SessionFile, i64) -> bool,
+        readers: &SessionFileReaders,
+    ) -> Result<Option<(String, SessionLaps)>, String> {
+        let Some(folder) = self
+            .folder()
+            .path
+            .map(PathBuf::from)
+            .filter(|path| path.is_dir())
+        else {
+            return Ok(None);
+        };
+        let ignored = lock_or_recover(&self.db).ignored_files()?;
+        let mut candidates = list_session_files(&folder)?;
+        candidates.sort_by_key(|stamp| std::cmp::Reverse(stamp.modified_at));
+
+        for stamp in candidates {
+            if stamp.modified_at < *drive.start()
+                || stamp.modified_at > now() - RECORDING_SETTLE_SECONDS
+                || ignored.contains(&stamp.path)
+            {
+                continue;
+            }
+
+            let path = Path::new(&stamp.path);
+            let Ok(Some((identity, session_num))) = probe(path) else {
+                continue;
+            };
+
+            if !drive.contains(&identity.started_at) || !matches_drive(&identity, session_num) {
+                continue;
+            }
+
+            let key = session_key(&identity);
+            let already_read = lock_or_recover(&self.db).has_read_file(&stamp)?;
+            if !already_read {
+                let file = (readers.read_file)(path)?;
+                let analysis = read_analysis(readers, path, &file);
+
+                if crate::scan::file_stamp(path).as_ref() != Some(&stamp) {
+                    return Ok(None);
+                }
+
+                let mut db = lock_or_recover(&self.db);
+                if db.ignored_files()?.contains(&stamp.path) {
+                    return Ok(None);
+                }
+
+                db.record_read_with(&stamp, &file, &analysis, now())?;
+            }
+
+            return self.session_laps(&key).map(|laps| {
+                laps.map(|mut laps| {
+                    laps.laps.retain(|lap| {
+                        lap.lap.path == stamp.path && i64::from(lap.lap.session_num) == session_num
+                    });
+
+                    (stamp.path, laps)
+                })
+            });
+        }
+
+        Ok(None)
     }
 
     pub fn sessions_page(&self, filter: &SessionFilter, page: u32) -> Result<SessionPage, String> {
@@ -628,6 +699,51 @@ mod tests {
             }],
             ..SessionFile::default()
         })
+    }
+
+    #[test]
+    fn a_completed_drive_imports_its_recording_without_running_the_archive_pass() {
+        let folder = folder_with(&["current.ibt", "older.ibt"]);
+        let readers = SessionFileReaders {
+            read_file: reader_with_laps,
+            ..READERS
+        };
+        let service = service(Some(folder.clone()));
+        for name in ["current.ibt", "older.ibt"] {
+            fs::File::options()
+                .write(true)
+                .open(folder.join(name))
+                .unwrap()
+                .set_times(
+                    fs::FileTimes::new().set_modified(SystemTime::now() - Duration::from_secs(5)),
+                )
+                .unwrap();
+        }
+
+        let current = folder.join("current.ibt");
+        let probe = |path: &Path| {
+            let mut file = reader_with_laps(path)?;
+            file.started_at = if path == current { 100 } else { 80 };
+
+            Ok(Some((file, 0)))
+        };
+        let (_, session) = service
+            .current_recording(90..=110, probe, |_, run| run == 0, &readers)
+            .unwrap()
+            .unwrap();
+
+        assert_eq!(session.laps.len(), 4);
+        assert!(session
+            .laps
+            .iter()
+            .all(|lap| Path::new(&lap.lap.path) == current));
+        let db = lock_or_recover(&service.db);
+        assert_eq!(db.known_files().unwrap().len(), 1);
+        assert!(db
+            .stored_setup(&current.to_string_lossy())
+            .unwrap()
+            .is_some());
+        fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]

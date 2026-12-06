@@ -1,6 +1,9 @@
 import { makeAutoObservable, runInAction } from 'mobx';
 
-import type { LapChannelData } from '@shared/api/lap-analysis.service';
+import type {
+  getCurrentRecording,
+  LapChannelData,
+} from '@shared/api/lap-analysis.service';
 import { ChartViewport } from '@shared/lib/chart-viewport';
 import {
   joinDegrees,
@@ -9,6 +12,7 @@ import {
   type ProjectedPath,
 } from './map-projection';
 import { DELTA_CHANNEL, ELAPSED_CHANNEL, deltaValues } from './channel-looks';
+import { CurrentRecordingStore } from './current-recording.store';
 
 import type {
   AnalysisLap,
@@ -22,6 +26,7 @@ import type {
 
 /** What the store asks the backend through. */
 export interface LapAnalysisApi {
+  getCurrentRecording: typeof getCurrentRecording;
   getSessionLaps: (key: string) => Promise<SessionLaps | null>;
   getAnalysisSet: () => Promise<AnalysisSet>;
   addAnalysisLaps: (key: string, laps: LapRef[]) => Promise<AnalysisSet>;
@@ -155,6 +160,7 @@ export class LapAnalysisStore {
   tab: AnalysisTab = 'telemetry';
   /** The setup of `setupPath`'s file; `null` without laps. */
   setup: SetupState | null = null;
+  readonly currentRecording: CurrentRecordingStore;
 
   /** Answers older than the latest telemetry request are dropped. */
   private telemetryRequest = 0;
@@ -162,11 +168,25 @@ export class LapAnalysisStore {
   private setupRequest = 0;
 
   constructor(private api: LapAnalysisApi) {
+    this.currentRecording = new CurrentRecordingStore({
+      find: this.api.getCurrentRecording,
+      addLaps: async (session) => {
+        const laps = session.laps.filter(isAnalysable).map((lap) => lap.lap);
+
+        return laps.length === 0
+          ? null
+          : this.api.addAnalysisLaps(session.session.key, laps);
+      },
+      acceptSet: (set) => {
+        this.set = set;
+      },
+    });
     makeAutoObservable<
       LapAnalysisStore,
       'api' | 'telemetryRequest' | 'chartRequest' | 'setupRequest'
     >(this, {
       api: false,
+      currentRecording: false,
       telemetryRequest: false,
       chartRequest: false,
       setupRequest: false,
@@ -178,12 +198,20 @@ export class LapAnalysisStore {
     this.tab = tab;
   }
 
+  get session() {
+    return this.currentRecording.selected?.session ?? this.set.session;
+  }
+
   /**
    * The file the setup tab shows: the reference lap's, else the first lap's;
    * `null` without laps.
    */
   get setupPath(): string | null {
-    return (this.reference ?? this.set.laps.at(0))?.lap.path ?? null;
+    return (
+      this.currentRecording.selected?.path ??
+      (this.reference ?? this.laps.at(0))?.lap.path ??
+      null
+    );
   }
 
   /** Reads the setup of `setupPath`'s file; the last file's goes at once. */
@@ -249,7 +277,7 @@ export class LapAnalysisStore {
     );
 
     const reference = Math.max(
-      this.set.laps.findIndex((lap) => lap.reference),
+      this.laps.findIndex((lap) => lap.reference),
       0
     );
     const origin = originOf(lats[reference], lons[reference]);
@@ -261,7 +289,7 @@ export class LapAnalysisStore {
     return {
       reference,
       laps: lats.map((lat, index) =>
-        this.isMissing(this.set.laps[index].lap)
+        this.isMissing(this.laps[index].lap)
           ? null
           : projectPath(lat, lons[index], origin, headings?.[index])
       ),
@@ -296,7 +324,7 @@ export class LapAnalysisStore {
         return null;
       }
 
-      return this.set.laps.map((lap) => {
+      return this.laps.map((lap) => {
         const index = data.laps.findIndex((fetched) =>
           sameLap(fetched, lap.lap)
         );
@@ -310,7 +338,7 @@ export class LapAnalysisStore {
     }
 
     const elapsed = ordered(ELAPSED_CHANNEL);
-    const referenceIndex = this.set.laps.findIndex((lap) => lap.reference);
+    const referenceIndex = this.laps.findIndex((lap) => lap.reference);
 
     if (elapsed === null || referenceIndex < 0) {
       return null;
@@ -323,7 +351,7 @@ export class LapAnalysisStore {
   async fetchCharts(charts: string[]) {
     this.chartRequest += 1;
     const request = this.chartRequest;
-    const laps = this.set.laps
+    const laps = this.laps
       .map((lap) => lap.lap)
       .filter((lap) => !this.isMissing(lap));
     const channels = fileChannelsFor(charts);
@@ -379,7 +407,7 @@ export class LapAnalysisStore {
   async syncTelemetry() {
     this.telemetryRequest += 1;
     const request = this.telemetryRequest;
-    const laps = this.set.laps.map((lap) => lap.lap);
+    const laps = this.laps.map((lap) => lap.lap);
 
     if (laps.length === 0 || !this.holdsTelemetry) {
       this.telemetry = laps.length === 0 ? 'idle' : 'unloaded';
@@ -410,11 +438,15 @@ export class LapAnalysisStore {
   }
 
   get laps(): AnalysisLap[] {
+    if (this.session?.key !== this.set.session?.key) {
+      return [];
+    }
+
     return this.set.laps;
   }
 
   get reference(): AnalysisLap | null {
-    return this.set.laps.find((lap) => lap.reference) ?? null;
+    return this.laps.find((lap) => lap.reference) ?? null;
   }
 
   isInSet(lap: LapRef): boolean {
@@ -458,6 +490,11 @@ export class LapAnalysisStore {
       return;
     }
 
+    if (key !== this.currentRecording.selected?.session.key) {
+      this.currentRecording.clearSelection();
+    }
+
+    this.currentRecording.cancelAutoOpen();
     await this.apply(this.api.addAnalysisLaps(key, laps));
   }
 
@@ -481,11 +518,17 @@ export class LapAnalysisStore {
       return false;
     }
 
+    this.currentRecording.cancelAutoOpen();
+
     try {
       const set = await this.api.deleteSession(key, deleteFiles);
 
       runInAction(() => {
         this.set = set;
+
+        if (key === this.currentRecording.selected?.session.key) {
+          this.currentRecording.clearSelection();
+        }
 
         if (this.modalKey === key) {
           this.closeSession();

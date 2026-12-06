@@ -722,6 +722,11 @@
     "analysis": {
       "empty": "还没有圈。在下方选择一个会话并把它的圈加入分析。",
       "changeSession": "会话",
+      "currentRecording": "当前会话",
+      "autoOpenCurrentRecording": "返回车库时打开当前会话",
+      "currentRecordingHint": "返回车库以加载当前录制。",
+      "currentRecordingWaiting": "正在等待 iRacing 完成 IBT 文件的写入。",
+      "noRecordingLaps": "未选择圈次。",
       "sessionsTitle": "选择会话",
       "addLaps": "添加圈",
       "laps": "圈",

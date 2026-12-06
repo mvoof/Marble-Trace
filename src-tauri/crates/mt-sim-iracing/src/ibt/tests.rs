@@ -123,6 +123,34 @@ fn ibt_file(rows: &[Row]) -> Vec<u8> {
     ibt_file_with(YAML, rows)
 }
 
+#[test]
+fn garage_recording_needs_all_declared_rows_and_uses_the_last_session_number() {
+    let bytes = ibt_file(&[
+        Row::default(),
+        Row {
+            session_num: 2,
+            time: 1.0,
+            ..Row::default()
+        },
+    ]);
+
+    let truncated = &bytes[..bytes.len() - 1];
+    assert!(
+        probe_recording_from(Cursor::new(truncated), truncated.len() as u64)
+            .unwrap()
+            .is_none()
+    );
+
+    let (identity, session_num) = probe_recording_from(Cursor::new(&bytes), bytes.len() as u64)
+        .unwrap()
+        .unwrap();
+    assert_eq!(identity.started_at, STARTED_AT);
+    assert_eq!(identity.subsession_id, Some(77));
+    assert_eq!(identity.track_id, Some(252));
+    assert_eq!(identity.car_id, Some(156));
+    assert_eq!(session_num, 2);
+}
+
 fn ibt_file_with(yaml: &str, rows: &[Row]) -> Vec<u8> {
     let var_header_offset = HEADER_LEN + DISK_HEADER_LEN;
     let yaml_offset = var_header_offset + VARS.len() * VAR_HEADER_LEN;

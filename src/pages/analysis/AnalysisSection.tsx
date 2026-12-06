@@ -129,7 +129,7 @@ const TelemetryArea = observer(() => {
 export const AnalysisSection = observer(() => {
   const { t } = useTranslation('main-app');
   const analysis = useLapAnalysisStore();
-  const session = analysis.set.session;
+  const session = analysis.session;
 
   if (session === null) {
     return null;
@@ -181,7 +181,13 @@ export const AnalysisSection = observer(() => {
           </aside>
 
           <div className={styles.charts}>
-            <TelemetryArea />
+            {analysis.laps.length > 0 ? (
+              <TelemetryArea />
+            ) : (
+              <p className={styles.empty}>
+                {t('dataPage.analysis.noRecordingLaps')}
+              </p>
+            )}
           </div>
         </div>
       )}

@@ -122,6 +122,7 @@ pub fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static 
         stats::get_recent_sessions,
         stats::get_sessions_page,
         stats::get_session_laps,
+        stats::get_current_recording,
         stats::get_analysis_set,
         stats::delete_session,
         stats::add_analysis_laps,

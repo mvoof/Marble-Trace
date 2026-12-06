@@ -21,31 +21,33 @@ pub fn list_session_files(folder: &Path) -> Result<Vec<FileStamp>, String> {
                 .extension()
                 .is_some_and(|extension| extension.eq_ignore_ascii_case(SESSION_FILE_EXTENSION))
         })
-        .filter_map(|entry| {
-            let metadata = entry.metadata().ok()?;
-
-            if !metadata.is_file() {
-                return None;
-            }
-
-            let modified_at = metadata
-                .modified()
-                .ok()?
-                .duration_since(UNIX_EPOCH)
-                .ok()?
-                .as_secs();
-
-            Some(FileStamp {
-                path: entry.path().to_string_lossy().into_owned(),
-                size: i64::try_from(metadata.len()).ok()?,
-                modified_at: i64::try_from(modified_at).ok()?,
-            })
-        })
+        .filter_map(|entry| file_stamp(&entry.path()))
         .collect();
 
     stamps.sort_by(|left, right| left.path.cmp(&right.path));
 
     Ok(stamps)
+}
+
+pub(crate) fn file_stamp(path: &Path) -> Option<FileStamp> {
+    let metadata = fs::symlink_metadata(path).ok()?;
+
+    if !metadata.is_file() {
+        return None;
+    }
+
+    let modified_at = metadata
+        .modified()
+        .ok()?
+        .duration_since(UNIX_EPOCH)
+        .ok()?
+        .as_secs();
+
+    Some(FileStamp {
+        path: path.to_string_lossy().into_owned(),
+        size: i64::try_from(metadata.len()).ok()?,
+        modified_at: i64::try_from(modified_at).ok()?,
+    })
 }
 
 /// The files never seen, or changed since they were: a broken file is not

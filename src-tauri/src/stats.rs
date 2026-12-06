@@ -17,6 +17,11 @@ use crate::process_priority;
 use crate::sink::TauriSink;
 
 const STATS_DB_FILE: &str = "stats.db";
+pub(crate) const SESSION_READERS: SessionFileReaders = SessionFileReaders {
+    read_file: mt_sim_iracing::ibt::read_session_file,
+    read_laps: mt_sim_iracing::ibt::read_stored_lap_telemetry,
+    read_setup: mt_sim_iracing::ibt::read_car_setup,
+};
 
 /// Opens `stats.db`, manages the service the commands read, and starts the
 /// import. Without a database the app runs on and the commands report it.
@@ -32,11 +37,7 @@ pub fn start(app: &AppHandle) {
     let telemetry = Arc::clone(&app.state::<TelemetryState>().service);
     let host = StatsHost::new(
         Arc::new(TauriSink(app.clone())),
-        SessionFileReaders {
-            read_file: mt_sim_iracing::ibt::read_session_file,
-            read_laps: mt_sim_iracing::ibt::read_stored_lap_telemetry,
-            read_setup: mt_sim_iracing::ibt::read_car_setup,
-        },
+        SESSION_READERS,
         Box::new(move || telemetry.is_connected.load(Ordering::Relaxed)),
         // Background work: files read again after a schema step wait for the game.
         process_priority::lower_current_thread,

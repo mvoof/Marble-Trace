@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
-import { Button, Modal } from 'antd';
-import { List } from 'lucide-react';
+import { Button, Modal, Tooltip } from 'antd';
+import { List, Radio } from 'lucide-react';
 
 import { useLapAnalysisStore } from '@features/lap-analysis/lap-analysis-context';
 import { SessionLapsModal } from '@features/lap-analysis/SessionLapsModal/SessionLapsModal';
@@ -57,7 +57,7 @@ export const AnalysisPage = observer(() => {
   const analysis = useLapAnalysisStore();
   const statistics = useStatisticsStore();
   const [isPickingSession, setPickingSession] = useState(false);
-  const session = analysis.set.session;
+  const session = analysis.session;
   const currentKey = session?.key ?? null;
 
   const handleOpenSession = (key: string) => {
@@ -65,25 +65,50 @@ export const AnalysisPage = observer(() => {
     void analysis.openSession(key);
   };
 
+  const actions = (
+    <>
+      <AnalysisSettings />
+
+      <Tooltip
+        title={
+          analysis.currentRecording.drive === null
+            ? t('dataPage.analysis.currentRecordingHint')
+            : analysis.currentRecording.state === 'waiting'
+              ? t('dataPage.analysis.currentRecordingWaiting')
+              : undefined
+        }
+      >
+        <span>
+          <Button
+            size="small"
+            icon={<Radio size={ICON_SIZE} />}
+            disabled={analysis.currentRecording.drive === null}
+            loading={analysis.currentRecording.state === 'loading'}
+            onClick={() => void analysis.currentRecording.open()}
+          >
+            {t('dataPage.analysis.currentRecording')}
+          </Button>
+        </span>
+      </Tooltip>
+
+      {session !== null && (
+        <Button
+          size="small"
+          icon={<List size={ICON_SIZE} />}
+          onClick={() => setPickingSession(true)}
+        >
+          {t('dataPage.analysis.changeSession')}
+        </Button>
+      )}
+    </>
+  );
+
   return (
     <div className={styles.page}>
-      {session !== null && (
-        <SessionTitle
-          session={session}
-          actions={
-            <>
-              <AnalysisSettings />
-
-              <Button
-                size="small"
-                icon={<List size={ICON_SIZE} />}
-                onClick={() => setPickingSession(true)}
-              >
-                {t('dataPage.analysis.changeSession')}
-              </Button>
-            </>
-          }
-        />
+      {session === null ? (
+        <PageTitle actions={actions} />
+      ) : (
+        <SessionTitle session={session} actions={actions} />
       )}
 
       {currentKey === null ? (

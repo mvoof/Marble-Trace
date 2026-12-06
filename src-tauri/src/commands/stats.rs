@@ -23,6 +23,36 @@ use mt_telemetry::storage::load_cached_track_shape;
 
 use crate::stats;
 
+/// Matches the completed drive by its time window and live session identity.
+#[tauri::command]
+pub async fn get_current_recording(
+    state: State<'_, Arc<StatsService>>,
+    entered_at: i64,
+    left_at: i64,
+    subsession_id: Option<i64>,
+    track_id: i64,
+    car_id: i64,
+    session_num: i64,
+) -> Result<Option<(String, SessionLaps)>, String> {
+    let service = Arc::clone(&state);
+
+    tauri::async_runtime::spawn_blocking(move || {
+        service.current_recording(
+            entered_at..=left_at,
+            mt_sim_iracing::ibt::probe_finished_recording,
+            |file, recorded_session| {
+                file.subsession_id == subsession_id
+                    && file.track_id == Some(track_id)
+                    && file.car_id == Some(car_id)
+                    && recorded_session == session_num
+            },
+            &stats::SESSION_READERS,
+        )
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
 #[tauri::command]
 pub async fn get_stats_import_status(
     state: State<'_, Arc<StatsService>>,
