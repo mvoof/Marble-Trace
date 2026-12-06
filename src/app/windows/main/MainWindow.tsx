@@ -68,6 +68,8 @@ export const MainWindow = observer(() => {
           colorPrimary: '#e0e0e0',
           colorTextBase: '#e0e0e0',
           colorTextDescription: '#8b8e98',
+          boxShadow: 'none',
+          boxShadowSecondary: 'none',
           borderRadius: 4,
           fontFamily:
             "'Exo 2', 'Noto Sans SC', system-ui, Avenir, Helvetica, Arial, sans-serif",
