@@ -40,7 +40,7 @@ const blinkCycleFor = (flag: FlagType, animate: boolean): BlinkCycle | null => {
 export const SingleLed = observer(() => {
   const flags = useFlagsStore();
 
-  const { alwaysShow, animate } =
+  const { alwaysShow, animate, split } =
     useWidgetSettings<LedFlagsSettings>('led-flags');
 
   const { ledDisplayFlag: flag } = flags;
@@ -59,7 +59,7 @@ export const SingleLed = observer(() => {
   }
 
   return (
-    <div className={styles.singleLed}>
+    <div className={styles.singleLed} data-split={split}>
       <div
         ref={blinkRef}
         className={`${styles.singleLedInner}${colorClass ? ` ${colorClass}` : ''}`}

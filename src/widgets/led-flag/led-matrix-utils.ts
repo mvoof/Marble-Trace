@@ -1,5 +1,4 @@
 import type { FlagType } from '@shared/contracts/domain';
-import { BLOCKS } from '@widgets/led-flag/led-flag-utils';
 
 export interface ColorStyles {
   colorGreen: string;
@@ -19,8 +18,7 @@ export interface ColorStyles {
 export const getColorClass = (
   gx: number,
   gy: number,
-  _bx: number,
-  _by: number,
+  stripeWidth: number,
   flag: FlagType,
   matrixSizeX: number,
   matrixSizeY: number,
@@ -29,7 +27,6 @@ export const getColorClass = (
   const lastX = matrixSizeX - 1;
   const lastY = matrixSizeY - 1;
   const isEdge = gx === 0 || gx === lastX || gy === 0 || gy === lastY;
-  const dpb = matrixSizeY / BLOCKS;
 
   switch (flag) {
     case 'green':
@@ -49,7 +46,7 @@ export const getColorClass = (
     case 'sc': {
       // Diagonal hazard stripes at the same width as the blue flag (grouped by
       // diodes-per-block), scrolling via the animation below.
-      const stripe = Math.floor((gx + gy) / dpb) % 2;
+      const stripe = Math.floor((gx + gy) / stripeWidth) % 2;
       return stripe === 0 ? styles.colorSc : styles.colorScDark;
     }
 
@@ -57,7 +54,7 @@ export const getColorClass = (
       return styles.colorWhite;
 
     case 'blue':
-      return Math.floor((gx + gy) / dpb) % 2 === 0
+      return Math.floor((gx + gy) / stripeWidth) % 2 === 0
         ? styles.colorBlue
         : styles.colorYellow;
 

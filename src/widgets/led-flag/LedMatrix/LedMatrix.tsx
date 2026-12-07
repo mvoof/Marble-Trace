@@ -2,7 +2,11 @@ import { useWidgetSettings } from '@entities/layout/useWidgetSettings';
 import { observer } from 'mobx-react-lite';
 
 import { useBlink } from '@shared/hooks/useBlink';
-import { BLOCKS, buildGridData } from '@widgets/led-flag/led-flag-utils';
+import {
+  DEFAULT_BLOCKS,
+  buildGridData,
+  type computeMatrixAxis,
+} from '@widgets/led-flag/led-flag-utils';
 import { getColorClass, type ColorStyles } from '../led-matrix-utils';
 import { boardBlinkCycle } from '../led-blink';
 
@@ -11,24 +15,27 @@ import { useFlagsStore } from '@entities/flags/flags-context';
 import type { LedFlagsSettings } from '@entities/flags/flag-display.settings-schema';
 
 interface LedMatrixProps {
-  diodesPerBlock: number;
+  columns: ReturnType<typeof computeMatrixAxis>;
+  rows: ReturnType<typeof computeMatrixAxis>;
   splitRows?: number;
 }
 
 export const LedMatrix = observer(
-  ({ diodesPerBlock, splitRows = 18 }: LedMatrixProps) => {
+  ({ columns, rows, splitRows = 18 }: LedMatrixProps) => {
     const flags = useFlagsStore();
     const { alwaysShow, animate, split } =
       useWidgetSettings<LedFlagsSettings>('led-flags');
     const { ledDisplayFlag: flag } = flags;
     const isOff = flag === 'none';
 
-    const dpbX = split ? 3 : diodesPerBlock;
-    const dpbY = split ? splitRows : diodesPerBlock;
-    const widthBlocks = split ? 1 : BLOCKS;
-    const heightBlocks = split ? 1 : BLOCKS;
+    const dpbX = split ? 3 : columns.diodesPerBlock;
+    const dpbY = split ? splitRows : rows.diodesPerBlock;
+    const widthBlocks = split ? 1 : columns.blocks;
+    const heightBlocks = split ? 1 : rows.blocks;
     const matrixSizeX = widthBlocks * dpbX;
     const matrixSizeY = heightBlocks * dpbY;
+    const stripeWidth = split ? matrixSizeY / DEFAULT_BLOCKS : dpbY;
+    const innerRingEnd = Math.min(dpbX, dpbY);
 
     const maxRing = Math.min(
       12,
@@ -59,6 +66,7 @@ export const LedMatrix = observer(
       <div
         ref={boardRef}
         className={`${styles.board}${animate ? ` ${styles.animate}` : ''} ${styles[`flag-${flag}`] || ''}`}
+        data-split={split}
         data-size={dpbX >= 8 && !split ? 'large' : 'small'}
         data-max-ring={maxRing}
         style={
@@ -87,20 +95,17 @@ export const LedMatrix = observer(
                 : getColorClass(
                     gx,
                     gy,
-                    bx,
-                    by,
+                    stripeWidth,
                     flag,
                     matrixSizeX,
                     matrixSizeY,
                     styles as unknown as ColorStyles
                   );
 
-              const ring = Math.min(
-                maxRing,
-                split
-                  ? Math.min(gy, matrixSizeY - 1 - gy)
-                  : Math.min(gx, gy, matrixSizeX - 1 - gx, matrixSizeY - 1 - gy)
-              );
+              const edgeDistance = split
+                ? Math.min(gy, matrixSizeY - 1 - gy)
+                : Math.min(gx, gy, matrixSizeX - 1 - gx, matrixSizeY - 1 - gy);
+              const ring = Math.min(maxRing, edgeDistance);
               const cx = matrixSizeX / 2 - 0.5;
               const cy = matrixSizeY / 2 - 0.5;
               const distCenter = Math.sqrt((gx - cx) ** 2 + (gy - cy) ** 2);
@@ -111,12 +116,14 @@ export const LedMatrix = observer(
 
               const isCenter = split
                 ? ring >= maxRing - 1
-                : bx === 1 && by === 1;
+                : Math.abs(bx - (widthBlocks - 1) / 2) <= 0.5 &&
+                  Math.abs(by - (heightBlocks - 1) / 2) <= 0.5;
               const isInner =
                 !isCenter &&
                 (split
                   ? ring >= maxRing - 4 && ring < maxRing - 1
-                  : ring >= dpbX - 3 && ring < dpbX);
+                  : edgeDistance >= innerRingEnd - 3 &&
+                    edgeDistance < innerRingEnd);
               const isOuter = !isCenter && !isInner;
 
               const chevronVal = gy - Math.abs(gx - cx);

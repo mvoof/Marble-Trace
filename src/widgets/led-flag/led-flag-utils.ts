@@ -1,6 +1,7 @@
-export const BLOCKS = 3;
+export const DEFAULT_BLOCKS = 3;
 export const MIN_SINGLE_LED_PX = 40;
 
+export const DEFAULT_MATRIX_SIDE_PX = 228;
 const DIODE_CELL_PX = 12;
 const BOARD_PADDING_PX = 4;
 const BLOCK_GAP_PX = 4;
@@ -21,13 +22,22 @@ export interface BlockData {
   key: string;
 }
 
-export const computeDiodesPerBlock = (containerSize: number): number => {
+export const computeMatrixAxis = (containerSize: number) => {
+  // Both counts grow with the square root so their product grows with the axis.
+  const scale = Math.sqrt(containerSize / DEFAULT_MATRIX_SIDE_PX);
+  const blocks = Math.max(DEFAULT_BLOCKS, Math.floor(DEFAULT_BLOCKS * scale));
+  const diodeBudget =
+    containerSize <= DEFAULT_MATRIX_SIDE_PX
+      ? containerSize
+      : DEFAULT_MATRIX_SIDE_PX * scale;
   const available =
-    containerSize - BOARD_PADDING_PX * 2 - BLOCK_GAP_PX * (BLOCKS - 1);
-  return Math.max(
+    diodeBudget - BOARD_PADDING_PX * 2 - BLOCK_GAP_PX * (DEFAULT_BLOCKS - 1);
+  const diodesPerBlock = Math.max(
     1,
-    Math.min(12, Math.floor(available / (BLOCKS * DIODE_CELL_PX)))
+    Math.floor(available / (DEFAULT_BLOCKS * DIODE_CELL_PX))
   );
+
+  return { blocks, diodesPerBlock };
 };
 
 export const computeSplitRows = (containerHeight: number): number => {
@@ -38,8 +48,8 @@ export const computeSplitRows = (containerHeight: number): number => {
 export const buildGridData = (
   dpbX: number,
   dpbY: number,
-  widthBlocks: number = 3,
-  heightBlocks: number = 3,
+  widthBlocks: number = DEFAULT_BLOCKS,
+  heightBlocks: number = DEFAULT_BLOCKS,
   split: boolean = false
 ): BlockData[] => {
   const blocks: BlockData[] = [];

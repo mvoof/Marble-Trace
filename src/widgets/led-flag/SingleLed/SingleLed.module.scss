@@ -7,6 +7,11 @@
   position: relative;
 }
 
+.singleLed[data-split='false'] {
+  height: 80%;
+  aspect-ratio: auto;
+}
+
 .singleLedInner {
   position: absolute;
   inset: 8px;
