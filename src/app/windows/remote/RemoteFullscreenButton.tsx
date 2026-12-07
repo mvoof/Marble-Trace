@@ -2,12 +2,20 @@ import {
   useCallback,
   useEffect,
   useEffectEvent,
+  useId,
   useRef,
   useState,
 } from 'react';
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
-import { Maximize, Minimize, Sun } from 'lucide-react';
+import {
+  Check,
+  CircleAlert,
+  Hourglass,
+  Maximize,
+  Minimize,
+  Sun,
+} from 'lucide-react';
 import NoSleep from 'nosleep.js';
 
 import { cx } from '@shared/lib/class-names';
@@ -15,10 +23,10 @@ import styles from './RemoteFullscreenButton.module.scss';
 
 const ICON_SIZE = 20;
 const CONTROLS_VISIBLE_MS = 3000;
-const HINT_VISIBLE_MS = 8000;
 
 export const RemoteFullscreenButton = observer(() => {
   const { t } = useTranslation('main-app');
+  const keepAwakeDescriptionId = useId();
   const [isFullscreen, setIsFullscreen] = useState(() =>
     Boolean(document.fullscreenElement)
   );
@@ -36,9 +44,9 @@ export const RemoteFullscreenButton = observer(() => {
     window.clearTimeout(hideTimer.current);
     hideTimer.current = window.setTimeout(
       () => setControlsVisible(false),
-      wakeLock ? CONTROLS_VISIBLE_MS : HINT_VISIBLE_MS
+      CONTROLS_VISIBLE_MS
     );
-  }, [wakeLock]);
+  }, []);
   const reportWakeLockFailure = useEffectEvent(() => {
     setWakeLockActive(false);
     setWakeLockFailed(true);
@@ -212,24 +220,23 @@ export const RemoteFullscreenButton = observer(() => {
     }
   };
 
-  let wakeLockStatus: string;
+  const wakeLockPending = keepAwake && !wakeLockActive;
+  let KeepAwakeIcon = Sun;
+  let keepAwakeDescription: string | undefined;
 
-  if (!wakeLock && !canTryVideoFallback) {
-    wakeLockStatus = t('settingsPage.remote.keepAwakeUnsupported');
-  } else if (wakeLockFailed) {
-    wakeLockStatus = canTryVideoFallback
+  if (wakeLockFailed) {
+    KeepAwakeIcon = CircleAlert;
+    keepAwakeDescription = canTryVideoFallback
       ? t('settingsPage.remote.keepAwakeVideoFailed')
       : t('settingsPage.remote.keepAwakeFailed');
   } else if (wakeLockActive) {
-    wakeLockStatus = canTryVideoFallback
+    KeepAwakeIcon = Check;
+    keepAwakeDescription = canTryVideoFallback
       ? t('settingsPage.remote.keepAwakeVideoActive')
-      : t('settingsPage.remote.keepAwakeActive');
-  } else if (keepAwake) {
-    wakeLockStatus = t('settingsPage.remote.keepAwakePending');
-  } else {
-    wakeLockStatus = canTryVideoFallback
-      ? t('settingsPage.remote.keepAwakeVideoOff')
-      : t('settingsPage.remote.keepAwakeOff');
+      : undefined;
+  } else if (wakeLockPending) {
+    KeepAwakeIcon = Hourglass;
+    keepAwakeDescription = t('settingsPage.remote.keepAwakePending');
   }
 
   const label = t(
@@ -246,16 +253,24 @@ export const RemoteFullscreenButton = observer(() => {
           {t('settingsPage.remote.fullscreenFailed')}
         </output>
       )}
-      <output className={styles.status}>{wakeLockStatus}</output>
       {(wakeLock || canTryVideoFallback) && (
         <button
           type="button"
-          className={styles.button}
-          aria-pressed={keepAwake}
+          className={cx(styles.button, wakeLockFailed && styles.buttonFailed)}
+          aria-pressed={wakeLockActive}
+          aria-busy={wakeLockPending}
+          aria-describedby={
+            keepAwakeDescription ? keepAwakeDescriptionId : undefined
+          }
           onClick={() => void toggleKeepAwake()}
         >
-          <Sun size={ICON_SIZE} aria-hidden />
+          <KeepAwakeIcon size={ICON_SIZE} aria-hidden />
           {t('settingsPage.remote.keepAwake')}
+          {keepAwakeDescription && (
+            <span id={keepAwakeDescriptionId} hidden>
+              {keepAwakeDescription}
+            </span>
+          )}
         </button>
       )}
       {document.fullscreenEnabled && (

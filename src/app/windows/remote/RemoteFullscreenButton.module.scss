@@ -21,8 +21,7 @@
 }
 
 .button,
-.error,
-.status {
+.error {
   border: 1px solid $sys-border-strong;
   border-radius: radius(lg);
   background: $sys-bg-raised;
@@ -45,16 +44,17 @@
 
   &[aria-pressed='true'] {
     border-color: $sys-accent;
-    color: $sys-accent;
+    background: $sys-accent;
+    color: $sys-bg-main;
   }
 }
 
-.error,
-.status {
-  padding: sp(sm);
-  font-size: fs(sm);
+.buttonFailed {
+  border-color: $sys-danger;
+  color: $sys-danger;
 }
 
-.status {
-  max-width: min(100%, 38ch);
+.error {
+  padding: sp(sm);
+  font-size: fs(sm);
 }
