@@ -1,11 +1,14 @@
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
 import { App, Button, ColorPicker, Flex, QRCode, Tag, Tooltip } from 'antd';
-import { Copy, Maximize2, EyeOff, RotateCw } from 'lucide-react';
+import { Copy, Maximize, Maximize2, EyeOff, RotateCw } from 'lucide-react';
 
 import { useLayoutsStore } from '@entities/layout/layouts-context';
 import type { GroupedRemoteScreen } from '@entities/layout/layouts.store';
-import { DEFAULT_REMOTE_BACKGROUND } from '@shared/lib/remote-screen';
+import {
+  DEFAULT_REMOTE_BACKGROUND,
+  REMOTE_FULLSCREEN_PARAM,
+} from '@shared/lib/remote-screen';
 import type { RemoteDevice } from '@shared/contracts/generated/bindings';
 import rowStyles from './RemoteScreenRow.module.scss';
 
@@ -47,10 +50,16 @@ export const RemoteScreenRow = observer(
       layouts.setRemoteScreenBackgroundBySlug(group.slug, color);
     };
 
-    const handleCopy = () => {
-      void navigator.clipboard.writeText(url).then(() => {
+    const copyLink = (link: string) => {
+      void navigator.clipboard.writeText(link).then(() => {
         message.success(t('settingsPage.remote.urlCopied'));
       });
+    };
+
+    const copyFullscreenLink = () => {
+      const viewingUrl = new URL(url);
+      viewingUrl.searchParams.set(REMOTE_FULLSCREEN_PARAM, '1');
+      copyLink(viewingUrl.toString());
     };
 
     // The layout was drawn for the stored bounds; a device reporting something
@@ -221,10 +230,21 @@ export const RemoteScreenRow = observer(
                 size="small"
                 icon={<Copy size={ICON_SIZE} />}
                 disabled={!url}
-                onClick={handleCopy}
+                onClick={() => copyLink(url)}
               >
                 {t('settingsPage.remote.copyUrl')}
               </Button>
+
+              {isTransparent && (
+                <Button
+                  size="small"
+                  icon={<Maximize size={ICON_SIZE} />}
+                  disabled={!url}
+                  onClick={copyFullscreenLink}
+                >
+                  {t('settingsPage.remote.copyFullscreenUrl')}
+                </Button>
+              )}
 
               <Button
                 size="small"

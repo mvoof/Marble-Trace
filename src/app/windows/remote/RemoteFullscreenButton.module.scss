@@ -1,0 +1,32 @@
+.controls {
+  position: absolute;
+  right: max(sp(md), env(safe-area-inset-right));
+  bottom: max(sp(md), env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: sp(sm);
+}
+
+.button,
+.error {
+  border: 1px solid $sys-border-strong;
+  border-radius: radius(lg);
+  background: $sys-bg-raised;
+  color: $sys-text-primary;
+}
+
+.button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: rem(44);
+  height: rem(44);
+  padding: 0;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.error {
+  padding: sp(sm);
+  font-size: fs(sm);
+}
