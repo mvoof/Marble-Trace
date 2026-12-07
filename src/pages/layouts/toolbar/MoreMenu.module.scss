@@ -1,0 +1,11 @@
+.target {
+  min-width: 0;
+  margin: rem(4) rem(8);
+  padding: rem(4) rem(8);
+  border: 1px solid $sys-border-sub;
+  border-radius: rem(6);
+  background: $sys-bg-raised;
+  color: $sys-text-primary;
+  font: inherit;
+  font-size: rem(12);
+}

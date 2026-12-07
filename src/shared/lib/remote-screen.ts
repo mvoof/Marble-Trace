@@ -3,6 +3,8 @@ import type {
   MonitorBounds,
 } from '@shared/contracts/widget-settings';
 
+export const REMOTE_FULLSCREEN_PARAM = 'fullscreen';
+
 /**
  * Remote screens are layout monitors with no display behind them. Everything
  * that reasons about geometry treats them like any other monitor; only the two

@@ -225,38 +225,20 @@ export class LayoutEditorUiStore {
   }
 
   /**
-   * The screen a background picture goes to. Pictures belong to a screen, so
-   * it is the one in focus — in the overview, the first.
-   */
-  get backgroundMonitorName(): string | undefined {
-    return (
-      this.focusedMonitorName ?? this.layouts.editingLayout?.monitors[0]?.name
-    );
-  }
-
-  /** The picture that screen carries now, if any. */
-  get currentBackground(): string | undefined {
-    const monitorName = this.backgroundMonitorName;
-
-    return monitorName
-      ? this.layouts.editingLayout?.backgroundImages?.[monitorName]
-      : undefined;
-  }
-
-  /**
    * Saves the picked picture and hands it to the screen, deleting the file it
    * replaces. No file — the picker was dismissed — only ends the upload.
    */
-  async setBackgroundFromFile(file: File | undefined) {
-    const layoutId = this.layouts.editingLayoutId;
-    const monitorName = this.backgroundMonitorName;
-    const previous = this.currentBackground;
-
-    if (!file || !layoutId) {
+  async setBackgroundFromFile(
+    file: File | undefined,
+    target: { monitorName: string; layoutId: string } | null
+  ) {
+    if (!file || !target || target.layoutId !== this.layouts.editingLayoutId) {
       this.setUploadingBackground(false);
 
       return;
     }
+
+    const { layoutId, monitorName } = target;
 
     try {
       const extension = (
@@ -265,13 +247,24 @@ export class LayoutEditorUiStore {
       const bytes = new Uint8Array(await file.arrayBuffer());
       const fileName = await saveBackgroundImage(layoutId, bytes, extension);
 
+      const layout = this.layouts.editingLayout;
+
+      if (
+        this.layouts.editingLayoutId !== layoutId ||
+        !layout?.monitors.some((monitor) => monitor.name === monitorName)
+      ) {
+        void deleteBackgroundImage(fileName);
+
+        return;
+      }
+
+      const previous = layout.backgroundImages?.[monitorName];
+
       if (previous && previous !== fileName) {
         void deleteBackgroundImage(previous);
       }
 
-      if (monitorName) {
-        this.layouts.setMonitorBackground(monitorName, fileName);
-      }
+      this.layouts.setMonitorBackground(monitorName, fileName);
     } catch (error) {
       console.error('Failed to save background image:', error);
     } finally {
@@ -279,14 +272,15 @@ export class LayoutEditorUiStore {
     }
   }
 
-  clearBackground() {
-    const monitorName = this.backgroundMonitorName;
+  clearBackground(monitorName: string) {
+    const background =
+      this.layouts.editingLayout?.backgroundImages?.[monitorName];
 
-    if (!monitorName) {
+    if (!background) {
       return;
     }
 
-    void deleteBackgroundImage(this.currentBackground);
+    void deleteBackgroundImage(background);
     this.layouts.setMonitorBackground(monitorName, undefined);
   }
 }

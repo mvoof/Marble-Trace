@@ -1,10 +1,11 @@
+import { useState } from 'react';
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
-import { Ellipsis, Hash, Plus, Rows3 } from 'lucide-react';
+import { Ellipsis, Hash, Plus, RotateCw, Rows3 } from 'lucide-react';
 
 import { useDisplaysStore } from '@entities/layout/displays-context';
 import { useLayoutsStore } from '@entities/layout/layouts-context';
-import { isRemoteMonitor } from '@shared/lib/remote-screen';
+import { useLayoutEditorUiStore } from '@features/layout-editor/layout-editor-ui-context';
 
 import { AddRemoteScreenButton } from './AddRemoteScreenButton';
 import { BackgroundControls } from './BackgroundControls';
@@ -15,6 +16,7 @@ import {
   ToolbarMenuSection,
 } from '@shared/ui/Toolbar/ToolbarMenuItem';
 import { ToolbarPopover } from '@shared/ui/Toolbar/ToolbarPopover';
+import styles from './MoreMenu.module.scss';
 
 /**
  * The bar's "…": what is set once and left — the grid, the background — and
@@ -23,11 +25,17 @@ import { ToolbarPopover } from '@shared/ui/Toolbar/ToolbarPopover';
 export const MoreMenu = observer(() => {
   const layouts = useLayoutsStore();
   const displays = useDisplaysStore();
+  const editorUi = useLayoutEditorUiStore();
   const { t } = useTranslation('main-app');
+  const [targetName, setTargetName] = useState('');
 
-  const hasRemoteScreens = (layouts.editingLayout?.monitors ?? []).some(
-    isRemoteMonitor
+  const monitors = layouts.editingLayout?.monitors ?? [];
+  const targetMonitor = monitors.find((monitor) => monitor.name === targetName);
+  const remoteScreens = layouts.editingRemoteScreens;
+  const selectedScreen = remoteScreens.find(
+    (screen) => screen.name === targetName
   );
+  const selectedSlug = selectedScreen?.slug;
 
   return (
     <ToolbarPopover
@@ -38,7 +46,18 @@ export const MoreMenu = observer(() => {
           title={t('layoutEditor.moreTools')}
           isOn={isOpen}
           isExpanded={isOpen}
-          onClick={toggle}
+          onClick={() => {
+            if (!isOpen) {
+              const focused = monitors.find(
+                (monitor) => monitor.name === editorUi.focusedMonitorName
+              );
+              setTargetName(
+                focused?.name ?? (monitors.length === 1 ? monitors[0].name : '')
+              );
+            }
+
+            toggle();
+          }}
         />
       )}
     >
@@ -46,10 +65,48 @@ export const MoreMenu = observer(() => {
         <>
           <GridControls />
 
-          <BackgroundControls onPicked={close} />
-
           <ToolbarMenuSection title={t('layoutEditor.screens')}>
-            {hasRemoteScreens && (
+            <select
+              className={styles.target}
+              aria-label={t('layoutEditor.monitorPlaceholder')}
+              disabled={monitors.length === 0}
+              value={targetMonitor?.name ?? ''}
+              onChange={(event) => setTargetName(event.target.value)}
+            >
+              <option value="" disabled>
+                {t('layoutEditor.monitorPlaceholder')}
+              </option>
+              {monitors.map((monitor) => (
+                <option key={monitor.name} value={monitor.name}>
+                  {monitor.name}
+                </option>
+              ))}
+            </select>
+
+            <BackgroundControls
+              monitorName={targetMonitor?.name}
+              onPicked={close}
+            />
+
+            {selectedScreen && selectedSlug && (
+              <ToolbarMenuItem
+                icon={RotateCw}
+                label={t('settingsPage.remote.rotateScreen')}
+                isDisabled={
+                  selectedScreen.bounds.width === selectedScreen.bounds.height
+                }
+                onClick={() => {
+                  const { width, height } = selectedScreen.bounds;
+
+                  layouts.resizeRemoteScreenBySlug(selectedSlug, height, width);
+                  close();
+                }}
+              />
+            )}
+          </ToolbarMenuSection>
+
+          <ToolbarMenuSection>
+            {remoteScreens.length > 0 && (
               <ToolbarMenuItem
                 icon={Rows3}
                 label={t('layoutEditor.arrangeRemoteScreens')}

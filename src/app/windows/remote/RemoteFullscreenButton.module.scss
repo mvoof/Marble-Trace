@@ -1,0 +1,50 @@
+.controls {
+  position: absolute;
+  right: max(sp(md), env(safe-area-inset-right));
+  bottom: max(sp(md), env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: sp(sm);
+
+  &:not(.visible):not(:has(:focus-visible)) {
+    opacity: 0;
+    pointer-events: none;
+
+    .button {
+      pointer-events: none;
+    }
+  }
+}
+
+.button,
+.error {
+  border: 1px solid $sys-border-strong;
+  border-radius: radius(lg);
+  background: $sys-bg-raised;
+  color: $sys-text-primary;
+}
+
+.button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: sp(xs);
+  min-width: rem(44);
+  min-height: rem(44);
+  padding: 0 sp(sm);
+  font: inherit;
+  font-size: fs(sm);
+  cursor: pointer;
+  pointer-events: auto;
+
+  &[aria-pressed='true'] {
+    border-color: $sys-accent;
+    color: $sys-accent;
+  }
+}
+
+.error {
+  padding: sp(sm);
+  font-size: fs(sm);
+}
