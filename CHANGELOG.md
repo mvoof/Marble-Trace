@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Layout Editor:** The “+ Widget” menu in the left panel opens upward when there is too little space below, keeping the widget list visible.
 - **LED Flags and Flat Flags:** Show flags that are already active when the widget starts. The pace car now appears on LED Flags even with Always Show turned off.
 - **Live Positions:** Widget settings now explain that positions follow progress on track after the race starts and best lap times in practice and qualifying.
 
