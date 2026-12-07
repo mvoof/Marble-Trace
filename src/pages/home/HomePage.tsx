@@ -1,6 +1,7 @@
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
 import { FolderSearch } from 'lucide-react';
+import { Switch } from 'antd';
 
 import { ImportNote } from '@features/statistics/ImportNote/ImportNote';
 import { useStatisticsStore } from '@features/statistics/statistics-context';
@@ -32,7 +33,24 @@ export const HomePage = observer(() => {
             ? t('homePage.greetingNoName')
             : t('homePage.greeting', { name: statistics.driverFirstName })
         }
-        actions={<ImportNote />}
+        actions={
+          <>
+            {statistics.hasSessions && (
+              <label className={styles.botsFilter}>
+                <Switch
+                  size="small"
+                  checked={statistics.homeWithBots}
+                  loading={statistics.pendingHomeWithBots !== null}
+                  onChange={(withBots) =>
+                    void statistics.setHomeWithBots(withBots)
+                  }
+                />
+                {t('homePage.statsWithBots')}
+              </label>
+            )}
+            <ImportNote />
+          </>
+        }
       />
 
       <NowStrip />

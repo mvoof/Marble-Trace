@@ -38,8 +38,8 @@ struct SessionSummary {
 
 impl StatsDb {
     /// Home's figures as they stand at `now`, UTC unix seconds.
-    pub fn home_stats(&self, now: i64) -> Result<HomeStats, String> {
-        let sessions = self.session_summaries()?;
+    pub fn home_stats(&self, now: i64, with_bots: bool) -> Result<HomeStats, String> {
+        let sessions = self.session_summaries(with_bots)?;
         let bests = self.session_best_laps()?;
         let week_start = now - WEEK_S;
         let previous_week_start = week_start - WEEK_S;
@@ -72,8 +72,8 @@ impl StatsDb {
             .map_err(to_message)
     }
 
-    /// Every session read, oldest first.
-    fn session_summaries(&self) -> Result<Vec<SessionSummary>, String> {
+    /// Matching sessions, oldest first.
+    fn session_summaries(&self, with_bots: bool) -> Result<Vec<SessionSummary>, String> {
         let mut statement = self
             .connection
             .prepare(
@@ -87,12 +87,13 @@ impl StatsDb {
                         s.track_id, s.track_country, s.track_length_m, s.car_id
                  FROM session s
                  JOIN ibt_file f ON f.session_key = s.key AND f.status = ?1
+                 WHERE (?3 OR s.has_ai = 0)
                  GROUP BY s.key
                  ORDER BY started ASC",
             )
             .map_err(to_message)?;
         let rows = statement
-            .query_map(params![STATUS_READ, RACE_RUN_TYPE], |row| {
+            .query_map(params![STATUS_READ, RACE_RUN_TYPE, with_bots], |row| {
                 Ok(SessionSummary {
                     key: row.get(0)?,
                     started_at: row.get(1)?,
@@ -426,7 +427,7 @@ mod tests {
             on_track(3, NOW - DAY_S, 2_000.0, 600.0, laps_with(5, &[], &[])),
         ]);
 
-        let stats = db.home_stats(NOW).unwrap();
+        let stats = db.home_stats(NOW, true).unwrap();
 
         assert_eq!(stats.week.time_in_car_s, 3_600.0);
         assert_eq!(stats.week.km, 5.0 * 19.0 + 2.0 * 5.0);
@@ -446,7 +447,7 @@ mod tests {
     fn a_week_without_sessions_is_all_zero() {
         let db = db_with(&[on_track(1, NOW - 30 * DAY_S, 4_000.0, 600.0, laps(5))]);
 
-        let stats = db.home_stats(NOW).unwrap();
+        let stats = db.home_stats(NOW, true).unwrap();
 
         assert_eq!(stats.week, WeekStats::default());
         assert_eq!(stats.previous_week, WeekStats::default());
@@ -457,7 +458,7 @@ mod tests {
         let mut file = on_track(1, NOW - DAY_S, 4_000.0, 600.0, laps(5));
         file.track_length_m = None;
 
-        let week = db_with(&[file]).home_stats(NOW).unwrap().week;
+        let week = db_with(&[file]).home_stats(NOW, true).unwrap().week;
 
         assert_eq!((week.full_laps, week.km), (5, 0.0));
     }
@@ -469,7 +470,10 @@ mod tests {
         let mut second = online(1, NOW - DAY_S + 300, "Sports Car", 2000);
         second.runs = vec![run(3, 4)];
 
-        let week = db_with(&[first, second]).home_stats(NOW).unwrap().week;
+        let week = db_with(&[first, second])
+            .home_stats(NOW, true)
+            .unwrap()
+            .week;
 
         assert_eq!(week.full_laps, 4);
     }
@@ -520,7 +524,7 @@ mod tests {
             best_on(7, NOW - DAY_S, 2, 1, 120.0),
         ]);
 
-        let stats = db.home_stats(NOW).unwrap();
+        let stats = db.home_stats(NOW, true).unwrap();
         let bests: Vec<(Option<&str>, Option<&str>, f64)> = stats
             .week
             .personal_bests
@@ -576,7 +580,7 @@ mod tests {
             second_file,
         ]);
 
-        let driven = db.home_stats(NOW).unwrap().driven;
+        let driven = db.home_stats(NOW, true).unwrap().driven;
         let seen: Vec<(i64, f64)> = driven
             .iter()
             .map(|session| (session.started_at as i64, session.time_in_car_s))
@@ -616,12 +620,37 @@ mod tests {
             finished(6, NOW - 10 * DAY_S, Some(1)),
         ]);
 
-        let week = db.home_stats(NOW).unwrap().week;
+        let week = db.home_stats(NOW, true).unwrap().week;
 
         assert_eq!(
             (week.races, week.wins, week.podiums, week.top_tens),
             (4, 1, 2, 3)
         );
+    }
+
+    #[test]
+    fn excluding_bots_filters_the_week_calendar_top_lists_and_last_race() {
+        let mut online = finished(1, NOW - 2 * DAY_S, Some(4));
+        online.car_name = Some("Online race car".into());
+        online.runs[0].time_in_car_s = 300.0;
+        let mut bots = finished(2, NOW - DAY_S, Some(1));
+        bots.has_ai = true;
+        bots.car_name = Some("Bot race car".into());
+        bots.track_name = Some("Bot race track".into());
+        bots.runs[0].time_in_car_s = 600.0;
+        let db = db_with(&[online, bots]);
+
+        let included = db.home_stats(NOW, true).unwrap();
+        let excluded = db.home_stats(NOW, false).unwrap();
+
+        assert_eq!((included.week.races, included.week.wins), (2, 1));
+        assert_eq!((excluded.week.races, excluded.week.wins), (1, 0));
+        assert_eq!(included.driven.len(), 2);
+        assert_eq!(excluded.driven.len(), 1);
+        assert!(included.top_cars.len() > excluded.top_cars.len());
+        assert!(included.top_tracks.len() > excluded.top_tracks.len());
+        assert!(included.last_race.unwrap().session.has_ai);
+        assert!(!excluded.last_race.unwrap().session.has_ai);
     }
 
     #[test]
@@ -637,7 +666,7 @@ mod tests {
             practice_only,
         ]);
 
-        let last_race = db.home_stats(NOW).unwrap().last_race.unwrap();
+        let last_race = db.home_stats(NOW, true).unwrap().last_race.unwrap();
 
         assert_eq!(last_race.session.track_name.as_deref(), Some("Track 2"));
         assert_eq!(
@@ -678,7 +707,7 @@ mod tests {
             ),
         ]);
 
-        let last_race = db.home_stats(NOW).unwrap().last_race.unwrap();
+        let last_race = db.home_stats(NOW, true).unwrap().last_race.unwrap();
 
         assert_eq!(last_race.track_id, Some(262));
         assert_eq!(last_race.track_country.as_deref(), Some("Germany"));
@@ -692,14 +721,17 @@ mod tests {
             ..raced(1, NOW - DAY_S, "Sports Car", 2000)
         }]);
 
-        assert_eq!(db.home_stats(NOW).unwrap().last_race.unwrap().outline, None);
+        assert_eq!(
+            db.home_stats(NOW, true).unwrap().last_race.unwrap().outline,
+            None
+        );
     }
 
     #[test]
     fn no_race_no_card() {
         let none = db_with(&[online(1, NOW - DAY_S, "Sports Car", 2000)]);
 
-        assert_eq!(none.home_stats(NOW).unwrap().last_race, None);
+        assert_eq!(none.home_stats(NOW, true).unwrap().last_race, None);
     }
 
     fn driven_by(subsession_id: i64, started_at: i64, user_name: Option<&str>) -> SessionFile {
@@ -718,7 +750,7 @@ mod tests {
         ]);
 
         assert_eq!(
-            db.home_stats(NOW).unwrap().driver_name.as_deref(),
+            db.home_stats(NOW, true).unwrap().driver_name.as_deref(),
             Some("Jane Driver")
         );
     }
@@ -727,7 +759,7 @@ mod tests {
     fn no_sessions_no_name() {
         let db = db_with(&[]);
 
-        assert_eq!(db.home_stats(NOW).unwrap().driver_name, None);
+        assert_eq!(db.home_stats(NOW, true).unwrap().driver_name, None);
     }
 
     #[test]
@@ -742,7 +774,7 @@ mod tests {
             (10..20).map(|id| driven_in(id, NOW - DAY_S, &format!("Car {id}"), "Imola", 10.0)),
         );
 
-        let stats = db_with(&files).home_stats(NOW).unwrap();
+        let stats = db_with(&files).home_stats(NOW, true).unwrap();
         let ranked = |list: &[TimeDriven]| -> Vec<(String, f64)> {
             list.iter()
                 .map(|entry| (entry.name.clone(), entry.time_in_car_s))

@@ -1569,6 +1569,7 @@
     }
   },
   "homePage": {
+    "statsWithBots": "Incluir bots en las estadísticas",
     "greeting": "¡Hola, {{name}}!",
     "greetingNoName": "¡Hola!",
     "emptyTitle": "Aún no hay sesiones",

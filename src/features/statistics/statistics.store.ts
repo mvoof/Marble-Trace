@@ -66,6 +66,8 @@ export class StatisticsStore {
   importStatus: StatsImportStatus = INITIAL_STATUS;
   recentSessions: RecentSession[] = [];
   homeStats: HomeStats | null = null;
+  homeWithBots = true;
+  pendingHomeWithBots: boolean | null = null;
   /** When `homeStats` was counted, unix seconds: the calendar ends there. */
   homeStatsAtS = 0;
   /** The year the calendar shows; `null` follows the current one. */
@@ -89,16 +91,18 @@ export class StatisticsStore {
 
   private unlisten: (() => void) | null = null;
   private disposed = false;
+  private homeStatsRequestId = 0;
 
   constructor(private deps: StatisticsDeps) {
-    makeAutoObservable<StatisticsStore, 'unlisten' | 'disposed' | 'deps'>(
-      this,
-      {
-        unlisten: false,
-        disposed: false,
-        deps: false,
-      }
-    );
+    makeAutoObservable<
+      StatisticsStore,
+      'unlisten' | 'disposed' | 'deps' | 'homeStatsRequestId'
+    >(this, {
+      unlisten: false,
+      disposed: false,
+      deps: false,
+      homeStatsRequestId: false,
+    });
   }
 
   get hasSessions() {
@@ -326,24 +330,52 @@ export class StatisticsStore {
   /** Home's figures and the sessions table, read again. */
   async loadSessions() {
     try {
-      const [sessions, homeStats, knownCars] = await Promise.all([
+      const [sessions, knownCars] = await Promise.all([
         getRecentSessions(RECENT_SESSIONS_LIMIT),
-        getHomeStats(),
         getKnownCars(),
         this.sessionsTable.reload(),
+        this.loadHomeStats(),
       ]);
 
       runInAction(() => {
         this.recentSessions = sessions;
-        this.homeStats = homeStats;
         this.knownCars = knownCars;
-        this.homeStatsAtS = Date.now() / MS_PER_SECOND;
         this.loaded = true;
       });
     } catch (error) {
       console.error('Statistics not loaded', error);
       runInAction(() => {
         this.loaded = true;
+      });
+    }
+  }
+
+  setHomeWithBots(withBots: boolean) {
+    this.pendingHomeWithBots = withBots;
+    return this.loadHomeStats();
+  }
+
+  private async loadHomeStats() {
+    const requestId = ++this.homeStatsRequestId;
+    const withBots = this.pendingHomeWithBots ?? this.homeWithBots;
+
+    try {
+      const homeStats = await getHomeStats(withBots);
+
+      runInAction(() => {
+        if (requestId === this.homeStatsRequestId) {
+          this.homeStats = homeStats;
+          this.homeStatsAtS = Date.now() / MS_PER_SECOND;
+          this.homeWithBots = withBots;
+        }
+      });
+    } catch (error) {
+      console.error('Home statistics not loaded', error);
+    } finally {
+      runInAction(() => {
+        if (requestId === this.homeStatsRequestId) {
+          this.pendingHomeWithBots = null;
+        }
       });
     }
   }

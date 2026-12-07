@@ -76,12 +76,13 @@ pub async fn get_recent_sessions(
 pub async fn get_home_stats(
     app: AppHandle,
     state: State<'_, Arc<StatsService>>,
+    with_bots: Option<bool>,
 ) -> Result<HomeStats, String> {
     let service = Arc::clone(&state);
     let data_dir = app.path().app_data_dir().ok();
 
     tauri::async_runtime::spawn_blocking(move || {
-        let mut stats = service.home_stats()?;
+        let mut stats = service.home_stats(with_bots.unwrap_or(true))?;
 
         // A track no session file drew may still have the shape the track map
         // recorded on it.

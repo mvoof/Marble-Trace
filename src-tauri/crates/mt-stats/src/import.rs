@@ -372,8 +372,8 @@ impl StatsService {
         db.ignore_files(&kept)
     }
 
-    pub fn home_stats(&self) -> Result<HomeStats, String> {
-        lock_or_recover(&self.db).home_stats(now())
+    pub fn home_stats(&self, with_bots: bool) -> Result<HomeStats, String> {
+        lock_or_recover(&self.db).home_stats(now(), with_bots)
     }
 
     fn publish(&self, host: &StatsHost, status: StatsImportStatus) {

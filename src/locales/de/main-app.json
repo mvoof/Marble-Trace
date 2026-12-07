@@ -880,6 +880,7 @@
     }
   },
   "homePage": {
+    "statsWithBots": "Bots in Statistiken einbeziehen",
     "greeting": "Hallo, {{name}}!",
     "greetingNoName": "Hallo!",
     "emptyTitle": "Noch keine Sessions",
