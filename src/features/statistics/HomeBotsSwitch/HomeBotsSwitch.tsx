@@ -1,10 +1,9 @@
-import { Switch, Tooltip } from 'antd';
+import { Button, Switch, Tooltip } from 'antd';
 import { Bot } from 'lucide-react';
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
 
 import { useStatisticsStore } from '../statistics-context';
-import styles from './HomeBotsSwitch.module.scss';
 
 const BOT_ICON_SIZE = 13;
 
@@ -17,26 +16,29 @@ export const HomeBotsSwitch = observer(
     const handleChange = (withBots: boolean) =>
       void statistics.setHomeWithBots(withBots);
 
-    const icon = compact ? (
-      <Bot size={BOT_ICON_SIZE} className={styles.icon} aria-hidden />
-    ) : undefined;
-    const control = (
+    const handleToggle = () => handleChange(!statistics.homeWithBots);
+
+    if (compact) {
+      return (
+        <Tooltip title={label} trigger={['hover', 'focus']}>
+          <Button
+            size="small"
+            type={statistics.homeWithBots ? 'primary' : 'default'}
+            icon={<Bot size={BOT_ICON_SIZE} aria-hidden />}
+            aria-label={label}
+            aria-pressed={statistics.homeWithBots}
+            onClick={handleToggle}
+          />
+        </Tooltip>
+      );
+    }
+
+    return (
       <Switch
-        aria-label={compact ? label : undefined}
-        size={compact ? 'default' : 'small'}
+        size="small"
         checked={statistics.homeWithBots}
-        checkedChildren={icon}
-        unCheckedChildren={icon}
         onChange={handleChange}
       />
-    );
-
-    return compact ? (
-      <Tooltip title={label} trigger={['hover', 'focus']}>
-        {control}
-      </Tooltip>
-    ) : (
-      control
     );
   }
 );
