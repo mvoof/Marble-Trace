@@ -6,6 +6,7 @@ import { v4PitLineDefaultSize } from './migrations/v4-pit-line-default-size';
 import { v5WidgetDesignSizes } from './migrations/v5-widget-design-sizes';
 import { v6PerMonitorWidgets } from './migrations/v6-per-monitor-widgets';
 import { v7WiderTableColumns } from './migrations/v7-wider-table-columns';
+import { v8RemoteLanAccess } from './migrations/v8-remote-lan-access';
 
 /**
  * Format version of `settings.json`. An integer, deliberately unrelated to the
@@ -15,7 +16,7 @@ import { v7WiderTableColumns } from './migrations/v7-wider-table-columns';
  *
  * 0 = anything written before 0.21, which carried no version field at all.
  */
-export const CURRENT_SCHEMA_VERSION = 7;
+export const CURRENT_SCHEMA_VERSION = 8;
 
 /**
  * Oldest version the chain can still migrate. Bump it only when a step is
@@ -33,6 +34,7 @@ export const MIGRATIONS: Migration[] = [
   v5WidgetDesignSizes,
   v6PerMonitorWidgets,
   v7WiderTableColumns,
+  v8RemoteLanAccess,
 ];
 
 /**

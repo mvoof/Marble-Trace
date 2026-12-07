@@ -180,7 +180,6 @@ export const DEFAULT_APP_SETTINGS = {
   remoteEnabled: false,
   remotePort: 8787,
   /** Off keeps the server on loopback, where only this machine can reach it. */
-  remoteLan: true,
   /** Generated on first enable and embedded in the screen URLs. Empty means the
    *  user turned the check off and the server is open to the whole network. */
   remoteToken: '',
