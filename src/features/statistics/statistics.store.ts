@@ -1,5 +1,6 @@
 import { makeAutoObservable, runInAction } from 'mobx';
 
+import type { AppSettings } from '@entities/app-settings/app-settings.store';
 import { fileStamp } from '@shared/api/file-export.service';
 import {
   enableAutolog,
@@ -38,11 +39,17 @@ import { SessionsTableStore } from './sessions-table.store';
 /** One session is enough to know Home has any: the table loads its own pages. */
 const RECENT_SESSIONS_LIMIT = 1;
 const MS_PER_SECOND = 1000;
-const HOME_WITH_BOTS_KEY = 'marble-trace:home-with-bots';
 
 /** What the store writes the folder choice into: the settings, main's own. */
+type StatisticsSettings = Pick<
+  AppSettings,
+  'statsFolder' | 'statsHomeWithBots' | 'statsSessionFilters'
+>;
 type StatisticsDeps = {
-  appSettings: { update(patch: { statsFolder: string | null }): void };
+  appSettings: {
+    appSettings: StatisticsSettings;
+    update(patch: Partial<StatisticsSettings>): void;
+  };
 };
 
 /** A CSV export written: where, and how many sessions it holds. */
@@ -67,8 +74,6 @@ export class StatisticsStore {
   importStatus: StatsImportStatus = INITIAL_STATUS;
   recentSessions: RecentSession[] = [];
   homeStats: HomeStats | null = null;
-  homeWithBots =
-    globalThis.window?.localStorage?.getItem(HOME_WITH_BOTS_KEY) !== 'false';
   /** When `homeStats` was counted, unix seconds: the calendar ends there. */
   homeStatsAtS = 0;
   /** The year the calendar shows; `null` follows the current one. */
@@ -88,13 +93,17 @@ export class StatisticsStore {
   /** The cars of the session records, by name. */
   knownCars: KnownCar[] = [];
   /** Home's sessions table: its filter and the page served. */
-  readonly sessionsTable = new SessionsTableStore(getSessionsPage);
+  readonly sessionsTable: SessionsTableStore;
 
   private unlisten: (() => void) | null = null;
   private disposed = false;
   private homeStatsRequestId = 0;
 
   constructor(private deps: StatisticsDeps) {
+    this.sessionsTable = new SessionsTableStore(
+      getSessionsPage,
+      deps.appSettings
+    );
     makeAutoObservable<
       StatisticsStore,
       'unlisten' | 'disposed' | 'deps' | 'homeStatsRequestId'
@@ -104,6 +113,10 @@ export class StatisticsStore {
       deps: false,
       homeStatsRequestId: false,
     });
+  }
+
+  get homeWithBots(): boolean {
+    return this.deps.appSettings.appSettings.statsHomeWithBots;
   }
 
   get hasSessions() {
@@ -352,11 +365,7 @@ export class StatisticsStore {
   }
 
   setHomeWithBots(withBots: boolean) {
-    globalThis.window?.localStorage?.setItem(
-      HOME_WITH_BOTS_KEY,
-      String(withBots)
-    );
-    this.homeWithBots = withBots;
+    this.deps.appSettings.update({ statsHomeWithBots: withBots });
 
     return this.loadHomeStats();
   }

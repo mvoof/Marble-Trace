@@ -66,7 +66,9 @@ export interface Settings {
  */
 export const hydrateStores = (
   root: MainRoot,
-  loadedSettings: Partial<Settings>
+  loadedSettings: Partial<Omit<Settings, 'app'>> & {
+    app?: Partial<AppSettings>;
+  }
 ) => {
   runInAction(() => {
     root.appSettings.applySettings(loadedSettings.app ?? {});

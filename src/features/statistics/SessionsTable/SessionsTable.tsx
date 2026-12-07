@@ -8,8 +8,8 @@ import { useStatisticsStore } from '../statistics-context';
 import {
   SESSION_KINDS,
   SESSION_PERIODS,
-  type SessionsTableStore,
-} from '../sessions-table.store';
+} from '@entities/app-settings/app-settings.store';
+import type { SessionsTableStore } from '../sessions-table.store';
 import { cx } from '@shared/lib/class-names';
 import { formatLapTimeOrDash } from '@shared/lib/telemetry-format';
 import type { RecentSession } from '@shared/contracts/generated/bindings';

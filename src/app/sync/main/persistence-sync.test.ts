@@ -140,11 +140,14 @@ describe('the last-good settings copy', () => {
     expect(root.appSettings.lastGoodRestoreStatus).toBe('idle');
   });
 
-  it('clears only header appearance preferences before relaunching after a reset', async () => {
+  it('clears legacy app preferences before relaunching after a reset', async () => {
     const preferences = new Map([
       ['marble-trace:seasonal-header', 'false'],
       ['marble-trace:header-animation-mode', 'holiday'],
       ['marble-trace:holiday-options', '{"cursorTrail":false}'],
+      ['analysis.currentRecording.autoOpen', 'true'],
+      ['marble-trace:home-with-bots', 'false'],
+      ['marble-trace:sessions-table-filters', '{"withBots":false}'],
       ['unrelated-preference', 'keep'],
     ]);
     vi.stubGlobal('window', {
@@ -246,5 +249,62 @@ describe('saving the settings file', () => {
     await save();
 
     expect(settingsService.saveSettingsFile).toHaveBeenCalledTimes(2);
+  });
+
+  it('imports local preferences into the current schema and clears them after a successful save', async () => {
+    const preferences = new Map([
+      ['marble-trace:seasonal-header', 'false'],
+      ['marble-trace:holiday-options', '{"lightMode":"twinkle","snow":false}'],
+      ['analysis.currentRecording.autoOpen', 'true'],
+      ['marble-trace:home-with-bots', 'false'],
+      [
+        'marble-trace:sessions-table-filters',
+        '{"period":"30d","kinds":["race"],"withBots":false}',
+      ],
+      ['unrelated-preference', 'keep'],
+    ]);
+    vi.stubGlobal('window', {
+      localStorage: {
+        getItem: (key: string) => preferences.get(key) ?? null,
+        removeItem: (key: string) => preferences.delete(key),
+      },
+    });
+
+    await hydrateFromDisk(
+      root,
+      loadedFile({
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+        app: { statsHomeWithBots: true },
+      })
+    );
+
+    const save = createSaveHandle(root);
+    settingsService.saveSettingsFile.mockRejectedValueOnce('disk full');
+    await expect(save()).rejects.toBe('disk full');
+    expect(preferences.get('marble-trace:seasonal-header')).toBe('false');
+
+    await save();
+
+    expect(settingsService.backupSettingsFile).not.toHaveBeenCalled();
+    expect(settingsService.saveSettingsFile).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+        app: expect.objectContaining({
+          headerAnimationMode: 'wave',
+          holidayOptions: expect.objectContaining({
+            lightMode: 'twinkle',
+            snow: false,
+          }),
+          analysisAutoOpenCurrentRecording: true,
+          statsHomeWithBots: true,
+          statsSessionFilters: {
+            period: '30d',
+            kinds: ['race'],
+            withBots: false,
+          },
+        }),
+      })
+    );
+    expect([...preferences]).toEqual([['unrelated-preference', 'keep']]);
   });
 });

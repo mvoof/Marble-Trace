@@ -7,20 +7,16 @@ import type {
   SessionPage,
 } from '@shared/contracts/generated/bindings';
 
-/** The quick spans of the period switch; `range` is a picked date range. */
-export const SESSION_PERIODS = ['7d', '30d', '90d', 'all'] as const;
+import {
+  SESSION_KINDS,
+  type AppSettings,
+  type QuickSessionPeriod,
+} from '@entities/app-settings/app-settings.store';
 
-export type SessionPeriod = (typeof SESSION_PERIODS)[number] | 'range';
+type SessionPeriod = QuickSessionPeriod | 'range';
+type TableSettings = Pick<AppSettings, 'statsSessionFilters'>;
 
-export const SESSION_KINDS: SessionKind[] = [
-  'practice',
-  'qualify',
-  'race',
-  'test',
-  'timeTrial',
-];
-
-const PERIOD_DAYS: Record<(typeof SESSION_PERIODS)[number], number | null> = {
+const PERIOD_DAYS: Record<QuickSessionPeriod, number | null> = {
   '7d': 7,
   '30d': 30,
   '90d': 90,
@@ -29,7 +25,6 @@ const PERIOD_DAYS: Record<(typeof SESSION_PERIODS)[number], number | null> = {
 
 const SECONDS_PER_DAY = 24 * 60 * 60;
 const MS_PER_SECOND = 1000;
-const FILTER_PREFERENCES_KEY = 'marble-trace:sessions-table-filters';
 
 /** A date range picked, local midnights, unix seconds; the end is inclusive. */
 export interface PickedRange {
@@ -82,11 +77,8 @@ export const sessionFilterOf = (
  * The session table's filters and the page the backend served for it.
  */
 export class SessionsTableStore {
-  period: SessionPeriod = 'all';
   range: PickedRange | null = null;
   text = '';
-  kinds: SessionKind[] = [...SESSION_KINDS];
-  withBots = true;
   page = 0;
 
   rows: RecentSession[] = [];
@@ -97,30 +89,51 @@ export class SessionsTableStore {
   /** Answers older than the latest request are dropped. */
   private requestId = 0;
 
-  constructor(private loadPage: SessionsPageLoader) {
-    this.restoreFilters();
-    makeAutoObservable<SessionsTableStore, 'loadPage' | 'requestId'>(this, {
+  constructor(
+    private loadPage: SessionsPageLoader,
+    private settings: {
+      appSettings: TableSettings;
+      update(patch: TableSettings): void;
+    }
+  ) {
+    makeAutoObservable<
+      SessionsTableStore,
+      'loadPage' | 'requestId' | 'settings'
+    >(this, {
       loadPage: false,
       requestId: false,
+      settings: false,
     });
+  }
+
+  get period(): SessionPeriod {
+    return this.range === null
+      ? this.settings.appSettings.statsSessionFilters.period
+      : 'range';
+  }
+
+  get kinds(): SessionKind[] {
+    return this.settings.appSettings.statsSessionFilters.kinds;
+  }
+
+  get withBots(): boolean {
+    return this.settings.appSettings.statsSessionFilters.withBots;
   }
 
   get filter(): SessionFilter {
     return sessionFilterOf(this, Date.now() / MS_PER_SECOND);
   }
 
-  setPeriod(period: (typeof SESSION_PERIODS)[number]) {
-    this.period = period;
+  setPeriod(period: QuickSessionPeriod) {
     this.range = null;
-    this.saveFilters();
+    this.updatePreferences({ period });
     this.reloadFromFirstPage();
   }
 
   /** `null` clears the range back to the whole history. */
   setRange(range: PickedRange | null) {
     this.range = range;
-    this.period = range === null ? 'all' : 'range';
-    this.saveFilters();
+    this.updatePreferences({ period: 'all' });
     this.reloadFromFirstPage();
   }
 
@@ -130,16 +143,15 @@ export class SessionsTableStore {
   }
 
   toggleKind(kind: SessionKind) {
-    this.kinds = this.kinds.includes(kind)
+    const kinds = this.kinds.includes(kind)
       ? this.kinds.filter((shown) => shown !== kind)
       : [...this.kinds, kind];
-    this.saveFilters();
+    this.updatePreferences({ kinds });
     this.reloadFromFirstPage();
   }
 
   setWithBots(withBots: boolean) {
-    this.withBots = withBots;
-    this.saveFilters();
+    this.updatePreferences({ withBots });
     this.reloadFromFirstPage();
   }
 
@@ -178,56 +190,14 @@ export class SessionsTableStore {
     void this.reload();
   }
 
-  private restoreFilters() {
-    try {
-      const saved = globalThis.window?.localStorage?.getItem(
-        FILTER_PREFERENCES_KEY
-      );
-
-      if (!saved) {
-        return;
-      }
-
-      const preferences: unknown = JSON.parse(saved);
-
-      if (typeof preferences !== 'object' || preferences === null) {
-        return;
-      }
-
-      if ('period' in preferences) {
-        this.period =
-          SESSION_PERIODS.find((period) => period === preferences.period) ??
-          'all';
-      }
-
-      if ('kinds' in preferences && Array.isArray(preferences.kinds)) {
-        const { kinds } = preferences;
-        this.kinds = SESSION_KINDS.filter((kind) => kinds.includes(kind));
-      }
-
-      if (
-        'withBots' in preferences &&
-        typeof preferences.withBots === 'boolean'
-      ) {
-        this.withBots = preferences.withBots;
-      }
-    } catch (error) {
-      console.warn('Session filter preferences not read', error);
-    }
-  }
-
-  private saveFilters() {
-    try {
-      globalThis.window?.localStorage?.setItem(
-        FILTER_PREFERENCES_KEY,
-        JSON.stringify({
-          period: this.period === 'range' ? 'all' : this.period,
-          kinds: this.kinds,
-          withBots: this.withBots,
-        })
-      );
-    } catch (error) {
-      console.warn('Session filter preferences not saved', error);
-    }
+  private updatePreferences(
+    patch: Partial<AppSettings['statsSessionFilters']>
+  ) {
+    this.settings.update({
+      statsSessionFilters: {
+        ...this.settings.appSettings.statsSessionFilters,
+        ...patch,
+      },
+    });
   }
 }

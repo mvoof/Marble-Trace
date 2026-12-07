@@ -131,6 +131,7 @@ export const initMainSync = async (root: MainRoot) => {
       const loaded = await loadSettings();
 
       await hydrateFromDisk(root, loaded);
+      void root.statistics.start();
 
       // A file this build cannot bring to the current schema is left untouched:
       // no hydration, no default layout, no save reactions. Everything below

@@ -1,4 +1,4 @@
-﻿import type { HolidayOptions } from '@features/header-appearance/header-appearance.store';
+﻿import type { HolidayOptions } from '@entities/app-settings/header-appearance-preferences';
 
 export const createGarlandRenderer: () => {
   resize: (width: number, height: number) => void;

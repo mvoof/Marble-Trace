@@ -1,19 +1,6 @@
-import { observable } from 'mobx';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AppSettingsStore } from '@entities/app-settings/app-settings.store';
 import { HeaderAppearanceStore } from './header-appearance.store';
-
-const createSettings = () => ({
-  appSettings: observable({ headerAnimation: true }),
-});
-
-const stubPreferences = (preferences = new Map<string, string>()) => {
-  vi.stubGlobal('window', {
-    localStorage: {
-      getItem: (key: string) => preferences.get(key),
-      setItem: (key: string, value: string) => preferences.set(key, value),
-    },
-  });
-};
 
 afterEach(() => {
   vi.useRealTimers();
@@ -29,7 +16,7 @@ describe('header appearance', () => {
       clearTimeout: globalThis.clearTimeout,
     });
     vi.stubGlobal('window', windowEvents);
-    const appearance = new HeaderAppearanceStore(createSettings());
+    const appearance = new HeaderAppearanceStore(new AppSettingsStore());
     const stopWatching = appearance.watchDate();
 
     expect(appearance.mode).toBe('auto');
@@ -54,16 +41,15 @@ describe('header appearance', () => {
     expect(appearance.animation).toBe('wave');
   });
 
-  it('uses the selected style outside its normal season and remembers it across launches', () => {
+  it('uses the selected style outside its normal season and writes it into app settings', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2027, 5, 1));
-    stubPreferences();
-    const settings = createSettings();
+    const settings = new AppSettingsStore();
     const appearance = new HeaderAppearanceStore(settings);
 
     appearance.setMode('holiday');
     expect(appearance.animation).toBe('holiday');
-    expect(new HeaderAppearanceStore(settings).animation).toBe('holiday');
+    expect(settings.appSettings.headerAnimationMode).toBe('holiday');
 
     vi.setSystemTime(new Date(2027, 11, 1));
     appearance.refreshDate();
@@ -72,28 +58,20 @@ describe('header appearance', () => {
   });
 
   it('turns the active style off without discarding the selection', () => {
-    stubPreferences();
-    const settings = createSettings();
+    const settings = new AppSettingsStore();
     const appearance = new HeaderAppearanceStore(settings);
     appearance.setMode('holiday');
 
-    settings.appSettings.headerAnimation = false;
+    settings.update({ headerAnimation: false });
     expect(appearance.animation).toBe('off');
     expect(appearance.mode).toBe('holiday');
 
-    settings.appSettings.headerAnimation = true;
+    settings.update({ headerAnimation: true });
     expect(appearance.animation).toBe('holiday');
   });
 
-  it('keeps the previous disabled holiday preference as the wave', () => {
-    stubPreferences(new Map([['marble-trace:seasonal-header', 'false']]));
-
-    expect(new HeaderAppearanceStore(createSettings()).mode).toBe('wave');
-  });
-
-  it('restores holiday options on the next launch', () => {
-    stubPreferences();
-    const settings = createSettings();
+  it('writes holiday options into app settings', () => {
+    const settings = new AppSettingsStore();
     const appearance = new HeaderAppearanceStore(settings);
 
     appearance.updateHolidayOptions({
@@ -102,7 +80,7 @@ describe('header appearance', () => {
       cursorTrail: false,
     });
 
-    expect(new HeaderAppearanceStore(settings).holidayOptions).toMatchObject({
+    expect(settings.appSettings.holidayOptions).toMatchObject({
       lightMode: 'twinkle',
       edgesOnly: true,
       cursorTrail: false,

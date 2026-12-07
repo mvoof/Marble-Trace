@@ -10,7 +10,13 @@ import {
 import { relaunchApp } from '@shared/api/updater.service';
 import { DEFAULT_OVERLAY_UPDATE_HZ } from '@shared/contracts/generated/backend-constants';
 import { mergeWithDefaults } from '@shared/lib/deep-merge';
-import { clearHeaderAppearancePreferences } from './header-appearance-preferences';
+import { clearLegacyLocalPreferences } from './local-preference-keys';
+import {
+  DEFAULT_HOLIDAY_OPTIONS,
+  HEADER_ANIMATION_MODES,
+  HOLIDAY_LIGHT_MODES,
+  type HeaderAnimationMode,
+} from './header-appearance-preferences';
 import { detectSystemLanguage } from '@entities/app-settings/system-locale';
 import { createRemoteToken } from '@shared/lib/remote-screen';
 import i18n from '@/i18n';
@@ -22,6 +28,7 @@ import type {
   CompanionApp,
   InteractHotkeyMode,
   OverlayModes,
+  SessionKind,
   VoiceCrewSettings,
 } from '@shared/contracts/generated/bindings';
 import {
@@ -69,6 +76,16 @@ export const DEFAULT_ANALYSIS_CHANNELS = [
   'RPM',
 ];
 
+export const SESSION_PERIODS = ['7d', '30d', '90d', 'all'] as const;
+export type QuickSessionPeriod = (typeof SESSION_PERIODS)[number];
+export const SESSION_KINDS: readonly SessionKind[] = [
+  'practice',
+  'qualify',
+  'race',
+  'test',
+  'timeTrial',
+];
+
 export const DEFAULT_APP_SETTINGS = {
   // Interact mode: mouse events reach the overlay without unlocking widget
   // dragging. Whether its binding toggles or is held is a property of the
@@ -83,6 +100,8 @@ export const DEFAULT_APP_SETTINGS = {
   startMinimized: false,
   /** The calm wave behind the main window's header. */
   headerAnimation: true,
+  headerAnimationMode: 'auto' as HeaderAnimationMode,
+  holidayOptions: DEFAULT_HOLIDAY_OPTIONS,
   /** How the Widgets page's menu orders the widgets. */
   widgetMenuSort: 'tier' as WidgetMenuSort,
   /** A widget page's preview: above the settings or to their left. */
@@ -190,6 +209,13 @@ export const DEFAULT_APP_SETTINGS = {
   /** The folder statistics read session files from; `null` is the game's own.
    *  A setting like any other (ADR-0015), sent to the backend by main. */
   statsFolder: null as string | null,
+  statsHomeWithBots: true,
+  statsSessionFilters: {
+    period: 'all' as QuickSessionPeriod,
+    kinds: [...SESSION_KINDS],
+    withBots: true,
+  },
+  analysisAutoOpenCurrentRecording: false,
   /** Keep the lap analysis' telemetry while the game runs and the main window
    *  is in the background. Off: it takes up to ~150 MB the game may want. */
   analysisKeepWhileGameRuns: false,
@@ -264,6 +290,11 @@ export class AppSettingsStore {
     ...DEFAULT_APP_SETTINGS,
     companionApps: [...DEFAULT_APP_SETTINGS.companionApps],
     analysisChannels: [...DEFAULT_APP_SETTINGS.analysisChannels],
+    holidayOptions: { ...DEFAULT_HOLIDAY_OPTIONS },
+    statsSessionFilters: {
+      ...DEFAULT_APP_SETTINGS.statsSessionFilters,
+      kinds: [...SESSION_KINDS],
+    },
   };
 
   /**
@@ -326,6 +357,22 @@ export class AppSettingsStore {
 
   applySettings(saved: Partial<AppSettings>) {
     const merged = mergeWithDefaults(DEFAULT_APP_SETTINGS, saved);
+    merged.headerAnimationMode =
+      HEADER_ANIMATION_MODES.find(
+        (mode) => mode === merged.headerAnimationMode
+      ) ?? DEFAULT_APP_SETTINGS.headerAnimationMode;
+    merged.holidayOptions.lightMode =
+      HOLIDAY_LIGHT_MODES.find(
+        (mode) => mode === merged.holidayOptions.lightMode
+      ) ?? DEFAULT_HOLIDAY_OPTIONS.lightMode;
+    merged.statsSessionFilters.period =
+      SESSION_PERIODS.find(
+        (period) => period === merged.statsSessionFilters.period
+      ) ?? DEFAULT_APP_SETTINGS.statsSessionFilters.period;
+    const savedKinds = merged.statsSessionFilters.kinds;
+    merged.statsSessionFilters.kinds = Array.isArray(savedKinds)
+      ? SESSION_KINDS.filter((kind) => savedKinds.includes(kind))
+      : [...SESSION_KINDS];
     this.update(merged);
 
     void i18n.changeLanguage(resolveAppLanguage(this.appSettings.language));
@@ -433,7 +480,7 @@ export class AppSettingsStore {
    */
   async resetSettings() {
     await deleteSettingsFile();
-    clearHeaderAppearancePreferences();
+    clearLegacyLocalPreferences();
     await relaunchApp();
   }
 

@@ -7,7 +7,7 @@ import {
   HEADER_ANIMATION_MODES,
   HOLIDAY_LIGHT_MODES,
   type HolidayLightMode,
-} from '@features/header-appearance/header-appearance.store';
+} from '@entities/app-settings/header-appearance-preferences';
 import { SettingsCard } from '@shared/ui/SettingsCard/SettingsCard';
 import styles from './HeaderAppearanceSettings.module.scss';
 

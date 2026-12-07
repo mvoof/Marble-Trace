@@ -5,10 +5,10 @@ import type {
   SessionPage,
 } from '@shared/contracts/generated/bindings';
 import {
+  AppSettingsStore,
   SESSION_KINDS,
-  SessionsTableStore,
-  sessionFilterOf,
-} from './sessions-table.store';
+} from '@entities/app-settings/app-settings.store';
+import { SessionsTableStore, sessionFilterOf } from './sessions-table.store';
 
 const DAY_S = 24 * 60 * 60;
 const NOW_S = 1_000 * DAY_S;
@@ -60,45 +60,34 @@ describe('sessionFilterOf', () => {
 });
 
 describe('SessionsTableStore', () => {
-  it('restores table preferences and starts a fresh search on the first page', () => {
-    const preferences = new Map<string, string>();
-    vi.stubGlobal('window', {
-      localStorage: {
-        getItem: (key: string) => preferences.get(key) ?? null,
-        setItem: (key: string, value: string) => preferences.set(key, value),
-      },
-    });
+  it('writes reusable filters to app settings and keeps the search and dates transient', () => {
+    const settings = new AppSettingsStore();
+    const loadPage = vi.fn(async () => servedPage(0));
+    const store = new SessionsTableStore(loadPage, settings);
+    store.setPeriod('30d');
+    store.toggleKind('race');
+    store.setWithBots(false);
+    store.setText('spa');
+    store.setPage(2);
 
-    try {
-      const loadPage = vi.fn(async () => servedPage(0));
-      const store = new SessionsTableStore(loadPage);
-      store.setPeriod('30d');
-      store.toggleKind('race');
-      store.setWithBots(false);
-      store.setText('spa');
-      store.setPage(2);
+    const restarted = new SessionsTableStore(loadPage, settings);
+    expect(restarted.period).toBe('30d');
+    expect(restarted.filter.kinds).not.toContain('race');
+    expect(restarted.filter.withBots).toBe(false);
+    expect(restarted.filter.text).toBe('');
+    expect(restarted.page).toBe(0);
 
-      const restarted = new SessionsTableStore(loadPage);
-      expect(restarted.period).toBe('30d');
-      expect(restarted.filter.kinds).not.toContain('race');
-      expect(restarted.filter.withBots).toBe(false);
-      expect(restarted.filter.text).toBe('');
-      expect(restarted.page).toBe(0);
-
-      restarted.setRange({ fromS: NOW_S - DAY_S, lastDayS: NOW_S });
-      const afterRange = new SessionsTableStore(loadPage);
-      expect(afterRange.period).toBe('all');
-      expect(afterRange.range).toBeNull();
-    } finally {
-      vi.unstubAllGlobals();
-    }
+    restarted.setRange({ fromS: NOW_S - DAY_S, lastDayS: NOW_S });
+    const afterRange = new SessionsTableStore(loadPage, settings);
+    expect(afterRange.period).toBe('all');
+    expect(afterRange.range).toBeNull();
   });
 
   it('goes back to the first page when the filter changes', async () => {
     const loadPage = vi.fn(async (_filter: SessionFilter, page: number) =>
       servedPage(page)
     );
-    const store = new SessionsTableStore(loadPage);
+    const store = new SessionsTableStore(loadPage, new AppSettingsStore());
 
     store.setPage(2);
     await vi.waitFor(() => expect(store.page).toBe(2));
@@ -119,7 +108,7 @@ describe('SessionsTableStore', () => {
         () => new Promise((resolve) => (answerFirst = resolve))
       )
       .mockImplementationOnce(async () => ({ ...servedPage(0), total: 3 }));
-    const store = new SessionsTableStore(loadPage);
+    const store = new SessionsTableStore(loadPage, new AppSettingsStore());
 
     const first = store.reload();
     store.setText('spa');
