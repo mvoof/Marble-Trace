@@ -9,12 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Layout Editor:** Choose which screen to set or clear the background for directly in the “…” menu, including in the All monitors view.
 - **Settings:** Session table filters remember the period, session types and whether to show bots. These choices, header appearance and automatic opening of the current recording are saved in the settings file.
 - **Incident Tracker:** Removed the red border near the disqualification limit.
 - **Popups:** Removed the shadows around popovers, menus, tooltips and dialogs in the main window and overlay editor.
 
 ### Added
 
+- **Browser Screens:** Rotate a stream screen between landscape and portrait from settings or the layout editor. Switch between OBS and Browser (fullscreen) to update the link and QR code together. Tap the browser screen to reveal fullscreen controls and, where supported, keep the display awake.
 - **Home — Statistics:** Switch between With bots and Without bots in the Now card or in Settings → Telemetry Files. Your choice is saved across restarts.
 - **Main Window — Header Animation:** Choose Auto, Wave or Holiday Branches in Settings → General → Appearance. Auto shows holiday branches from December 1 through January 15 and the wave the rest of the year. When branches are visible, choose their placement, decorations, lights and cursor sparkles. One switch turns off the header animation and its effects.
 - **Website — Winter Decorations:** From December 1 through January 15, the header has spruce branches, ornaments and twinkling lights. Use the snowflake by the footer copyright to choose the decorations, lighting, snowfall and cursor sparkles. The website remembers your choices.
