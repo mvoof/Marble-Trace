@@ -29,6 +29,7 @@ const PERIOD_DAYS: Record<(typeof SESSION_PERIODS)[number], number | null> = {
 
 const SECONDS_PER_DAY = 24 * 60 * 60;
 const MS_PER_SECOND = 1000;
+const FILTER_PREFERENCES_KEY = 'marble-trace:sessions-table-filters';
 
 /** A date range picked, local midnights, unix seconds; the end is inclusive. */
 export interface PickedRange {
@@ -78,8 +79,7 @@ export const sessionFilterOf = (
 };
 
 /**
- * The recent sessions table on Home: its filter, kept for the app run and
- * never saved, and the page the backend served for it.
+ * The session table's filters and the page the backend served for it.
  */
 export class SessionsTableStore {
   period: SessionPeriod = 'all';
@@ -98,6 +98,7 @@ export class SessionsTableStore {
   private requestId = 0;
 
   constructor(private loadPage: SessionsPageLoader) {
+    this.restoreFilters();
     makeAutoObservable<SessionsTableStore, 'loadPage' | 'requestId'>(this, {
       loadPage: false,
       requestId: false,
@@ -111,6 +112,7 @@ export class SessionsTableStore {
   setPeriod(period: (typeof SESSION_PERIODS)[number]) {
     this.period = period;
     this.range = null;
+    this.saveFilters();
     this.reloadFromFirstPage();
   }
 
@@ -118,6 +120,7 @@ export class SessionsTableStore {
   setRange(range: PickedRange | null) {
     this.range = range;
     this.period = range === null ? 'all' : 'range';
+    this.saveFilters();
     this.reloadFromFirstPage();
   }
 
@@ -130,11 +133,13 @@ export class SessionsTableStore {
     this.kinds = this.kinds.includes(kind)
       ? this.kinds.filter((shown) => shown !== kind)
       : [...this.kinds, kind];
+    this.saveFilters();
     this.reloadFromFirstPage();
   }
 
   setWithBots(withBots: boolean) {
     this.withBots = withBots;
+    this.saveFilters();
     this.reloadFromFirstPage();
   }
 
@@ -171,5 +176,58 @@ export class SessionsTableStore {
   private reloadFromFirstPage() {
     this.page = 0;
     void this.reload();
+  }
+
+  private restoreFilters() {
+    try {
+      const saved = globalThis.window?.localStorage?.getItem(
+        FILTER_PREFERENCES_KEY
+      );
+
+      if (!saved) {
+        return;
+      }
+
+      const preferences: unknown = JSON.parse(saved);
+
+      if (typeof preferences !== 'object' || preferences === null) {
+        return;
+      }
+
+      if ('period' in preferences) {
+        this.period =
+          SESSION_PERIODS.find((period) => period === preferences.period) ??
+          'all';
+      }
+
+      if ('kinds' in preferences && Array.isArray(preferences.kinds)) {
+        const { kinds } = preferences;
+        this.kinds = SESSION_KINDS.filter((kind) => kinds.includes(kind));
+      }
+
+      if (
+        'withBots' in preferences &&
+        typeof preferences.withBots === 'boolean'
+      ) {
+        this.withBots = preferences.withBots;
+      }
+    } catch (error) {
+      console.warn('Session filter preferences not read', error);
+    }
+  }
+
+  private saveFilters() {
+    try {
+      globalThis.window?.localStorage?.setItem(
+        FILTER_PREFERENCES_KEY,
+        JSON.stringify({
+          period: this.period === 'range' ? 'all' : this.period,
+          kinds: this.kinds,
+          withBots: this.withBots,
+        })
+      );
+    } catch (error) {
+      console.warn('Session filter preferences not saved', error);
+    }
   }
 }
