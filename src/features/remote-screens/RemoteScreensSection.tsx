@@ -192,6 +192,12 @@ export const RemoteScreensSection = observer(() => {
         {remoteEnabled && info && !info.running && serverError && (
           <div className={styles.remoteServerError}>{serverError}</div>
         )}
+
+        {remoteEnabled && !settings.remoteToken && (
+          <div className={styles.fieldDesc}>
+            {t('settingsPage.remote.securityDescOpen')}
+          </div>
+        )}
       </div>
 
       <div className={styles.fieldGroup}>
@@ -225,18 +231,6 @@ export const RemoteScreensSection = observer(() => {
         </Flex>
       </div>
 
-      <div className={styles.fieldGroup}>
-        <div className={styles.fieldTitle}>
-          {t('settingsPage.remote.securityTitle')}
-        </div>
-
-        <div className={`${styles.fieldDesc} ${styles.fieldDescBeforeAction}`}>
-          {settings.remoteToken
-            ? t('settingsPage.remote.securityDesc')
-            : t('settingsPage.remote.securityDescOpen')}
-        </div>
-      </div>
-
       {remoteEnabled && settings.remoteToken && (
         <div className={styles.fieldGroup}>
           <div className={styles.fieldTitle}>
@@ -246,7 +240,7 @@ export const RemoteScreensSection = observer(() => {
           <div
             className={`${styles.fieldDesc} ${styles.fieldDescBeforeAction}`}
           >
-            {t('settingsPage.remote.tokenDesc')}
+            {t('settingsPage.remote.securityDesc')}
           </div>
 
           <Flex align="center" gap={12} wrap>
