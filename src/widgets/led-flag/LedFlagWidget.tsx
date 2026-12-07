@@ -4,7 +4,8 @@ import { observer } from 'mobx-react-lite';
 
 import {
   MIN_SINGLE_LED_PX,
-  computeDiodesPerBlock,
+  DEFAULT_MATRIX_SIDE_PX,
+  computeMatrixAxis,
   computeSplitRows,
 } from '@widgets/led-flag/led-flag-utils';
 import { SingleLed } from './SingleLed/SingleLed';
@@ -13,13 +14,16 @@ import { LedMatrix } from './LedMatrix/LedMatrix';
 import styles from './LedFlagWidget.module.scss';
 import type { LedFlagsSettings } from '@entities/flags/flag-display.settings-schema';
 
+const DEFAULT_MATRIX_AXIS = computeMatrixAxis(DEFAULT_MATRIX_SIDE_PX);
+
 export const LedFlagWidget = observer(() => {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const { split, forceSingleLed } =
     useWidgetSettings<LedFlagsSettings>('led-flags');
 
   const [layout, setLayout] = useState({
-    diodesPerBlock: 6,
+    columns: DEFAULT_MATRIX_AXIS,
+    rows: DEFAULT_MATRIX_AXIS,
     splitRows: 18,
     isSingleLed: false,
   });
@@ -41,17 +45,26 @@ export const LedFlagWidget = observer(() => {
           prev.isSingleLed ? prev : { ...prev, isSingleLed: true }
         );
       } else {
-        const nextDiodes = computeDiodesPerBlock(smallestSide);
+        const columns = split
+          ? DEFAULT_MATRIX_AXIS
+          : computeMatrixAxis(entry.contentRect.width);
+        const rows = split
+          ? DEFAULT_MATRIX_AXIS
+          : computeMatrixAxis(entry.contentRect.height);
         const nextSplitRows = computeSplitRows(entry.contentRect.height);
 
         setLayout((prev) =>
           !prev.isSingleLed &&
-          prev.diodesPerBlock === nextDiodes &&
+          prev.columns.blocks === columns.blocks &&
+          prev.columns.diodesPerBlock === columns.diodesPerBlock &&
+          prev.rows.blocks === rows.blocks &&
+          prev.rows.diodesPerBlock === rows.diodesPerBlock &&
           prev.splitRows === nextSplitRows
             ? prev
             : {
                 isSingleLed: false,
-                diodesPerBlock: nextDiodes,
+                columns,
+                rows,
                 splitRows: nextSplitRows,
               }
         );
@@ -68,7 +81,8 @@ export const LedFlagWidget = observer(() => {
       <SingleLed />
     ) : (
       <LedMatrix
-        diodesPerBlock={layout.diodesPerBlock}
+        columns={layout.columns}
+        rows={layout.rows}
         splitRows={layout.splitRows}
       />
     );
