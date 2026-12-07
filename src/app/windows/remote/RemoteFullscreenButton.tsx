@@ -1,4 +1,10 @@
-import { useEffect, useEffectEvent, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from 'react';
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
 import { Maximize, Minimize, Sun } from 'lucide-react';
@@ -19,23 +25,22 @@ export const RemoteFullscreenButton = observer(() => {
   const [keepAwake, setKeepAwake] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(false);
   const wakeLock = navigator.wakeLock;
+  const hideTimer = useRef<number | undefined>(undefined);
+  const revealControls = useCallback(() => {
+    setControlsVisible(true);
+    window.clearTimeout(hideTimer.current);
+    hideTimer.current = window.setTimeout(
+      () => setControlsVisible(false),
+      CONTROLS_VISIBLE_MS
+    );
+  }, []);
   const reportWakeLockFailure = useEffectEvent(() => {
     setWakeLockFailed(true);
     setKeepAwake(false);
+    revealControls();
   });
 
   useEffect(() => {
-    let hideTimer: number | undefined;
-
-    const revealControls = () => {
-      setControlsVisible(true);
-      window.clearTimeout(hideTimer);
-      hideTimer = window.setTimeout(
-        () => setControlsVisible(false),
-        CONTROLS_VISIBLE_MS
-      );
-    };
-
     const updateFullscreen = () => {
       setIsFullscreen(Boolean(document.fullscreenElement));
       setControlsVisible(false);
@@ -47,9 +52,9 @@ export const RemoteFullscreenButton = observer(() => {
     return () => {
       document.removeEventListener('click', revealControls, true);
       document.removeEventListener('fullscreenchange', updateFullscreen);
-      window.clearTimeout(hideTimer);
+      window.clearTimeout(hideTimer.current);
     };
-  }, []);
+  }, [revealControls]);
 
   useEffect(() => {
     if (!keepAwake || !wakeLock) {
@@ -59,6 +64,16 @@ export const RemoteFullscreenButton = observer(() => {
     let lock: WakeLockSentinel | undefined;
     const lifetime = new AbortController();
     let requesting = false;
+
+    const handleRelease = (event: Event) => {
+      if (
+        !lifetime.signal.aborted &&
+        !document.hidden &&
+        event.currentTarget === lock
+      ) {
+        reportWakeLockFailure();
+      }
+    };
 
     const acquire = async () => {
       if (document.hidden || requesting || (lock && !lock.released)) {
@@ -76,7 +91,12 @@ export const RemoteFullscreenButton = observer(() => {
           return;
         }
 
+        if (lock) {
+          lock.onrelease = null;
+        }
+
         lock = acquired;
+        lock.onrelease = handleRelease;
       } catch {
         if (document.hidden) {
           return;
@@ -97,7 +117,11 @@ export const RemoteFullscreenButton = observer(() => {
     return () => {
       lifetime.abort();
       document.removeEventListener('visibilitychange', handleVisibility);
-      void lock?.release();
+
+      if (lock) {
+        lock.onrelease = null;
+        void lock.release();
+      }
     };
   }, [keepAwake, wakeLock]);
 

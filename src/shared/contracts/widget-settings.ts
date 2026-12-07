@@ -267,11 +267,8 @@ export interface LayoutMonitor {
    */
   background?: string;
   /**
-   * Remote screens only: a device has already reported its size and the screen
-   * was matched to it. The first connection fits the screen automatically —
-   * the size picked when creating it is a guess — but only the first, so a
-   * different device opening the same link, or a browser address bar coming
-   * and going, cannot reshuffle a layout the user has already built.
+   * Remote screens only: the size was set explicitly or matched to a device.
+   * The first connection only fits screens still using their initial size.
    */
   fittedToDevice?: boolean;
 }

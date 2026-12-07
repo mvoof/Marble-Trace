@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Browser Screens:** Rotate a stream screen between landscape and portrait from settings or the layout editor. Switch between OBS and Browser (fullscreen) to update the link and QR code together. Tap the browser screen to reveal fullscreen controls and, where supported, keep the display awake.
+- **Browser Screens:** Rotate a stream screen between landscape and portrait from settings or the layout editor. The chosen orientation is kept when a device connects for the first time. Switch between OBS and Browser (fullscreen) to update the link and QR code together. Tap the browser screen to reveal fullscreen controls and, where supported, keep the display awake. If the browser releases the wake lock while the screen is visible, the toggle turns off and shows a message.
 - **Home — Statistics:** Switch between With bots and Without bots in the Now card or in Settings → Telemetry Files. Your choice is saved across restarts.
 - **Main Window — Header Animation:** Choose Auto, Wave or Holiday Branches in Settings → General → Appearance. Auto shows holiday branches from December 1 through January 15 and the wave the rest of the year. When branches are visible, choose their placement, decorations, lights and cursor sparkles. One switch turns off the header animation and its effects.
 - **Website — Winter Decorations:** From December 1 through January 15, the header has spruce branches, ornaments and twinkling lights. Use the snowflake by the footer copyright to choose the decorations, lighting, snowfall and cursor sparkles. The website remembers your choices.

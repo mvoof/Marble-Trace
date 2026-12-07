@@ -932,7 +932,8 @@ export class LayoutsStore {
   }
 
   /**
-   * Resizes remote screens matching this slug across all layouts they appear in.
+   * Sets an authoritative size for the slug across all layouts and prevents
+   * first-connect fitting from replacing it.
    */
   resizeRemoteScreenBySlug(slug: string, width: number, height: number) {
     for (const layout of this.layouts) {
@@ -940,6 +941,7 @@ export class LayoutsStore {
         (m) => isRemoteMonitor(m) && m.slug === slug
       );
       if (monitor) {
+        monitor.fittedToDevice = true;
         this.resizeRemoteScreen(monitor.name, width, height, layout.id);
       }
     }
