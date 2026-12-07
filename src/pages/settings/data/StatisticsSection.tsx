@@ -145,10 +145,14 @@ export const StatisticsSection = observer(() => {
             </Flex>
           </div>
         </div>
-      </SettingsCard>
-
-      <SettingsCard>
-        <HomeBotsSwitch />
+        <div className={dataStyles.fieldGroup}>
+          <label className={dataStyles.fieldRow}>
+            <span className={dataStyles.fieldTitle}>
+              {t('homePage.statsWithBots')}
+            </span>
+            <HomeBotsSwitch />
+          </label>
+        </div>
       </SettingsCard>
 
       <SkippedFilesCard />

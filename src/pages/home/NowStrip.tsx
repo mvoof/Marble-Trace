@@ -72,7 +72,7 @@ export const NowStrip = observer(() => {
       </NowItem>
 
       <div className={styles.statsFilter}>
-        <HomeBotsSwitch />
+        <HomeBotsSwitch compact />
       </div>
     </section>
   );
