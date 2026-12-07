@@ -8,6 +8,7 @@ import {
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
 import { Maximize, Minimize, Sun } from 'lucide-react';
+import NoSleep from 'nosleep.js';
 
 import { cx } from '@shared/lib/class-names';
 import styles from './RemoteFullscreenButton.module.scss';
@@ -27,6 +28,8 @@ export const RemoteFullscreenButton = observer(() => {
   const [wakeLockActive, setWakeLockActive] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(false);
   const wakeLock = navigator.wakeLock;
+  const canTryVideoFallback = !wakeLock && !window.isSecureContext;
+  const videoFallback = useRef<NoSleep | null>(null);
   const hideTimer = useRef<number | undefined>(undefined);
   const revealControls = useCallback(() => {
     setControlsVisible(true);
@@ -49,13 +52,28 @@ export const RemoteFullscreenButton = observer(() => {
       setControlsVisible(false);
     };
 
+    const stopVideoWhenHidden = () => {
+      if (!document.hidden || !videoFallback.current) {
+        return;
+      }
+
+      videoFallback.current.disable();
+      videoFallback.current = null;
+      setKeepAwake(false);
+      setWakeLockActive(false);
+    };
+
     document.addEventListener('click', revealControls, true);
     document.addEventListener('fullscreenchange', updateFullscreen);
+    document.addEventListener('visibilitychange', stopVideoWhenHidden);
 
     return () => {
       document.removeEventListener('click', revealControls, true);
       document.removeEventListener('fullscreenchange', updateFullscreen);
+      document.removeEventListener('visibilitychange', stopVideoWhenHidden);
       window.clearTimeout(hideTimer.current);
+      videoFallback.current?.disable();
+      videoFallback.current = null;
     };
   }, [revealControls]);
 
@@ -158,20 +176,60 @@ export const RemoteFullscreenButton = observer(() => {
     }
   };
 
+  const toggleKeepAwake = async () => {
+    setWakeLockFailed(false);
+    setWakeLockActive(false);
+    setKeepAwake(!keepAwake);
+
+    if (!canTryVideoFallback) {
+      return;
+    }
+
+    if (videoFallback.current) {
+      videoFallback.current.disable();
+      videoFallback.current = null;
+
+      return;
+    }
+
+    const attempt = new NoSleep();
+    videoFallback.current = attempt;
+
+    try {
+      await attempt.enable();
+
+      if (videoFallback.current === attempt) {
+        setWakeLockActive(true);
+      }
+    } catch {
+      if (videoFallback.current === attempt) {
+        attempt.disable();
+        videoFallback.current = null;
+        setKeepAwake(false);
+        setWakeLockFailed(true);
+        revealControls();
+      }
+    }
+  };
+
   let wakeLockStatus: string;
 
-  if (!wakeLock) {
-    wakeLockStatus = window.isSecureContext
-      ? t('settingsPage.remote.keepAwakeUnsupported')
-      : t('settingsPage.remote.keepAwakeInsecure');
+  if (!wakeLock && !canTryVideoFallback) {
+    wakeLockStatus = t('settingsPage.remote.keepAwakeUnsupported');
   } else if (wakeLockFailed) {
-    wakeLockStatus = t('settingsPage.remote.keepAwakeFailed');
+    wakeLockStatus = canTryVideoFallback
+      ? t('settingsPage.remote.keepAwakeVideoFailed')
+      : t('settingsPage.remote.keepAwakeFailed');
   } else if (wakeLockActive) {
-    wakeLockStatus = t('settingsPage.remote.keepAwakeActive');
+    wakeLockStatus = canTryVideoFallback
+      ? t('settingsPage.remote.keepAwakeVideoActive')
+      : t('settingsPage.remote.keepAwakeActive');
   } else if (keepAwake) {
     wakeLockStatus = t('settingsPage.remote.keepAwakePending');
   } else {
-    wakeLockStatus = t('settingsPage.remote.keepAwakeOff');
+    wakeLockStatus = canTryVideoFallback
+      ? t('settingsPage.remote.keepAwakeVideoOff')
+      : t('settingsPage.remote.keepAwakeOff');
   }
 
   const label = t(
@@ -189,16 +247,12 @@ export const RemoteFullscreenButton = observer(() => {
         </output>
       )}
       <output className={styles.status}>{wakeLockStatus}</output>
-      {wakeLock && (
+      {(wakeLock || canTryVideoFallback) && (
         <button
           type="button"
           className={styles.button}
           aria-pressed={keepAwake}
-          onClick={() => {
-            setWakeLockFailed(false);
-            setWakeLockActive(false);
-            setKeepAwake(!keepAwake);
-          }}
+          onClick={() => void toggleKeepAwake()}
         >
           <Sun size={ICON_SIZE} aria-hidden />
           {t('settingsPage.remote.keepAwake')}

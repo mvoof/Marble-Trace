@@ -4,7 +4,7 @@
 //! never sees that file, so the server sends its own header. Two policies:
 //!
 //! - the **remote page** (`remote.html` and any other bundle HTML) — the widget
-//!   bundle, its fonts, the chat images a stream screen draws, and the socket
+//!   bundle, its fonts, the chat images, the inline wake-lock video, and the socket
 //!   back to this server. Nothing inline: the build ships no inline script and,
 //!   unlike the main window, no CSS-in-JS (Ant Design never reaches this entry).
 //! - the **server's own pages** (`pages.rs`) — one inline stylesheet and a GET
@@ -56,7 +56,7 @@ pub fn remote_page_policy(host: Option<&str>, dev: bool) -> String {
 
     format!(
         "default-src 'self'; script-src {script}; style-src {style}; \
-img-src 'self' data: {images}; font-src 'self'; connect-src {connect}; \
+img-src 'self' data: {images}; font-src 'self'; media-src 'self' data:; connect-src {connect}; \
 object-src 'none'; base-uri 'self'; form-action 'none'",
         images = CHAT_IMAGE_SOURCES.join(" ")
     )
@@ -158,6 +158,13 @@ mod tests {
             directive(&policy, "connect-src"),
             vec!["'self'", "ws://192.168.1.5:8787"]
         );
+    }
+
+    #[test]
+    fn remote_page_allows_the_embedded_wake_lock_video() {
+        let policy = remote_page_policy(None, false);
+
+        assert_eq!(directive(&policy, "media-src"), vec!["'self'", "data:"]);
     }
 
     #[test]
