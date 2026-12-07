@@ -1570,6 +1570,10 @@
   },
   "homePage": {
     "statsWithBots": "Include bots in statistics",
+    "botFilter": {
+      "withBots": "With bots",
+      "withoutBots": "Without bots"
+    },
     "greeting": "Hello, {{name}}!",
     "greetingNoName": "Hello!",
     "emptyTitle": "No sessions yet",

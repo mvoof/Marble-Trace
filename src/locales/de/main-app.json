@@ -881,6 +881,10 @@
   },
   "homePage": {
     "statsWithBots": "Bots in Statistiken einbeziehen",
+    "botFilter": {
+      "withBots": "Mit Bots",
+      "withoutBots": "Ohne Bots"
+    },
     "greeting": "Hallo, {{name}}!",
     "greetingNoName": "Hallo!",
     "emptyTitle": "Noch keine Sessions",

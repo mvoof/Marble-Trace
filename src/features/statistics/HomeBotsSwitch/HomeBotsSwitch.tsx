@@ -1,11 +1,8 @@
-import { Button, Switch, Tooltip } from 'antd';
-import { Bot } from 'lucide-react';
+import { Segmented, Switch } from 'antd';
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
 
 import { useStatisticsStore } from '../statistics-context';
-
-const BOT_ICON_SIZE = 13;
 
 export const HomeBotsSwitch = observer(
   ({ compact = false }: { compact?: boolean }) => {
@@ -16,20 +13,24 @@ export const HomeBotsSwitch = observer(
     const handleChange = (withBots: boolean) =>
       void statistics.setHomeWithBots(withBots);
 
-    const handleToggle = () => handleChange(!statistics.homeWithBots);
+    const handleBotFilterChange = (filter: 'withBots' | 'withoutBots') =>
+      handleChange(filter === 'withBots');
 
     if (compact) {
       return (
-        <Tooltip title={label} trigger={['hover', 'focus']}>
-          <Button
-            size="small"
-            type={statistics.homeWithBots ? 'primary' : 'default'}
-            icon={<Bot size={BOT_ICON_SIZE} aria-hidden />}
-            aria-label={label}
-            aria-pressed={statistics.homeWithBots}
-            onClick={handleToggle}
-          />
-        </Tooltip>
+        <Segmented
+          aria-label={label}
+          size="small"
+          value={statistics.homeWithBots ? 'withBots' : 'withoutBots'}
+          options={[
+            { value: 'withBots', label: t('homePage.botFilter.withBots') },
+            {
+              value: 'withoutBots',
+              label: t('homePage.botFilter.withoutBots'),
+            },
+          ]}
+          onChange={handleBotFilterChange}
+        />
       );
     }
 

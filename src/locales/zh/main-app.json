@@ -1564,6 +1564,10 @@
   },
   "homePage": {
     "statsWithBots": "统计包含 AI 会话",
+    "botFilter": {
+      "withBots": "含 AI",
+      "withoutBots": "无 AI"
+    },
     "greeting": "你好，{{name}}！",
     "greetingNoName": "你好！",
     "emptyTitle": "还没有会话",

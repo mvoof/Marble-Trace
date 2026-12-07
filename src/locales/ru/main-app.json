@@ -1582,6 +1582,10 @@
   },
   "homePage": {
     "statsWithBots": "Учитывать сессии с ботами в статистике",
+    "botFilter": {
+      "withBots": "С ботами",
+      "withoutBots": "Без ботов"
+    },
     "greeting": "Привет, {{name}}!",
     "greetingNoName": "Привет!",
     "emptyTitle": "Сессий пока нет",
