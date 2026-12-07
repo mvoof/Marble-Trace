@@ -35,6 +35,7 @@ export const HomeBotsSwitch = observer(
 
     return (
       <Switch
+        aria-label={label}
         size="small"
         checked={statistics.homeWithBots}
         onChange={handleChange}

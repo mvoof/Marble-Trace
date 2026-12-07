@@ -146,12 +146,12 @@ export const StatisticsSection = observer(() => {
           </div>
         </div>
         <div className={dataStyles.fieldGroup}>
-          <label className={dataStyles.fieldRow}>
+          <div className={dataStyles.fieldRow}>
             <span className={dataStyles.fieldTitle}>
               {t('homePage.statsWithBots')}
             </span>
             <HomeBotsSwitch />
-          </label>
+          </div>
         </div>
       </SettingsCard>
 
