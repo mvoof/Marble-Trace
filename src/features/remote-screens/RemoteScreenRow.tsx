@@ -84,7 +84,35 @@ export const RemoteScreenRow = observer(
 
     return (
       <div className={rowStyles.fieldGroup}>
-        <Flex gap={16} align="flex-start" wrap>
+        <Flex
+          className={rowStyles.header}
+          align="center"
+          justify="space-between"
+          gap={8}
+          wrap
+        >
+          <Flex align="center" gap={8} wrap>
+            <span className={rowStyles.fieldTitle}>{group.name}</span>
+
+            <span className={rowStyles.fieldDesc}>
+              {screen.bounds.width}×{screen.bounds.height}
+            </span>
+          </Flex>
+
+          <Flex align="center" gap={6} wrap>
+            {group.isLive ? (
+              <Tag color="cyan">{t('settingsPage.remote.activeNow')}</Tag>
+            ) : (
+              <Tag>{t('settingsPage.remote.inactive')}</Tag>
+            )}
+
+            {device?.connected && (
+              <Tag color="green">{t('settingsPage.remote.deviceOnline')}</Tag>
+            )}
+          </Flex>
+        </Flex>
+
+        <div className={rowStyles.body}>
           {/* SVG rather than the default canvas: a canvas is rasterised at CSS
               size and comes out soft on a scaled display, and a camera reading
               a blurred code has to work much harder.
@@ -118,47 +146,16 @@ export const RemoteScreenRow = observer(
             />
           ) : null}
 
-          <Flex vertical gap={8} flex="1 1 260px">
-            <Flex align="center" gap={8} wrap>
-              <span className={rowStyles.fieldTitle}>{group.name}</span>
-
-              <span className={rowStyles.fieldDesc}>
-                {screen.bounds.width}×{screen.bounds.height}
+          <div className={rowStyles.details}>
+            <Flex align="center" gap={8} wrap className={rowStyles.addressRow}>
+              <span className={rowStyles.address}>
+                {url
+                  ? revealed
+                    ? url
+                    : maskToken(url)
+                  : t('settingsPage.remote.serverOffline')}
               </span>
 
-              {group.isLive ? (
-                <Tag color="cyan">{t('settingsPage.remote.activeNow')}</Tag>
-              ) : (
-                <Tag>{t('settingsPage.remote.inactive')}</Tag>
-              )}
-
-              {device?.connected && (
-                <Tag color="green">{t('settingsPage.remote.deviceOnline')}</Tag>
-              )}
-            </Flex>
-
-            <Flex align="center" gap={6} wrap>
-              <span className={rowStyles.fieldDesc}>
-                {t('settingsPage.remote.usedInLayouts')}:
-              </span>
-              {group.layouts.map((usage) => {
-                const contexts =
-                  usage.sessionContexts.length > 0
-                    ? ` (${usage.sessionContexts.join(', ')})`
-                    : '';
-                return (
-                  <Tag
-                    key={usage.layoutId}
-                    color={usage.isLive ? 'cyan' : undefined}
-                  >
-                    {usage.layoutName}
-                    {contexts}
-                  </Tag>
-                );
-              })}
-            </Flex>
-
-            <Flex align="center" gap={8} wrap>
               <Button
                 size="small"
                 icon={<Copy size={ICON_SIZE} />}
@@ -169,43 +166,56 @@ export const RemoteScreenRow = observer(
               </Button>
             </Flex>
 
-            <span className={`${rowStyles.fieldDesc} ${rowStyles.maskedUrl}`}>
-              {url
-                ? revealed
-                  ? url
-                  : maskToken(url)
-                : t('settingsPage.remote.serverOffline')}
-            </span>
+            <Flex align="center" gap={8} wrap className={rowStyles.controls}>
+              <Flex align="center" gap={8} wrap>
+                <span className={rowStyles.fieldDesc}>
+                  {t('settingsPage.remote.backgroundLabel')}
+                </span>
 
-            <Flex align="center" gap={8} wrap>
-              <span className={rowStyles.fieldDesc}>
-                {t('settingsPage.remote.backgroundLabel')}
-              </span>
+                <ColorPicker
+                  value={isTransparent ? null : background}
+                  allowClear
+                  onChange={(color) =>
+                    handleBackground(
+                      color ? color.toRgbString() : 'transparent'
+                    )
+                  }
+                  onClear={() => handleBackground('transparent')}
+                />
 
-              <ColorPicker
-                value={isTransparent ? null : background}
-                allowClear
-                onChange={(color) =>
-                  handleBackground(color ? color.toRgbString() : 'transparent')
-                }
-                onClear={() => handleBackground('transparent')}
-              />
+                <span className={rowStyles.fieldDesc}>
+                  {isTransparent
+                    ? t('settingsPage.remote.backgroundTransparent')
+                    : background}
+                </span>
+              </Flex>
 
-              <span className={rowStyles.fieldDesc}>
-                {isTransparent
-                  ? t('settingsPage.remote.backgroundTransparent')
-                  : background}
-              </span>
+              <Flex gap={8} wrap>
+                <Button
+                  size="small"
+                  icon={<RotateCw size={ICON_SIZE} />}
+                  disabled={screen.bounds.width === screen.bounds.height}
+                  onClick={handleRotate}
+                >
+                  {t('settingsPage.remote.rotateScreen')}
+                </Button>
+
+                {mismatched && (
+                  <Tooltip title={t('settingsPage.remote.fitToDeviceTooltip')}>
+                    <Button
+                      size="small"
+                      icon={<Maximize2 size={ICON_SIZE} />}
+                      onClick={handleFit}
+                    >
+                      {t('settingsPage.remote.fitToDevice', {
+                        width: reported.width,
+                        height: reported.height,
+                      })}
+                    </Button>
+                  </Tooltip>
+                )}
+              </Flex>
             </Flex>
-
-            {url && (
-              <span className={rowStyles.fieldDesc}>
-                {t('settingsPage.remote.obsHint', {
-                  width: screen.bounds.width,
-                  height: screen.bounds.height,
-                })}
-              </span>
-            )}
 
             {reported && (
               <span className={rowStyles.fieldDesc}>
@@ -218,33 +228,40 @@ export const RemoteScreenRow = observer(
               </span>
             )}
 
-            <Flex gap={8} wrap>
-              <Button
-                size="small"
-                icon={<RotateCw size={ICON_SIZE} />}
-                disabled={screen.bounds.width === screen.bounds.height}
-                onClick={handleRotate}
-              >
-                {t('settingsPage.remote.rotateScreen')}
-              </Button>
+            {url && (
+              <span className={rowStyles.fieldDesc}>
+                {t('settingsPage.remote.obsHint', {
+                  width: screen.bounds.width,
+                  height: screen.bounds.height,
+                })}
+              </span>
+            )}
 
-              {mismatched && (
-                <Tooltip title={t('settingsPage.remote.fitToDeviceTooltip')}>
-                  <Button
-                    size="small"
-                    icon={<Maximize2 size={ICON_SIZE} />}
-                    onClick={handleFit}
-                  >
-                    {t('settingsPage.remote.fitToDevice', {
-                      width: reported.width,
-                      height: reported.height,
-                    })}
-                  </Button>
-                </Tooltip>
-              )}
-            </Flex>
-          </Flex>
-        </Flex>
+            {group.layouts.length > 0 && (
+              <Flex align="center" gap={6} wrap className={rowStyles.layouts}>
+                <span className={rowStyles.fieldDesc}>
+                  {t('settingsPage.remote.usedInLayouts')}:
+                </span>
+                {group.layouts.map((usage) => {
+                  const contexts =
+                    usage.sessionContexts.length > 0
+                      ? ` (${usage.sessionContexts.join(', ')})`
+                      : '';
+
+                  return (
+                    <Tag
+                      key={usage.layoutId}
+                      color={usage.isLive ? 'cyan' : undefined}
+                    >
+                      {usage.layoutName}
+                      {contexts}
+                    </Tag>
+                  );
+                })}
+              </Flex>
+            )}
+          </div>
+        </div>
       </div>
     );
   }

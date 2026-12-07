@@ -29,11 +29,45 @@
   }
 }
 
-/* The address is safe to show; the token inside it is not. Monospace so the
-   dots read as a redaction rather than as part of the address. */
-.maskedUrl {
-  font-family: 'Consolas', monospace;
-  word-break: break-all;
+.header {
+  margin-bottom: sp(lg);
+}
+
+.body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: sp(xl);
+}
+
+.details {
+  display: grid;
+  flex: 1 1 288px;
+  gap: sp(md);
+  min-width: 0;
+}
+
+.addressRow,
+.controls {
+  justify-content: space-between;
+}
+
+.address {
+  flex: 1 1 160px;
+  min-width: 0;
+  padding: sp(xs) sp(sm);
+  border: 1px solid $sys-border-sub;
+  border-radius: radius(md);
+  background: $sys-bg-sunken;
+  color: $sys-text-secondary;
+  font-family: $font-mono;
+  font-size: fs(xs);
+  overflow-wrap: anywhere;
+}
+
+.layouts {
+  padding-top: sp(xs);
+  border-top: 1px solid $sys-border-sub;
 }
 
 .fieldGroup {
@@ -49,10 +83,9 @@
 }
 
 .fieldTitle {
-  font-size: rem(14);
+  font-size: fs(md);
   font-weight: 500;
-  color: #ffffff;
-  margin-bottom: rem(4);
+  color: $sys-text-primary;
 }
 
 .fieldDesc {
