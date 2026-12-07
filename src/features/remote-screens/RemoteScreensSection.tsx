@@ -328,6 +328,7 @@ export const RemoteScreensSection = observer(() => {
             url={screenUrl(group.slug)}
             device={remoteDevices.bySlug(group.slug)}
             revealed={revealed}
+            onReveal={() => setRevealed(true)}
           />
         ))}
       </div>

@@ -11,13 +11,22 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border: 1px dashed rgba(255, 255, 255, 0.18);
+  border: 1px dashed $sys-border-strong;
   border-radius: 8px;
-  color: rgba(255, 255, 255, 0.45);
+  background: transparent;
+  color: $sys-text-secondary;
   text-align: center;
   padding: 12px;
+  font: inherit;
   font-size: 12px;
   line-height: 1.35;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    border-color: $sys-accent;
+    color: $sys-text-primary;
+  }
 }
 
 /* The address is safe to show; the token inside it is not. Monospace so the

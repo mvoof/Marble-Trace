@@ -693,7 +693,7 @@
       "hideToken": "隐藏",
       "copyToken": "复制令牌",
       "tokenCopied": "令牌已复制",
-      "qrHidden": "二维码已隐藏",
+      "showQr": "显示二维码",
       "backgroundLabel": "背景",
       "backgroundTransparent": "透明",
       "retryStart": "重试"

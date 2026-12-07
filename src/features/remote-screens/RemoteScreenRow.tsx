@@ -1,7 +1,7 @@
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
 import { App, Button, ColorPicker, Flex, QRCode, Tag, Tooltip } from 'antd';
-import { Copy, Maximize2, EyeOff, RotateCw } from 'lucide-react';
+import { Copy, Eye, Maximize2, RotateCw } from 'lucide-react';
 
 import { useLayoutsStore } from '@entities/layout/layouts-context';
 import type { GroupedRemoteScreen } from '@entities/layout/layouts.store';
@@ -20,6 +20,7 @@ interface RemoteScreenRowProps {
   device?: RemoteDevice;
   /** Whether the token — and with it the QR code — may be shown on screen. */
   revealed: boolean;
+  onReveal: () => void;
 }
 
 /** Stands in for the token in a URL that is about to be displayed. */
@@ -34,7 +35,7 @@ const maskToken = (url: string): string =>
  * on a tablet by hand is exactly the friction this feature exists to avoid.
  */
 export const RemoteScreenRow = observer(
-  ({ group, url, device, revealed }: RemoteScreenRowProps) => {
+  ({ group, url, device, revealed, onReveal }: RemoteScreenRowProps) => {
     const layouts = useLayoutsStore();
     const { message } = App.useApp();
     const { t } = useTranslation('main-app');
@@ -94,13 +95,15 @@ export const RemoteScreenRow = observer(
               as possible, which is what matters on a screen nobody is going to
               smudge. */}
           {url && !revealed ? (
-            <div
+            <button
+              type="button"
               className={rowStyles.qrPlaceholder}
               style={{ width: QR_SIZE, height: QR_SIZE }}
+              onClick={onReveal}
             >
-              <EyeOff size={20} />
-              <span>{t('settingsPage.remote.qrHidden')}</span>
-            </div>
+              <Eye size={20} aria-hidden />
+              <span>{t('settingsPage.remote.showQr')}</span>
+            </button>
           ) : null}
 
           {url && revealed ? (

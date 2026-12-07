@@ -705,7 +705,7 @@
       "hideToken": "Скрыть",
       "copyToken": "Копировать токен",
       "tokenCopied": "Токен скопирован",
-      "qrHidden": "QR-код скрыт",
+      "showQr": "Показать QR-код",
       "backgroundLabel": "Фон",
       "backgroundTransparent": "прозрачный",
       "retryStart": "Повторить"

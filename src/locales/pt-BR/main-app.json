@@ -585,7 +585,7 @@
       "hideToken": "Ocultar",
       "copyToken": "Copiar token",
       "tokenCopied": "Token copiado",
-      "qrHidden": "Código QR oculto",
+      "showQr": "Mostrar código QR",
       "backgroundLabel": "Fundo",
       "backgroundTransparent": "transparente",
       "retryStart": "Tentar novamente"

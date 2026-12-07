@@ -585,7 +585,7 @@
       "hideToken": "Masquer",
       "copyToken": "Copier le jeton",
       "tokenCopied": "Jeton copié",
-      "qrHidden": "QR code masqué",
+      "showQr": "Afficher le code QR",
       "backgroundLabel": "Arrière-plan",
       "backgroundTransparent": "transparent",
       "retryStart": "Réessayer"
