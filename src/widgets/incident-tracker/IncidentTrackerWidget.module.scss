@@ -11,11 +11,7 @@
   line-height: 1;
 }
 
-// Near the limit the whole plate is framed in the pit red, as the fuel plate is
-// in a stint's last laps.
 .rootAlarm {
-  border-color: rgba($chip-pit, 0.7);
-
   .counters {
     background: $chip-danger-ground;
   }
