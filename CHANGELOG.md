@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.31.0] — 2026-12-07
+
 ### Changed
 
 - **LED Flags:** Stretch the single matrix in either direction to add more blocks and more LEDs per block. The default size is still 232×232 px.
