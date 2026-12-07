@@ -1,9 +1,9 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
-  type CSSProperties,
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
@@ -37,19 +37,31 @@ interface ToolbarPopoverProps {
 }
 
 /**
- * Under the trigger, kept inside the window: lined up with its left edge, or
- * with its right edge for an `end` panel.
+ * Prefer opening below the trigger, then above it, then shift the panel
+ * inside the window if neither side has enough room.
  */
 const detachedPlacementOf = (
   trigger: HTMLElement,
+  panel: HTMLElement,
   align: 'start' | 'end'
-): CSSProperties => {
+) => {
   const bounds = trigger.getBoundingClientRect();
+  const { height } = panel.getBoundingClientRect();
+  const below = bounds.bottom + DETACHED_GAP_PX;
+  const above = bounds.top - DETACHED_GAP_PX - height;
+  const bottomLimit = window.innerHeight - DETACHED_GAP_PX - height;
+  let top = below;
+
+  if (below > bottomLimit) {
+    top = above >= DETACHED_GAP_PX ? above : bottomLimit;
+  }
+
+  top = Math.max(DETACHED_GAP_PX, top);
 
   if (align === 'end') {
     return {
-      top: bounds.bottom + DETACHED_GAP_PX,
-      right: Math.max(DETACHED_GAP_PX, window.innerWidth - bounds.right),
+      top: `${top}px`,
+      right: `${Math.max(DETACHED_GAP_PX, window.innerWidth - bounds.right)}px`,
       left: 'auto',
     };
   }
@@ -58,8 +70,9 @@ const detachedPlacementOf = (
     window.innerWidth - DETACHED_WIDE_WIDTH_PX - DETACHED_GAP_PX;
 
   return {
-    top: bounds.bottom + DETACHED_GAP_PX,
-    left: Math.max(DETACHED_GAP_PX, Math.min(bounds.left, rightmostLeft)),
+    top: `${top}px`,
+    right: 'auto',
+    left: `${Math.max(DETACHED_GAP_PX, Math.min(bounds.left, rightmostLeft))}px`,
   };
 };
 
@@ -78,26 +91,39 @@ export const ToolbarPopover = observer(
     isDetached = false,
   }: ToolbarPopoverProps) => {
     const [isOpen, setIsOpen] = useState(false);
-    const [placement, setPlacement] = useState<CSSProperties>({});
     const rootRef = useRef<HTMLDivElement | null>(null);
     const panelRef = useRef<HTMLDivElement | null>(null);
     const close = useCallback(() => setIsOpen(false), []);
     const control: PopoverControl = {
       isOpen,
-      toggle: () => {
-        if (!isOpen && isDetached && rootRef.current) {
-          setPlacement(
-            detachedPlacementOf(
-              rootRef.current,
-              align === 'end' ? 'end' : 'start'
-            )
-          );
-        }
-
-        setIsOpen(!isOpen);
-      },
+      toggle: () => setIsOpen(!isOpen),
       close,
     };
+
+    useLayoutEffect(() => {
+      const root = rootRef.current;
+      const panel = panelRef.current;
+
+      if (!isOpen || !isDetached || !root || !panel) {
+        return;
+      }
+
+      const updatePlacement = () => {
+        Object.assign(
+          panel.style,
+          detachedPlacementOf(root, panel, align === 'end' ? 'end' : 'start')
+        );
+      };
+
+      updatePlacement();
+      window.addEventListener('resize', updatePlacement);
+      window.addEventListener('scroll', updatePlacement, true);
+
+      return () => {
+        window.removeEventListener('resize', updatePlacement);
+        window.removeEventListener('scroll', updatePlacement, true);
+      };
+    }, [align, isDetached, isOpen]);
 
     useEffect(() => {
       if (!isOpen) {
@@ -142,7 +168,6 @@ export const ToolbarPopover = observer(
           isWide && styles.panelWide,
           isDetached && styles.panelDetached
         )}
-        style={isDetached ? placement : undefined}
         hidden={!isOpen}
       >
         {children(control)}
