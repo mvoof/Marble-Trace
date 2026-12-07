@@ -3,6 +3,8 @@ $diode-margin: 1px;
 $diode-cell: $diode-size + $diode-margin * 2;
 $block-gap: 4px;
 $board-padding: 4px;
+// Preserve the default board's 196 px footprint inside the 228 px frame interior.
+$single-board-share: calc(196 / 228 * 100%);
 
 .board {
   background-color: $led-surface-off;
@@ -37,6 +39,25 @@ $board-padding: 4px;
   height: $diode-size;
   margin: $diode-margin;
   visibility: hidden;
+}
+
+.board[data-split='false'] {
+  box-sizing: border-box;
+  width: $single-board-share;
+  height: $single-board-share;
+  grid-template-columns: repeat(var(--blocks-x), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--blocks), minmax(0, 1fr));
+
+  .block {
+    grid-template-columns: repeat(var(--dpb-x), minmax(0, 1fr));
+    grid-template-rows: repeat(var(--dpb-y), minmax(0, 1fr));
+  }
+
+  .diode,
+  .diodeHidden {
+    width: auto;
+    height: auto;
+  }
 }
 
 .colorGreen {

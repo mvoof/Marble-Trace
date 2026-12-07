@@ -59,6 +59,7 @@ export const LedMatrix = observer(
       <div
         ref={boardRef}
         className={`${styles.board}${animate ? ` ${styles.animate}` : ''} ${styles[`flag-${flag}`] || ''}`}
+        data-split={split}
         data-size={dpbX >= 8 && !split ? 'large' : 'small'}
         data-max-ring={maxRing}
         style={
