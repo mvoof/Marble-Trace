@@ -52,8 +52,9 @@ const publishAll = (root: MainRoot) => {
  * Matches a screen to the device that just opened it — once.
  *
  * The size chosen when creating a screen is a guess from a preset list, so the
- * first device to report in gets to correct it. Every report after that is only
- * offered in settings: a second device with a different screen, or an address
+ * first device to report in gets to correct it unless the screen was already
+ * resized. Every report after that is only offered in settings: a second
+ * device with a different screen, or an address
  * bar sliding in and out, must not silently reshape a layout that has already
  * been built. Resizing the browser window needs no help either — the page
  * scales the whole layout to whatever viewport it has.
@@ -73,16 +74,6 @@ const fitScreenOnFirstConnect = (root: MainRoot, device: RemoteDevice) => {
   const target = root.layouts.remoteScreenBySlug(device.slug);
 
   if (!target || target.screen.fittedToDevice) return;
-
-  runInAction(() => {
-    for (const layout of root.layouts.layouts) {
-      for (const monitor of layout.monitors) {
-        if (monitor.kind === 'remote' && monitor.slug === device.slug) {
-          monitor.fittedToDevice = true;
-        }
-      }
-    }
-  });
 
   root.layouts.resizeRemoteScreenBySlug(
     device.slug,

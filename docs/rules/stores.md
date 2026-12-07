@@ -141,13 +141,13 @@ picture: `docs/architecture.md` → Cross-window synchronization.
 | browser half     | `app/sync/remote/remote-sync.ts` → `client-sync.ts`           |
 | page entry       | `remote.html` → `src/remote.tsx` → `app/windows/remote/`      |
 
-- **Read-only.** A device reports only its viewport, applied once to fit a newly
-  created screen.
+- **Read-only.** A device reports only its viewport, applied once if the screen
+  still uses its initial size.
 - One kind of screen, whoever opens it: a tablet and an OBS browser source read
   the same page, and `background` (any CSS color, or `'transparent'`) is the
   only difference. A transparent screen paints no ground of its own and shows
-  no status card (`RemoteStatusOverlay`). `fittedToDevice` marks a screen as
-  already matched to a device, so only the first connection resizes it.
+  no status card (`RemoteStatusOverlay`). `fittedToDevice` prevents automatic
+  fitting once the size is set explicitly or matched to a device.
 - `remote.html` is a separate Vite entry and stays free of `@tauri-apps/*` —
   so does `client-sync.ts`, which it imports.
 

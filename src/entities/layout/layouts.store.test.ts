@@ -776,18 +776,19 @@ describe('a screen added to a layout', () => {
         ?.monitors.find((m) => m.slug === 'wheel-tablet')?.background
     ).toBe('transparent');
 
-    // Resize by slug across all layouts
+    // An explicit size skips first-connect fitting across all shared layouts.
+    expect(layout2Screen?.fittedToDevice).toBeFalsy();
     rootStore.layouts.resizeRemoteScreenBySlug('wheel-tablet', 1920, 1080);
     expect(
       rootStore.layouts
         .byId(layout1Id)
-        ?.monitors.find((m) => m.slug === 'wheel-tablet')?.bounds.width
-    ).toBe(1920);
+        ?.monitors.find((m) => m.slug === 'wheel-tablet')
+    ).toMatchObject({ bounds: { width: 1920 }, fittedToDevice: true });
     expect(
       rootStore.layouts
         .byId(layout2Id)
-        ?.monitors.find((m) => m.slug === 'wheel-tablet')?.bounds.width
-    ).toBe(1920);
+        ?.monitors.find((m) => m.slug === 'wheel-tablet')
+    ).toMatchObject({ bounds: { width: 1920 }, fittedToDevice: true });
   });
 
   it('generates a slug unique across all saved layouts when adding a new remote screen', () => {
