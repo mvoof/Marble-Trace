@@ -14,6 +14,7 @@ import styles from './RemoteFullscreenButton.module.scss';
 
 const ICON_SIZE = 20;
 const CONTROLS_VISIBLE_MS = 3000;
+const HINT_VISIBLE_MS = 8000;
 
 export const RemoteFullscreenButton = observer(() => {
   const { t } = useTranslation('main-app');
@@ -23,6 +24,7 @@ export const RemoteFullscreenButton = observer(() => {
   const [hasError, setHasError] = useState(false);
   const [wakeLockFailed, setWakeLockFailed] = useState(false);
   const [keepAwake, setKeepAwake] = useState(false);
+  const [wakeLockActive, setWakeLockActive] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(false);
   const wakeLock = navigator.wakeLock;
   const hideTimer = useRef<number | undefined>(undefined);
@@ -31,10 +33,11 @@ export const RemoteFullscreenButton = observer(() => {
     window.clearTimeout(hideTimer.current);
     hideTimer.current = window.setTimeout(
       () => setControlsVisible(false),
-      CONTROLS_VISIBLE_MS
+      wakeLock ? CONTROLS_VISIBLE_MS : HINT_VISIBLE_MS
     );
-  }, []);
+  }, [wakeLock]);
   const reportWakeLockFailure = useEffectEvent(() => {
+    setWakeLockActive(false);
     setWakeLockFailed(true);
     setKeepAwake(false);
     revealControls();
@@ -62,15 +65,17 @@ export const RemoteFullscreenButton = observer(() => {
     }
 
     let lock: WakeLockSentinel | undefined;
-    const lifetime = new AbortController();
+    let cancelled = false;
     let requesting = false;
 
     const handleRelease = (event: Event) => {
-      if (
-        !lifetime.signal.aborted &&
-        !document.hidden &&
-        event.currentTarget === lock
-      ) {
+      if (cancelled || event.currentTarget !== lock) {
+        return;
+      }
+
+      setWakeLockActive(false);
+
+      if (!document.hidden) {
         reportWakeLockFailure();
       }
     };
@@ -85,24 +90,32 @@ export const RemoteFullscreenButton = observer(() => {
       try {
         const acquired = await wakeLock.request('screen');
 
-        if (lifetime.signal.aborted || document.hidden) {
-          await acquired.release();
+        if (!cancelled) {
+          if (!document.hidden) {
+            if (lock) {
+              lock.onrelease = null;
+            }
 
-          return;
+            lock = acquired;
+            lock.onrelease = handleRelease;
+
+            if (lock.released) {
+              reportWakeLockFailure();
+            } else {
+              setWakeLockActive(true);
+            }
+
+            return;
+          }
         }
 
-        if (lock) {
-          lock.onrelease = null;
-        }
-
-        lock = acquired;
-        lock.onrelease = handleRelease;
+        await acquired.release();
       } catch {
         if (document.hidden) {
           return;
         }
 
-        if (!lifetime.signal.aborted) {
+        if (!cancelled) {
           reportWakeLockFailure();
         }
       } finally {
@@ -110,12 +123,18 @@ export const RemoteFullscreenButton = observer(() => {
       }
     };
 
-    const handleVisibility = () => void acquire();
+    const handleVisibility = () => {
+      if (document.hidden) {
+        setWakeLockActive(false);
+      } else {
+        void acquire();
+      }
+    };
     document.addEventListener('visibilitychange', handleVisibility);
     void acquire();
 
     return () => {
-      lifetime.abort();
+      cancelled = true;
       document.removeEventListener('visibilitychange', handleVisibility);
 
       if (lock) {
@@ -139,8 +158,20 @@ export const RemoteFullscreenButton = observer(() => {
     }
   };
 
-  if (!document.fullscreenEnabled && !wakeLock) {
-    return null;
+  let wakeLockStatus: string;
+
+  if (!wakeLock) {
+    wakeLockStatus = window.isSecureContext
+      ? t('settingsPage.remote.keepAwakeUnsupported')
+      : t('settingsPage.remote.keepAwakeInsecure');
+  } else if (wakeLockFailed) {
+    wakeLockStatus = t('settingsPage.remote.keepAwakeFailed');
+  } else if (wakeLockActive) {
+    wakeLockStatus = t('settingsPage.remote.keepAwakeActive');
+  } else if (keepAwake) {
+    wakeLockStatus = t('settingsPage.remote.keepAwakePending');
+  } else {
+    wakeLockStatus = t('settingsPage.remote.keepAwakeOff');
   }
 
   const label = t(
@@ -157,11 +188,7 @@ export const RemoteFullscreenButton = observer(() => {
           {t('settingsPage.remote.fullscreenFailed')}
         </output>
       )}
-      {wakeLockFailed && (
-        <output className={styles.error}>
-          {t('settingsPage.remote.keepAwakeFailed')}
-        </output>
-      )}
+      <output className={styles.status}>{wakeLockStatus}</output>
       {wakeLock && (
         <button
           type="button"
@@ -169,6 +196,7 @@ export const RemoteFullscreenButton = observer(() => {
           aria-pressed={keepAwake}
           onClick={() => {
             setWakeLockFailed(false);
+            setWakeLockActive(false);
             setKeepAwake(!keepAwake);
           }}
         >
