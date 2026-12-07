@@ -38,6 +38,7 @@ import { SessionsTableStore } from './sessions-table.store';
 /** One session is enough to know Home has any: the table loads its own pages. */
 const RECENT_SESSIONS_LIMIT = 1;
 const MS_PER_SECOND = 1000;
+const HOME_WITH_BOTS_KEY = 'marble-trace:home-with-bots';
 
 /** What the store writes the folder choice into: the settings, main's own. */
 type StatisticsDeps = {
@@ -66,8 +67,8 @@ export class StatisticsStore {
   importStatus: StatsImportStatus = INITIAL_STATUS;
   recentSessions: RecentSession[] = [];
   homeStats: HomeStats | null = null;
-  homeWithBots = true;
-  pendingHomeWithBots: boolean | null = null;
+  homeWithBots =
+    globalThis.window?.localStorage?.getItem(HOME_WITH_BOTS_KEY) !== 'false';
   /** When `homeStats` was counted, unix seconds: the calendar ends there. */
   homeStatsAtS = 0;
   /** The year the calendar shows; `null` follows the current one. */
@@ -351,32 +352,29 @@ export class StatisticsStore {
   }
 
   setHomeWithBots(withBots: boolean) {
-    this.pendingHomeWithBots = withBots;
+    globalThis.window?.localStorage?.setItem(
+      HOME_WITH_BOTS_KEY,
+      String(withBots)
+    );
+    this.homeWithBots = withBots;
+
     return this.loadHomeStats();
   }
 
   private async loadHomeStats() {
     const requestId = ++this.homeStatsRequestId;
-    const withBots = this.pendingHomeWithBots ?? this.homeWithBots;
 
     try {
-      const homeStats = await getHomeStats(withBots);
+      const homeStats = await getHomeStats(this.homeWithBots);
 
       runInAction(() => {
         if (requestId === this.homeStatsRequestId) {
           this.homeStats = homeStats;
           this.homeStatsAtS = Date.now() / MS_PER_SECOND;
-          this.homeWithBots = withBots;
         }
       });
     } catch (error) {
       console.error('Home statistics not loaded', error);
-    } finally {
-      runInAction(() => {
-        if (requestId === this.homeStatsRequestId) {
-          this.pendingHomeWithBots = null;
-        }
-      });
     }
   }
 }

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useLayoutsStore } from '@entities/layout/layouts-context';
 import { useSimStore } from '@entities/sim/sim-context';
 import { useMainNavigationStore } from '@features/main-navigation/main-navigation-context';
+import { HomeBotsSwitch } from '@features/statistics/HomeBotsSwitch/HomeBotsSwitch';
 import { cx } from '@shared/lib/class-names';
 import { nowSummary } from './now-summary';
 import styles from './NowStrip.module.scss';
@@ -69,6 +70,10 @@ export const NowStrip = observer(() => {
       <NowItem label={t('homePage.now.browserScreens')}>
         <span className={styles.number}>{summary.browserScreens}</span>
       </NowItem>
+
+      <div className={styles.statsFilter}>
+        <HomeBotsSwitch />
+      </div>
     </section>
   );
 });

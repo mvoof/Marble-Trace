@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { getHomeStats } from '@shared/api/stats.service';
 import type {
   AutologState,
   HomeStats,
@@ -123,6 +124,33 @@ describe('StatisticsStore', () => {
     expect(store.importStatus).toEqual(api.status);
     expect(store.recentSessions).toEqual([SESSION]);
     expect(store.loaded).toBe(true);
+  });
+
+  it('uses the saved bot filter when a new store loads statistics', async () => {
+    const preferences = new Map<string, string>();
+    vi.stubGlobal('window', {
+      localStorage: {
+        getItem: (key: string) => preferences.get(key) ?? null,
+        setItem: (key: string, value: string) => preferences.set(key, value),
+      },
+    });
+
+    try {
+      const store = new StatisticsStore(deps());
+      expect(store.homeWithBots).toBe(true);
+
+      await store.setHomeWithBots(false);
+      const restarted = new StatisticsStore(deps());
+      await restarted.loadSessions();
+
+      expect(restarted.homeWithBots).toBe(false);
+      expect(getHomeStats).toHaveBeenLastCalledWith(false);
+
+      await restarted.setHomeWithBots(true);
+      expect(new StatisticsStore(deps()).homeWithBots).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('follows the import and picks up the sessions each file adds', async () => {

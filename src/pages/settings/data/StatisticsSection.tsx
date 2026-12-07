@@ -4,6 +4,7 @@ import { App, Button, Flex } from 'antd';
 import { FolderOpen, RefreshCw } from 'lucide-react';
 
 import { useSimStore } from '@entities/sim/sim-context';
+import { HomeBotsSwitch } from '@features/statistics/HomeBotsSwitch/HomeBotsSwitch';
 import { ImportNote } from '@features/statistics/ImportNote/ImportNote';
 import { useStatisticsStore } from '@features/statistics/statistics-context';
 import { SettingsCard } from '@shared/ui/SettingsCard/SettingsCard';
@@ -144,6 +145,10 @@ export const StatisticsSection = observer(() => {
             </Flex>
           </div>
         </div>
+      </SettingsCard>
+
+      <SettingsCard>
+        <HomeBotsSwitch />
       </SettingsCard>
 
       <SkippedFilesCard />
