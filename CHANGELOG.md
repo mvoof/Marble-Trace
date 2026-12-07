@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Incident Tracker:** Removed the red border near the disqualification limit.
 - **Popups:** Removed the shadows around popovers, menus, tooltips and dialogs in the main window and overlay editor.
 
 ### Added
