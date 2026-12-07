@@ -675,6 +675,7 @@
       "inactive": "在当前会话中未激活",
       "serverOffline": "服务器未运行",
       "copyUrl": "复制链接",
+      "rotateScreen": "旋转屏幕",
       "obsHint": "在 OBS 中将此地址添加为浏览器源，尺寸 {{width}}×{{height}}。把屏幕背景设为透明，画面上就只剩下小部件。",
       "urlCopied": "链接已复制",
       "deviceOnline": "设备已连接",

@@ -679,6 +679,7 @@
       "inactive": "Inactive in current session",
       "serverOffline": "Server not running",
       "copyUrl": "Copy link",
+      "rotateScreen": "Rotate screen",
       "obsHint": "Add this address in OBS as a Browser Source sized {{width}}×{{height}}. Set the screen background to transparent to keep only the widgets on air.",
       "urlCopied": "Link copied",
       "deviceOnline": "Device connected",

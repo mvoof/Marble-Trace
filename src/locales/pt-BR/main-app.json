@@ -568,6 +568,7 @@
       "inactive": "Inativo nesta sessão",
       "serverOffline": "Servidor parado",
       "copyUrl": "Copiar link",
+      "rotateScreen": "Girar tela",
       "obsHint": "Adicione este endereço ao OBS como fonte de navegador com {{width}}×{{height}}. Deixe o fundo da tela transparente para manter apenas os widgets na transmissão.",
       "urlCopied": "Link copiado",
       "deviceOnline": "Dispositivo conectado",

@@ -679,6 +679,7 @@
       "inactive": "Inactivo en la sesión actual",
       "serverOffline": "El servidor no está en marcha",
       "copyUrl": "Copiar enlace",
+      "rotateScreen": "Girar pantalla",
       "obsHint": "Añade esta dirección en OBS como Browser Source con tamaño {{width}}×{{height}}. Pon el fondo de la pantalla en transparente para dejar en antena solo los widgets.",
       "urlCopied": "Enlace copiado",
       "deviceOnline": "Dispositivo conectado",

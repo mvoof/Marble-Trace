@@ -1,7 +1,7 @@
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
 import { App, Button, ColorPicker, Flex, QRCode, Tag, Tooltip } from 'antd';
-import { Copy, Maximize2, EyeOff } from 'lucide-react';
+import { Copy, Maximize2, EyeOff, RotateCw } from 'lucide-react';
 
 import { useLayoutsStore } from '@entities/layout/layouts-context';
 import type { GroupedRemoteScreen } from '@entities/layout/layouts.store';
@@ -75,6 +75,11 @@ export const RemoteScreenRow = observer(
       );
 
       message.success(t('settingsPage.remote.sizeApplied'));
+    };
+
+    const handleRotate = () => {
+      const { width, height } = screen.bounds;
+      layouts.resizeRemoteScreenBySlug(group.slug, height, width);
     };
 
     return (
@@ -219,6 +224,15 @@ export const RemoteScreenRow = observer(
                 onClick={handleCopy}
               >
                 {t('settingsPage.remote.copyUrl')}
+              </Button>
+
+              <Button
+                size="small"
+                icon={<RotateCw size={ICON_SIZE} />}
+                disabled={screen.bounds.width === screen.bounds.height}
+                onClick={handleRotate}
+              >
+                {t('settingsPage.remote.rotateScreen')}
               </Button>
 
               {mismatched && (

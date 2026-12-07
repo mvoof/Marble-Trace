@@ -568,6 +568,7 @@
       "inactive": "Inactif pendant la session actuelle",
       "serverOffline": "Serveur arrêté",
       "copyUrl": "Copier le lien",
+      "rotateScreen": "Pivoter l’écran",
       "obsHint": "Ajoutez cette adresse à OBS comme source navigateur de {{width}}×{{height}}. Rendez l’arrière-plan transparent pour ne conserver que les widgets à l’écran.",
       "urlCopied": "Lien copié",
       "deviceOnline": "Appareil connecté",

@@ -568,6 +568,7 @@
       "inactive": "In dieser Session inaktiv",
       "serverOffline": "Server läuft nicht",
       "copyUrl": "Link kopieren",
+      "rotateScreen": "Bildschirm drehen",
       "obsHint": "Füge diese Adresse in OBS als Browserquelle mit {{width}}×{{height}} hinzu. Stelle den Bildschirmhintergrund auf transparent, damit nur die Widgets zu sehen sind.",
       "urlCopied": "Link kopiert",
       "deviceOnline": "Gerät verbunden",
