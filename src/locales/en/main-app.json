@@ -689,7 +689,6 @@
       "urlCopied": "Link copied",
       "deviceOnline": "Device connected",
       "deviceReports": "Device reports {{width}}×{{height}} of usable page, on a {{screenWidth}}×{{screenHeight}} display.",
-      "addToHomeScreenHint": "Add the page to the device home screen to drop the browser bar and get the whole display.",
       "fitToDevice": "Match {{width}}×{{height}}",
       "fitToDeviceTooltip": "Resize this screen to what the device reports. Widgets keep their place relative to the screen.",
       "sizeApplied": "Screen size updated",

@@ -685,7 +685,6 @@
       "urlCopied": "链接已复制",
       "deviceOnline": "设备已连接",
       "deviceReports": "设备报告可用区域 {{width}}×{{height}}，屏幕为 {{screenWidth}}×{{screenHeight}}。",
-      "addToHomeScreenHint": "将页面添加到设备主屏幕，即可去掉浏览器地址栏，让布局占满整个屏幕。",
       "fitToDevice": "适配 {{width}}×{{height}}",
       "fitToDeviceTooltip": "将此屏幕的尺寸改为设备报告的尺寸。组件会保持相对于屏幕的位置。",
       "sizeApplied": "屏幕尺寸已更新",

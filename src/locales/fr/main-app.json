@@ -578,7 +578,6 @@
       "urlCopied": "Lien copié",
       "deviceOnline": "Appareil connecté",
       "deviceReports": "L’appareil indique une zone utile de {{width}}×{{height}} sur un écran de {{screenWidth}}×{{screenHeight}}.",
-      "addToHomeScreenHint": "Ajoutez la page à l’écran d’accueil pour masquer la barre du navigateur et utiliser tout l’écran.",
       "fitToDevice": "Adapter à {{width}}×{{height}}",
       "fitToDeviceTooltip": "Redimensionner cet écran selon les dimensions de l’appareil. Les widgets conservent leur position relative à l’écran.",
       "sizeApplied": "Taille de l’écran mise à jour",

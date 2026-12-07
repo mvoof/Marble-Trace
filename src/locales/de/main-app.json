@@ -578,7 +578,6 @@
       "urlCopied": "Link kopiert",
       "deviceOnline": "Gerät verbunden",
       "deviceReports": "Gerät meldet {{width}}×{{height}} nutzbare Seitenfläche auf einem {{screenWidth}}×{{screenHeight}}-Display.",
-      "addToHomeScreenHint": "Füge die Seite zum Startbildschirm hinzu, um die Browserleiste auszublenden und das ganze Display zu nutzen.",
       "fitToDevice": "An {{width}}×{{height}} anpassen",
       "fitToDeviceTooltip": "Bildschirm an die vom Gerät gemeldete Größe anpassen. Widgets behalten ihre Position relativ zum Bildschirm.",
       "sizeApplied": "Bildschirmgröße aktualisiert",

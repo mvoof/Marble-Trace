@@ -578,7 +578,6 @@
       "urlCopied": "Link copiado",
       "deviceOnline": "Dispositivo conectado",
       "deviceReports": "O dispositivo informa uma área útil de {{width}}×{{height}} em uma tela de {{screenWidth}}×{{screenHeight}}.",
-      "addToHomeScreenHint": "Adicione a página à tela inicial para ocultar a barra do navegador e usar toda a tela.",
       "fitToDevice": "Ajustar a {{width}}×{{height}}",
       "fitToDeviceTooltip": "Redimensiona esta tela conforme o tamanho informado pelo dispositivo. Os widgets mantêm sua posição relativa à tela.",
       "sizeApplied": "Tamanho da tela atualizado",

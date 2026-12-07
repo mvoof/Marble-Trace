@@ -258,12 +258,6 @@ export const RemoteScreenRow = observer(
               </span>
             )}
 
-            {reported && !device?.standalone && (
-              <span className={rowStyles.fieldDesc}>
-                {t('settingsPage.remote.addToHomeScreenHint')}
-              </span>
-            )}
-
             <Flex gap={8} wrap>
               <Button
                 size="small"
