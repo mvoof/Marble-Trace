@@ -1,15 +1,15 @@
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
 import {
   Button,
+  Checkbox,
   Flex,
   Input,
   InputNumber,
   Modal,
   Radio,
   Select,
-  Switch,
   Tooltip,
   Typography,
 } from 'antd';
@@ -48,6 +48,7 @@ export const AddRemoteScreenButton = observer(
   ({ renderTrigger }: AddRemoteScreenButtonProps) => {
     const layouts = useLayoutsStore();
     const { t } = useTranslation('main-app');
+    const transparentHintId = useId();
 
     const [isOpen, setIsOpen] = useState(false);
     const [name, setName] = useState('');
@@ -204,13 +205,17 @@ export const AddRemoteScreenButton = observer(
                   />
                 </Flex>
 
-                <Flex align="center" gap={12}>
-                  <Switch checked={transparent} onChange={setTransparent} />
+                <Checkbox
+                  checked={transparent}
+                  onChange={(event) => setTransparent(event.target.checked)}
+                  aria-describedby={transparentHintId}
+                >
+                  {t('layoutEditor.remoteScreenTransparent')}
+                </Checkbox>
 
-                  <Typography.Text>
-                    {t('layoutEditor.remoteScreenTransparent')}
-                  </Typography.Text>
-                </Flex>
+                <Typography.Text id={transparentHintId} type="secondary">
+                  {t('layoutEditor.remoteScreenTransparentHint')}
+                </Typography.Text>
 
                 <Typography.Text type="secondary">
                   {t('layoutEditor.addRemoteScreenHint')}

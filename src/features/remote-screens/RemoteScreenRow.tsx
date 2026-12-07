@@ -1,24 +1,11 @@
-import { useState } from 'react';
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
-import {
-  App,
-  Button,
-  ColorPicker,
-  Flex,
-  QRCode,
-  Segmented,
-  Tag,
-  Tooltip,
-} from 'antd';
+import { App, Button, ColorPicker, Flex, QRCode, Tag, Tooltip } from 'antd';
 import { Copy, Maximize2, EyeOff, RotateCw } from 'lucide-react';
 
 import { useLayoutsStore } from '@entities/layout/layouts-context';
 import type { GroupedRemoteScreen } from '@entities/layout/layouts.store';
-import {
-  DEFAULT_REMOTE_BACKGROUND,
-  REMOTE_FULLSCREEN_PARAM,
-} from '@shared/lib/remote-screen';
+import { DEFAULT_REMOTE_BACKGROUND } from '@shared/lib/remote-screen';
 import type { RemoteDevice } from '@shared/contracts/generated/bindings';
 import rowStyles from './RemoteScreenRow.module.scss';
 
@@ -26,8 +13,6 @@ const ICON_SIZE = 14;
 
 /** Big enough that a phone camera resolves the modules of a long URL. */
 const QR_SIZE = 184;
-
-type LinkMode = 'obs' | 'browser';
 
 interface RemoteScreenRowProps {
   group: GroupedRemoteScreen;
@@ -53,26 +38,16 @@ export const RemoteScreenRow = observer(
     const layouts = useLayoutsStore();
     const { message } = App.useApp();
     const { t } = useTranslation('main-app');
-    const [linkMode, setLinkMode] = useState<LinkMode>('obs');
 
     const screen = group.screen;
     const background = screen.background ?? DEFAULT_REMOTE_BACKGROUND;
     const isTransparent = background === 'transparent';
-    const isBrowserLink = isTransparent && linkMode === 'browser';
-    let activeUrl = url;
-
-    if (url && isBrowserLink) {
-      const viewingUrl = new URL(url);
-      viewingUrl.searchParams.set(REMOTE_FULLSCREEN_PARAM, '1');
-      activeUrl = viewingUrl.toString();
-    }
-
     const handleBackground = (color: string) => {
       layouts.setRemoteScreenBackgroundBySlug(group.slug, color);
     };
 
     const copyLink = () => {
-      void navigator.clipboard.writeText(activeUrl).then(() => {
+      void navigator.clipboard.writeText(url).then(() => {
         message.success(t('settingsPage.remote.urlCopied'));
       });
     };
@@ -118,7 +93,7 @@ export const RemoteScreenRow = observer(
               a camera. The lowest correction level keeps the modules as large
               as possible, which is what matters on a screen nobody is going to
               smudge. */}
-          {activeUrl && !revealed ? (
+          {url && !revealed ? (
             <div
               className={rowStyles.qrPlaceholder}
               style={{ width: QR_SIZE, height: QR_SIZE }}
@@ -128,10 +103,10 @@ export const RemoteScreenRow = observer(
             </div>
           ) : null}
 
-          {activeUrl && revealed ? (
+          {url && revealed ? (
             <QRCode
               type="svg"
-              value={activeUrl}
+              value={url}
               size={QR_SIZE}
               errorLevel="L"
               color="#000000"
@@ -181,26 +156,10 @@ export const RemoteScreenRow = observer(
             </Flex>
 
             <Flex align="center" gap={8} wrap>
-              {isTransparent && (
-                <Segmented<LinkMode>
-                  size="small"
-                  aria-label={t('settingsPage.remote.linkMode')}
-                  value={linkMode}
-                  onChange={setLinkMode}
-                  options={[
-                    { label: 'OBS', value: 'obs' },
-                    {
-                      label: t('settingsPage.remote.browserFullscreenLink'),
-                      value: 'browser',
-                    },
-                  ]}
-                />
-              )}
-
               <Button
                 size="small"
                 icon={<Copy size={ICON_SIZE} />}
-                disabled={!activeUrl}
+                disabled={!url}
                 onClick={copyLink}
               >
                 {t('settingsPage.remote.copyUrl')}
@@ -208,15 +167,13 @@ export const RemoteScreenRow = observer(
             </Flex>
 
             <span className={`${rowStyles.fieldDesc} ${rowStyles.maskedUrl}`}>
-              {activeUrl
+              {url
                 ? revealed
-                  ? activeUrl
-                  : maskToken(activeUrl)
+                  ? url
+                  : maskToken(url)
                 : t('settingsPage.remote.serverOffline')}
             </span>
 
-            {/* The one thing that differs between a tablet and a browser
-                source: what the page paints behind the widgets. */}
             <Flex align="center" gap={8} wrap>
               <span className={rowStyles.fieldDesc}>
                 {t('settingsPage.remote.backgroundLabel')}
@@ -238,7 +195,7 @@ export const RemoteScreenRow = observer(
               </span>
             </Flex>
 
-            {isTransparent && !isBrowserLink && (
+            {url && (
               <span className={rowStyles.fieldDesc}>
                 {t('settingsPage.remote.obsHint', {
                   width: screen.bounds.width,

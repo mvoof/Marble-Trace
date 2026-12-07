@@ -15,48 +15,43 @@ import { useRemoteScreenStore } from '@features/remote-screens/remote-screen-con
  * a slice of the screen and hands it back on scroll, and a layout sized to the
  * wrong number is either clipped or floating in a gap.
  */
-export const RemoteWindow = observer(
-  ({ showFullscreenButton }: { showFullscreenButton: boolean }) => {
-    const screen = useRemoteScreenStore();
+export const RemoteWindow = observer(() => {
+  const screen = useRemoteScreenStore();
 
-    useEffect(() => {
-      const measure = () => {
-        const viewport = window.visualViewport;
-
-        screen.setViewport(
-          Math.round(viewport?.width ?? window.innerWidth),
-          Math.round(viewport?.height ?? window.innerHeight)
-        );
-      };
-
-      measure();
-
+  useEffect(() => {
+    const measure = () => {
       const viewport = window.visualViewport;
 
-      viewport?.addEventListener('resize', measure);
-      window.addEventListener('resize', measure);
-      window.addEventListener('orientationchange', measure);
+      screen.setViewport(
+        Math.round(viewport?.width ?? window.innerWidth),
+        Math.round(viewport?.height ?? window.innerHeight)
+      );
+    };
 
-      return () => {
-        viewport?.removeEventListener('resize', measure);
-        window.removeEventListener('resize', measure);
-        window.removeEventListener('orientationchange', measure);
-      };
-    }, [screen]);
+    measure();
 
-    return (
-      // Data-driven on purpose: the ground is a per-screen colour the user picks,
-      // which no class can carry.
-      <div className={styles.window} style={{ background: screen.background }}>
-        {screen.isReady && <RemoteCanvas />}
+    const viewport = window.visualViewport;
 
-        <RemoteStatusOverlay />
+    viewport?.addEventListener('resize', measure);
+    window.addEventListener('resize', measure);
+    window.addEventListener('orientationchange', measure);
 
-        {(showFullscreenButton ||
-          (screen.isReady && !screen.isTransparent)) && (
-          <RemoteFullscreenButton />
-        )}
-      </div>
-    );
-  }
-);
+    return () => {
+      viewport?.removeEventListener('resize', measure);
+      window.removeEventListener('resize', measure);
+      window.removeEventListener('orientationchange', measure);
+    };
+  }, [screen]);
+
+  return (
+    // Data-driven on purpose: the ground is a per-screen colour the user picks,
+    // which no class can carry.
+    <div className={styles.window} style={{ background: screen.background }}>
+      {screen.isReady && <RemoteCanvas />}
+
+      <RemoteStatusOverlay />
+
+      {screen.isReady && <RemoteFullscreenButton />}
+    </div>
+  );
+});

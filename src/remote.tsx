@@ -7,7 +7,6 @@ import { RemoteScreenContext } from '@features/remote-screens/remote-screen-cont
 import { RemoteRoot } from '@app/roots/remote-root';
 import { CoreProvider } from '@app/store-providers';
 import { RemoteWindow } from '@app/windows/remote/RemoteWindow';
-import { REMOTE_FULLSCREEN_PARAM } from '@shared/lib/remote-screen';
 import './i18n';
 import './styles/index.scss';
 
@@ -42,9 +41,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <CoreProvider core={rootStore}>
       <RemoteScreenContext.Provider value={screenStore}>
-        <RemoteWindow
-          showFullscreenButton={params.get(REMOTE_FULLSCREEN_PARAM) === '1'}
-        />
+        <RemoteWindow />
       </RemoteScreenContext.Provider>
     </CoreProvider>
   </React.StrictMode>

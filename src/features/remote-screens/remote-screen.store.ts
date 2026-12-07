@@ -36,15 +36,6 @@ export class RemoteScreenStore {
     return this.snapshot?.monitor.background ?? DEFAULT_REMOTE_BACKGROUND;
   }
 
-  /**
-   * Painted for an encoder rather than for a person: nothing behind the
-   * widgets, and so nowhere to put a status card either — one mid-reconnect is
-   * worse on a broadcast than nothing at all.
-   */
-  get isTransparent(): boolean {
-    return this.background === 'transparent';
-  }
-
   setConnection(state: RemoteConnectionState) {
     this.connection = state;
   }
