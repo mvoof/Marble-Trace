@@ -1,7 +1,17 @@
+import { useState } from 'react';
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
-import { App, Button, ColorPicker, Flex, QRCode, Tag, Tooltip } from 'antd';
-import { Copy, Maximize, Maximize2, EyeOff, RotateCw } from 'lucide-react';
+import {
+  App,
+  Button,
+  ColorPicker,
+  Flex,
+  QRCode,
+  Segmented,
+  Tag,
+  Tooltip,
+} from 'antd';
+import { Copy, Maximize2, EyeOff, RotateCw } from 'lucide-react';
 
 import { useLayoutsStore } from '@entities/layout/layouts-context';
 import type { GroupedRemoteScreen } from '@entities/layout/layouts.store';
@@ -17,6 +27,8 @@ const ICON_SIZE = 14;
 /** Big enough that a phone camera resolves the modules of a long URL. */
 const QR_SIZE = 184;
 
+type LinkMode = 'obs' | 'browser';
+
 interface RemoteScreenRowProps {
   group: GroupedRemoteScreen;
   url: string;
@@ -27,7 +39,7 @@ interface RemoteScreenRowProps {
 
 /** Stands in for the token in a URL that is about to be displayed. */
 const maskToken = (url: string): string =>
-  url.replace(/\?t=[^&]*/, '?t=' + '•'.repeat(8));
+  url.replace(/([?&]t=)[^&#]*/, '$1' + '•'.repeat(8));
 
 /**
  * One remote screen in settings: how to reach it, and what the device that
@@ -41,25 +53,28 @@ export const RemoteScreenRow = observer(
     const layouts = useLayoutsStore();
     const { message } = App.useApp();
     const { t } = useTranslation('main-app');
+    const [linkMode, setLinkMode] = useState<LinkMode>('obs');
 
     const screen = group.screen;
     const background = screen.background ?? DEFAULT_REMOTE_BACKGROUND;
     const isTransparent = background === 'transparent';
+    const isBrowserLink = isTransparent && linkMode === 'browser';
+    let activeUrl = url;
+
+    if (url && isBrowserLink) {
+      const viewingUrl = new URL(url);
+      viewingUrl.searchParams.set(REMOTE_FULLSCREEN_PARAM, '1');
+      activeUrl = viewingUrl.toString();
+    }
 
     const handleBackground = (color: string) => {
       layouts.setRemoteScreenBackgroundBySlug(group.slug, color);
     };
 
-    const copyLink = (link: string) => {
-      void navigator.clipboard.writeText(link).then(() => {
+    const copyLink = () => {
+      void navigator.clipboard.writeText(activeUrl).then(() => {
         message.success(t('settingsPage.remote.urlCopied'));
       });
-    };
-
-    const copyFullscreenLink = () => {
-      const viewingUrl = new URL(url);
-      viewingUrl.searchParams.set(REMOTE_FULLSCREEN_PARAM, '1');
-      copyLink(viewingUrl.toString());
     };
 
     // The layout was drawn for the stored bounds; a device reporting something
@@ -103,10 +118,7 @@ export const RemoteScreenRow = observer(
               a camera. The lowest correction level keeps the modules as large
               as possible, which is what matters on a screen nobody is going to
               smudge. */}
-          {/* A stream screen is opened by OBS on this machine, so there is
-              nothing to point a camera at — the address is copied, never
-              scanned. */}
-          {url && !revealed ? (
+          {activeUrl && !revealed ? (
             <div
               className={rowStyles.qrPlaceholder}
               style={{ width: QR_SIZE, height: QR_SIZE }}
@@ -116,10 +128,10 @@ export const RemoteScreenRow = observer(
             </div>
           ) : null}
 
-          {url && revealed ? (
+          {activeUrl && revealed ? (
             <QRCode
               type="svg"
-              value={url}
+              value={activeUrl}
               size={QR_SIZE}
               errorLevel="L"
               color="#000000"
@@ -168,11 +180,38 @@ export const RemoteScreenRow = observer(
               })}
             </Flex>
 
+            <Flex align="center" gap={8} wrap>
+              {isTransparent && (
+                <Segmented<LinkMode>
+                  size="small"
+                  aria-label={t('settingsPage.remote.linkMode')}
+                  value={linkMode}
+                  onChange={setLinkMode}
+                  options={[
+                    { label: 'OBS', value: 'obs' },
+                    {
+                      label: t('settingsPage.remote.browserFullscreenLink'),
+                      value: 'browser',
+                    },
+                  ]}
+                />
+              )}
+
+              <Button
+                size="small"
+                icon={<Copy size={ICON_SIZE} />}
+                disabled={!activeUrl}
+                onClick={copyLink}
+              >
+                {t('settingsPage.remote.copyUrl')}
+              </Button>
+            </Flex>
+
             <span className={`${rowStyles.fieldDesc} ${rowStyles.maskedUrl}`}>
-              {url
+              {activeUrl
                 ? revealed
-                  ? url
-                  : maskToken(url)
+                  ? activeUrl
+                  : maskToken(activeUrl)
                 : t('settingsPage.remote.serverOffline')}
             </span>
 
@@ -199,7 +238,7 @@ export const RemoteScreenRow = observer(
               </span>
             </Flex>
 
-            {isTransparent && (
+            {isTransparent && !isBrowserLink && (
               <span className={rowStyles.fieldDesc}>
                 {t('settingsPage.remote.obsHint', {
                   width: screen.bounds.width,
@@ -226,26 +265,6 @@ export const RemoteScreenRow = observer(
             )}
 
             <Flex gap={8} wrap>
-              <Button
-                size="small"
-                icon={<Copy size={ICON_SIZE} />}
-                disabled={!url}
-                onClick={() => copyLink(url)}
-              >
-                {t('settingsPage.remote.copyUrl')}
-              </Button>
-
-              {isTransparent && (
-                <Button
-                  size="small"
-                  icon={<Maximize size={ICON_SIZE} />}
-                  disabled={!url}
-                  onClick={copyFullscreenLink}
-                >
-                  {t('settingsPage.remote.copyFullscreenUrl')}
-                </Button>
-              )}
-
               <Button
                 size="small"
                 icon={<RotateCw size={ICON_SIZE} />}
