@@ -685,6 +685,8 @@
       "enterFullscreen": "Abrir a pantalla completa",
       "exitFullscreen": "Salir de pantalla completa",
       "fullscreenFailed": "No se pudo cambiar el modo de pantalla completa.",
+      "keepAwake": "Mantener la pantalla encendida",
+      "keepAwakeFailed": "No se pudo mantener la pantalla encendida.",
       "obsHint": "Añade esta dirección en OBS como Browser Source con tamaño {{width}}×{{height}}. Pon el fondo de la pantalla en transparente para dejar en antena solo los widgets.",
       "urlCopied": "Enlace copiado",
       "deviceOnline": "Dispositivo conectado",

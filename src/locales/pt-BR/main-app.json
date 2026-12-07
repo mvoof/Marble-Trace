@@ -574,6 +574,8 @@
       "enterFullscreen": "Entrar em tela cheia",
       "exitFullscreen": "Sair da tela cheia",
       "fullscreenFailed": "Não foi possível alternar o modo de tela cheia.",
+      "keepAwake": "Manter a tela ligada",
+      "keepAwakeFailed": "Não foi possível manter a tela ligada.",
       "obsHint": "Adicione este endereço ao OBS como fonte de navegador com {{width}}×{{height}}. Deixe o fundo da tela transparente para manter apenas os widgets na transmissão.",
       "urlCopied": "Link copiado",
       "deviceOnline": "Dispositivo conectado",

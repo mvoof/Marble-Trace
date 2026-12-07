@@ -574,6 +574,8 @@
       "enterFullscreen": "Vollbild öffnen",
       "exitFullscreen": "Vollbild beenden",
       "fullscreenFailed": "Der Vollbildmodus konnte nicht gewechselt werden.",
+      "keepAwake": "Bildschirm wach halten",
+      "keepAwakeFailed": "Der Bildschirm konnte nicht wach gehalten werden.",
       "obsHint": "Füge diese Adresse in OBS als Browserquelle mit {{width}}×{{height}} hinzu. Stelle den Bildschirmhintergrund auf transparent, damit nur die Widgets zu sehen sind.",
       "urlCopied": "Link kopiert",
       "deviceOnline": "Gerät verbunden",

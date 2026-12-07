@@ -685,6 +685,8 @@
       "enterFullscreen": "Enter fullscreen",
       "exitFullscreen": "Exit fullscreen",
       "fullscreenFailed": "Could not switch fullscreen mode.",
+      "keepAwake": "Keep screen awake",
+      "keepAwakeFailed": "Could not keep the screen awake.",
       "obsHint": "Add this address in OBS as a Browser Source sized {{width}}×{{height}}. Set the screen background to transparent to keep only the widgets on air.",
       "urlCopied": "Link copied",
       "deviceOnline": "Device connected",

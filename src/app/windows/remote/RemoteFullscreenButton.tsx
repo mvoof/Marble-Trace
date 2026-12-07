@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
-import { Maximize, Minimize } from 'lucide-react';
+import { Maximize, Minimize, Sun } from 'lucide-react';
 
+import { cx } from '@shared/lib/class-names';
 import styles from './RemoteFullscreenButton.module.scss';
 
 const ICON_SIZE = 20;
+const CONTROLS_VISIBLE_MS = 3000;
 
 export const RemoteFullscreenButton = observer(() => {
   const { t } = useTranslation('main-app');
@@ -13,15 +15,91 @@ export const RemoteFullscreenButton = observer(() => {
     Boolean(document.fullscreenElement)
   );
   const [hasError, setHasError] = useState(false);
+  const [wakeLockFailed, setWakeLockFailed] = useState(false);
+  const [keepAwake, setKeepAwake] = useState(false);
+  const [controlsVisible, setControlsVisible] = useState(false);
+  const wakeLock = navigator.wakeLock;
+  const reportWakeLockFailure = useEffectEvent(() => {
+    setWakeLockFailed(true);
+    setKeepAwake(false);
+  });
 
   useEffect(() => {
-    const updateFullscreen = () =>
+    let hideTimer: number | undefined;
+
+    const revealControls = () => {
+      setControlsVisible(true);
+      window.clearTimeout(hideTimer);
+      hideTimer = window.setTimeout(
+        () => setControlsVisible(false),
+        CONTROLS_VISIBLE_MS
+      );
+    };
+
+    const updateFullscreen = () => {
       setIsFullscreen(Boolean(document.fullscreenElement));
+      setControlsVisible(false);
+    };
+
+    document.addEventListener('click', revealControls, true);
     document.addEventListener('fullscreenchange', updateFullscreen);
 
-    return () =>
+    return () => {
+      document.removeEventListener('click', revealControls, true);
       document.removeEventListener('fullscreenchange', updateFullscreen);
+      window.clearTimeout(hideTimer);
+    };
   }, []);
+
+  useEffect(() => {
+    if (!keepAwake || !wakeLock) {
+      return;
+    }
+
+    let lock: WakeLockSentinel | undefined;
+    const lifetime = new AbortController();
+    let requesting = false;
+
+    const acquire = async () => {
+      if (document.hidden || requesting || (lock && !lock.released)) {
+        return;
+      }
+
+      requesting = true;
+
+      try {
+        const acquired = await wakeLock.request('screen');
+
+        if (lifetime.signal.aborted || document.hidden) {
+          await acquired.release();
+
+          return;
+        }
+
+        lock = acquired;
+      } catch {
+        if (document.hidden) {
+          return;
+        }
+
+        if (!lifetime.signal.aborted) {
+          reportWakeLockFailure();
+        }
+      } finally {
+        requesting = false;
+      }
+    };
+
+    const handleVisibility = () => void acquire();
+    document.addEventListener('visibilitychange', handleVisibility);
+    void acquire();
+
+    return () => {
+      lifetime.abort();
+      document.removeEventListener('visibilitychange', handleVisibility);
+      void lock?.release();
+    };
+  }, [keepAwake, wakeLock]);
 
   const toggleFullscreen = async () => {
     setHasError(false);
@@ -37,7 +115,7 @@ export const RemoteFullscreenButton = observer(() => {
     }
   };
 
-  if (!document.fullscreenEnabled) {
+  if (!document.fullscreenEnabled && !wakeLock) {
     return null;
   }
 
@@ -49,21 +127,42 @@ export const RemoteFullscreenButton = observer(() => {
   const Icon = isFullscreen ? Minimize : Maximize;
 
   return (
-    <div className={styles.controls}>
+    <div className={cx(styles.controls, controlsVisible && styles.visible)}>
       {hasError && (
         <output className={styles.error}>
           {t('settingsPage.remote.fullscreenFailed')}
         </output>
       )}
-      <button
-        type="button"
-        className={styles.button}
-        aria-label={label}
-        title={label}
-        onClick={() => void toggleFullscreen()}
-      >
-        <Icon size={ICON_SIZE} aria-hidden />
-      </button>
+      {wakeLockFailed && (
+        <output className={styles.error}>
+          {t('settingsPage.remote.keepAwakeFailed')}
+        </output>
+      )}
+      {wakeLock && (
+        <button
+          type="button"
+          className={styles.button}
+          aria-pressed={keepAwake}
+          onClick={() => {
+            setWakeLockFailed(false);
+            setKeepAwake(!keepAwake);
+          }}
+        >
+          <Sun size={ICON_SIZE} aria-hidden />
+          {t('settingsPage.remote.keepAwake')}
+        </button>
+      )}
+      {document.fullscreenEnabled && (
+        <button
+          type="button"
+          className={styles.button}
+          aria-label={label}
+          title={label}
+          onClick={() => void toggleFullscreen()}
+        >
+          <Icon size={ICON_SIZE} aria-hidden />
+        </button>
+      )}
     </div>
   );
 });
