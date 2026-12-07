@@ -228,13 +228,16 @@ describe('LayoutEditorUiStore backgrounds', () => {
     store.dispose();
   });
 
-  it('puts a picture on the first screen in the overview', async () => {
+  it('replaces the picture on the selected screen in the overview', async () => {
     const { layouts, store } = makeStore();
 
     vi.mocked(saveBackgroundImage).mockResolvedValue('new.png');
     store.setUploadingBackground(true);
 
-    await store.setBackgroundFromFile(new File(['x'], 'shot.JPG'));
+    await store.setBackgroundFromFile(new File(['x'], 'shot.JPG'), {
+      layoutId: 'race',
+      monitorName: 'LEFT',
+    });
 
     expect(saveBackgroundImage).toHaveBeenCalledWith(
       'race',
@@ -247,13 +250,16 @@ describe('LayoutEditorUiStore backgrounds', () => {
     store.dispose();
   });
 
-  it('puts a picture on the focused screen', async () => {
+  it('puts a picture on the selected screen while another screen is focused', async () => {
     const { layouts, store } = makeStore();
 
     vi.mocked(saveBackgroundImage).mockResolvedValue('right.png');
-    store.focusMonitor('RIGHT');
+    store.focusMonitor('LEFT');
 
-    await store.setBackgroundFromFile(new File(['x'], 'shot.png'));
+    await store.setBackgroundFromFile(new File(['x'], 'shot.png'), {
+      layoutId: 'race',
+      monitorName: 'RIGHT',
+    });
 
     expect(deleteBackgroundImage).not.toHaveBeenCalled();
     expect(layouts.editingLayout.backgroundImages.RIGHT).toBe('right.png');
@@ -264,7 +270,7 @@ describe('LayoutEditorUiStore backgrounds', () => {
     const { store } = makeStore();
 
     store.setUploadingBackground(true);
-    await store.setBackgroundFromFile(undefined);
+    await store.setBackgroundFromFile(undefined, null);
 
     expect(saveBackgroundImage).not.toHaveBeenCalled();
     expect(store.isUploadingBackground).toBe(false);
@@ -274,11 +280,11 @@ describe('LayoutEditorUiStore backgrounds', () => {
   it('clears the screen’s picture and its file', () => {
     const { layouts, store } = makeStore();
 
-    store.clearBackground();
+    store.focusMonitor('RIGHT');
+    store.clearBackground('LEFT');
 
     expect(deleteBackgroundImage).toHaveBeenCalledWith('old-left.png');
     expect(layouts.editingLayout.backgroundImages.LEFT).toBeUndefined();
-    expect(store.currentBackground).toBeUndefined();
     store.dispose();
   });
 });

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
 import { Ellipsis, Hash, Plus, RotateCw, Rows3 } from 'lucide-react';
@@ -15,6 +16,7 @@ import {
   ToolbarMenuSection,
 } from '@shared/ui/Toolbar/ToolbarMenuItem';
 import { ToolbarPopover } from '@shared/ui/Toolbar/ToolbarPopover';
+import styles from './MoreMenu.module.scss';
 
 /**
  * The bar's "…": what is set once and left — the grid, the background — and
@@ -25,10 +27,13 @@ export const MoreMenu = observer(() => {
   const displays = useDisplaysStore();
   const editorUi = useLayoutEditorUiStore();
   const { t } = useTranslation('main-app');
+  const [targetName, setTargetName] = useState('');
 
+  const monitors = layouts.editingLayout?.monitors ?? [];
+  const targetMonitor = monitors.find((monitor) => monitor.name === targetName);
   const remoteScreens = layouts.editingRemoteScreens;
   const selectedScreen = remoteScreens.find(
-    (screen) => screen.name === editorUi.focusedMonitorName
+    (screen) => screen.name === targetName
   );
   const selectedSlug = selectedScreen?.slug;
 
@@ -41,7 +46,18 @@ export const MoreMenu = observer(() => {
           title={t('layoutEditor.moreTools')}
           isOn={isOpen}
           isExpanded={isOpen}
-          onClick={toggle}
+          onClick={() => {
+            if (!isOpen) {
+              const focused = monitors.find(
+                (monitor) => monitor.name === editorUi.focusedMonitorName
+              );
+              setTargetName(
+                focused?.name ?? (monitors.length === 1 ? monitors[0].name : '')
+              );
+            }
+
+            toggle();
+          }}
         />
       )}
     >
@@ -49,9 +65,29 @@ export const MoreMenu = observer(() => {
         <>
           <GridControls />
 
-          <BackgroundControls onPicked={close} />
-
           <ToolbarMenuSection title={t('layoutEditor.screens')}>
+            <select
+              className={styles.target}
+              aria-label={t('layoutEditor.monitorPlaceholder')}
+              disabled={monitors.length === 0}
+              value={targetMonitor?.name ?? ''}
+              onChange={(event) => setTargetName(event.target.value)}
+            >
+              <option value="" disabled>
+                {t('layoutEditor.monitorPlaceholder')}
+              </option>
+              {monitors.map((monitor) => (
+                <option key={monitor.name} value={monitor.name}>
+                  {monitor.name}
+                </option>
+              ))}
+            </select>
+
+            <BackgroundControls
+              monitorName={targetMonitor?.name}
+              onPicked={close}
+            />
+
             {selectedScreen && selectedSlug && (
               <ToolbarMenuItem
                 icon={RotateCw}
@@ -67,7 +103,9 @@ export const MoreMenu = observer(() => {
                 }}
               />
             )}
+          </ToolbarMenuSection>
 
+          <ToolbarMenuSection>
             {remoteScreens.length > 0 && (
               <ToolbarMenuItem
                 icon={Rows3}
