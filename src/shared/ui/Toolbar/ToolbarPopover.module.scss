@@ -59,6 +59,7 @@
 .panelDetached {
   position: fixed;
   z-index: 1100;
+  max-height: min(#{rem(420)}, calc(100vh - 12px));
   color: $sys-text-primary;
   font-family: $font-app;
 }
