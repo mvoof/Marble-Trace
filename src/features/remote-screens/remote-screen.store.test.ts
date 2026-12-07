@@ -47,8 +47,7 @@ describe('what a remote screen paints behind its widgets', () => {
     const screen = new RemoteScreenStore('stream');
 
     screen.setSnapshot(snapshot([widget('standings')], 'transparent'));
-
-    expect(screen.isTransparent).toBe(true);
+    expect(screen.background).toBe('transparent');
   });
 
   it('paints a ground of its own by default', () => {
@@ -56,7 +55,6 @@ describe('what a remote screen paints behind its widgets', () => {
 
     screen.setSnapshot(snapshot([widget('standings')]));
 
-    expect(screen.isTransparent).toBe(false);
     expect(screen.background).toBe('#000000');
   });
 });

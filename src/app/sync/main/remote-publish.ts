@@ -103,7 +103,7 @@ export const registerRemotePublishing = (root: MainRoot) => {
     try {
       await startRemoteServer({
         port: settings.remotePort,
-        lan: settings.remoteLan,
+        lan: true,
         token: settings.remoteToken,
         telemetryHz: settings.remoteTelemetryHz,
         // Resolved here rather than in the backend: 'system' means the user's
@@ -141,7 +141,6 @@ export const registerRemotePublishing = (root: MainRoot) => {
         return [
           settings.remoteEnabled,
           settings.remotePort,
-          settings.remoteLan,
           settings.remoteToken,
           settings.remoteTelemetryHz,
           settings.language,

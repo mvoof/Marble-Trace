@@ -1,24 +1,11 @@
-import { useState } from 'react';
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
-import {
-  App,
-  Button,
-  ColorPicker,
-  Flex,
-  QRCode,
-  Segmented,
-  Tag,
-  Tooltip,
-} from 'antd';
-import { Copy, Maximize2, EyeOff, RotateCw } from 'lucide-react';
+import { App, Button, ColorPicker, Flex, QRCode, Tag, Tooltip } from 'antd';
+import { Copy, Eye, Maximize2, RotateCw } from 'lucide-react';
 
 import { useLayoutsStore } from '@entities/layout/layouts-context';
 import type { GroupedRemoteScreen } from '@entities/layout/layouts.store';
-import {
-  DEFAULT_REMOTE_BACKGROUND,
-  REMOTE_FULLSCREEN_PARAM,
-} from '@shared/lib/remote-screen';
+import { DEFAULT_REMOTE_BACKGROUND } from '@shared/lib/remote-screen';
 import type { RemoteDevice } from '@shared/contracts/generated/bindings';
 import rowStyles from './RemoteScreenRow.module.scss';
 
@@ -27,14 +14,13 @@ const ICON_SIZE = 14;
 /** Big enough that a phone camera resolves the modules of a long URL. */
 const QR_SIZE = 184;
 
-type LinkMode = 'obs' | 'browser';
-
 interface RemoteScreenRowProps {
   group: GroupedRemoteScreen;
   url: string;
   device?: RemoteDevice;
   /** Whether the token — and with it the QR code — may be shown on screen. */
   revealed: boolean;
+  onReveal: () => void;
 }
 
 /** Stands in for the token in a URL that is about to be displayed. */
@@ -49,30 +35,20 @@ const maskToken = (url: string): string =>
  * on a tablet by hand is exactly the friction this feature exists to avoid.
  */
 export const RemoteScreenRow = observer(
-  ({ group, url, device, revealed }: RemoteScreenRowProps) => {
+  ({ group, url, device, revealed, onReveal }: RemoteScreenRowProps) => {
     const layouts = useLayoutsStore();
     const { message } = App.useApp();
     const { t } = useTranslation('main-app');
-    const [linkMode, setLinkMode] = useState<LinkMode>('obs');
 
     const screen = group.screen;
     const background = screen.background ?? DEFAULT_REMOTE_BACKGROUND;
     const isTransparent = background === 'transparent';
-    const isBrowserLink = isTransparent && linkMode === 'browser';
-    let activeUrl = url;
-
-    if (url && isBrowserLink) {
-      const viewingUrl = new URL(url);
-      viewingUrl.searchParams.set(REMOTE_FULLSCREEN_PARAM, '1');
-      activeUrl = viewingUrl.toString();
-    }
-
     const handleBackground = (color: string) => {
       layouts.setRemoteScreenBackgroundBySlug(group.slug, color);
     };
 
     const copyLink = () => {
-      void navigator.clipboard.writeText(activeUrl).then(() => {
+      void navigator.clipboard.writeText(url).then(() => {
         message.success(t('settingsPage.remote.urlCopied'));
       });
     };
@@ -108,7 +84,35 @@ export const RemoteScreenRow = observer(
 
     return (
       <div className={rowStyles.fieldGroup}>
-        <Flex gap={16} align="flex-start" wrap>
+        <Flex
+          className={rowStyles.header}
+          align="center"
+          justify="space-between"
+          gap={8}
+          wrap
+        >
+          <Flex align="center" gap={8} wrap>
+            <span className={rowStyles.fieldTitle}>{group.name}</span>
+
+            <span className={rowStyles.fieldDesc}>
+              {screen.bounds.width}×{screen.bounds.height}
+            </span>
+          </Flex>
+
+          <Flex align="center" gap={6} wrap>
+            {group.isLive ? (
+              <Tag color="cyan">{t('settingsPage.remote.activeNow')}</Tag>
+            ) : (
+              <Tag>{t('settingsPage.remote.inactive')}</Tag>
+            )}
+
+            {device?.connected && (
+              <Tag color="green">{t('settingsPage.remote.deviceOnline')}</Tag>
+            )}
+          </Flex>
+        </Flex>
+
+        <div className={rowStyles.body}>
           {/* SVG rather than the default canvas: a canvas is rasterised at CSS
               size and comes out soft on a scaled display, and a camera reading
               a blurred code has to work much harder.
@@ -118,20 +122,22 @@ export const RemoteScreenRow = observer(
               a camera. The lowest correction level keeps the modules as large
               as possible, which is what matters on a screen nobody is going to
               smudge. */}
-          {activeUrl && !revealed ? (
-            <div
+          {url && !revealed ? (
+            <button
+              type="button"
               className={rowStyles.qrPlaceholder}
               style={{ width: QR_SIZE, height: QR_SIZE }}
+              onClick={onReveal}
             >
-              <EyeOff size={20} />
-              <span>{t('settingsPage.remote.qrHidden')}</span>
-            </div>
+              <Eye size={20} aria-hidden />
+              <span>{t('settingsPage.remote.showQr')}</span>
+            </button>
           ) : null}
 
-          {activeUrl && revealed ? (
+          {url && revealed ? (
             <QRCode
               type="svg"
-              value={activeUrl}
+              value={url}
               size={QR_SIZE}
               errorLevel="L"
               color="#000000"
@@ -140,112 +146,76 @@ export const RemoteScreenRow = observer(
             />
           ) : null}
 
-          <Flex vertical gap={8} flex="1 1 260px">
-            <Flex align="center" gap={8} wrap>
-              <span className={rowStyles.fieldTitle}>{group.name}</span>
-
-              <span className={rowStyles.fieldDesc}>
-                {screen.bounds.width}×{screen.bounds.height}
+          <div className={rowStyles.details}>
+            <Flex align="center" gap={8} wrap className={rowStyles.addressRow}>
+              <span className={rowStyles.address}>
+                {url
+                  ? revealed
+                    ? url
+                    : maskToken(url)
+                  : t('settingsPage.remote.serverOffline')}
               </span>
-
-              {group.isLive ? (
-                <Tag color="cyan">{t('settingsPage.remote.activeNow')}</Tag>
-              ) : (
-                <Tag>{t('settingsPage.remote.inactive')}</Tag>
-              )}
-
-              {device?.connected && (
-                <Tag color="green">{t('settingsPage.remote.deviceOnline')}</Tag>
-              )}
-            </Flex>
-
-            <Flex align="center" gap={6} wrap>
-              <span className={rowStyles.fieldDesc}>
-                {t('settingsPage.remote.usedInLayouts')}:
-              </span>
-              {group.layouts.map((usage) => {
-                const contexts =
-                  usage.sessionContexts.length > 0
-                    ? ` (${usage.sessionContexts.join(', ')})`
-                    : '';
-                return (
-                  <Tag
-                    key={usage.layoutId}
-                    color={usage.isLive ? 'cyan' : undefined}
-                  >
-                    {usage.layoutName}
-                    {contexts}
-                  </Tag>
-                );
-              })}
-            </Flex>
-
-            <Flex align="center" gap={8} wrap>
-              {isTransparent && (
-                <Segmented<LinkMode>
-                  size="small"
-                  aria-label={t('settingsPage.remote.linkMode')}
-                  value={linkMode}
-                  onChange={setLinkMode}
-                  options={[
-                    { label: 'OBS', value: 'obs' },
-                    {
-                      label: t('settingsPage.remote.browserFullscreenLink'),
-                      value: 'browser',
-                    },
-                  ]}
-                />
-              )}
 
               <Button
                 size="small"
                 icon={<Copy size={ICON_SIZE} />}
-                disabled={!activeUrl}
+                disabled={!url}
                 onClick={copyLink}
               >
                 {t('settingsPage.remote.copyUrl')}
               </Button>
             </Flex>
 
-            <span className={`${rowStyles.fieldDesc} ${rowStyles.maskedUrl}`}>
-              {activeUrl
-                ? revealed
-                  ? activeUrl
-                  : maskToken(activeUrl)
-                : t('settingsPage.remote.serverOffline')}
-            </span>
+            <Flex align="center" gap={8} wrap className={rowStyles.controls}>
+              <Flex align="center" gap={8} wrap>
+                <span className={rowStyles.fieldDesc}>
+                  {t('settingsPage.remote.backgroundLabel')}
+                </span>
 
-            {/* The one thing that differs between a tablet and a browser
-                source: what the page paints behind the widgets. */}
-            <Flex align="center" gap={8} wrap>
-              <span className={rowStyles.fieldDesc}>
-                {t('settingsPage.remote.backgroundLabel')}
-              </span>
+                <ColorPicker
+                  value={isTransparent ? null : background}
+                  allowClear
+                  onChange={(color) =>
+                    handleBackground(
+                      color ? color.toRgbString() : 'transparent'
+                    )
+                  }
+                  onClear={() => handleBackground('transparent')}
+                />
 
-              <ColorPicker
-                value={isTransparent ? null : background}
-                allowClear
-                onChange={(color) =>
-                  handleBackground(color ? color.toRgbString() : 'transparent')
-                }
-                onClear={() => handleBackground('transparent')}
-              />
+                <span className={rowStyles.fieldDesc}>
+                  {isTransparent
+                    ? t('settingsPage.remote.backgroundTransparent')
+                    : background}
+                </span>
+              </Flex>
 
-              <span className={rowStyles.fieldDesc}>
-                {isTransparent
-                  ? t('settingsPage.remote.backgroundTransparent')
-                  : background}
-              </span>
+              <Flex gap={8} wrap>
+                <Button
+                  size="small"
+                  icon={<RotateCw size={ICON_SIZE} />}
+                  disabled={screen.bounds.width === screen.bounds.height}
+                  onClick={handleRotate}
+                >
+                  {t('settingsPage.remote.rotateScreen')}
+                </Button>
+
+                {mismatched && (
+                  <Tooltip title={t('settingsPage.remote.fitToDeviceTooltip')}>
+                    <Button
+                      size="small"
+                      icon={<Maximize2 size={ICON_SIZE} />}
+                      onClick={handleFit}
+                    >
+                      {t('settingsPage.remote.fitToDevice', {
+                        width: reported.width,
+                        height: reported.height,
+                      })}
+                    </Button>
+                  </Tooltip>
+                )}
+              </Flex>
             </Flex>
-
-            {isTransparent && !isBrowserLink && (
-              <span className={rowStyles.fieldDesc}>
-                {t('settingsPage.remote.obsHint', {
-                  width: screen.bounds.width,
-                  height: screen.bounds.height,
-                })}
-              </span>
-            )}
 
             {reported && (
               <span className={rowStyles.fieldDesc}>
@@ -258,33 +228,40 @@ export const RemoteScreenRow = observer(
               </span>
             )}
 
-            <Flex gap={8} wrap>
-              <Button
-                size="small"
-                icon={<RotateCw size={ICON_SIZE} />}
-                disabled={screen.bounds.width === screen.bounds.height}
-                onClick={handleRotate}
-              >
-                {t('settingsPage.remote.rotateScreen')}
-              </Button>
+            {url && (
+              <span className={rowStyles.fieldDesc}>
+                {t('settingsPage.remote.obsHint', {
+                  width: screen.bounds.width,
+                  height: screen.bounds.height,
+                })}
+              </span>
+            )}
 
-              {mismatched && (
-                <Tooltip title={t('settingsPage.remote.fitToDeviceTooltip')}>
-                  <Button
-                    size="small"
-                    icon={<Maximize2 size={ICON_SIZE} />}
-                    onClick={handleFit}
-                  >
-                    {t('settingsPage.remote.fitToDevice', {
-                      width: reported.width,
-                      height: reported.height,
-                    })}
-                  </Button>
-                </Tooltip>
-              )}
-            </Flex>
-          </Flex>
-        </Flex>
+            {group.layouts.length > 0 && (
+              <Flex align="center" gap={6} wrap className={rowStyles.layouts}>
+                <span className={rowStyles.fieldDesc}>
+                  {t('settingsPage.remote.usedInLayouts')}:
+                </span>
+                {group.layouts.map((usage) => {
+                  const contexts =
+                    usage.sessionContexts.length > 0
+                      ? ` (${usage.sessionContexts.join(', ')})`
+                      : '';
+
+                  return (
+                    <Tag
+                      key={usage.layoutId}
+                      color={usage.isLive ? 'cyan' : undefined}
+                    >
+                      {usage.layoutName}
+                      {contexts}
+                    </Tag>
+                  );
+                })}
+              </Flex>
+            )}
+          </div>
+        </div>
       </div>
     );
   }

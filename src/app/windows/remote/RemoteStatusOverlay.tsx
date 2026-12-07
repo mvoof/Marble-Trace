@@ -7,20 +7,10 @@ import { useRemoteScreenStore } from '@features/remote-screens/remote-screen-con
 const ICON_SIZE = 28;
 
 /**
- * The only chrome a remote screen has. A tablet on the wheel is looked at, not
- * read, so this says what is wrong in one line and gets out of the way the
- * moment widgets can be drawn.
+ * Reports connection problems and clears when the screen can draw widgets.
  */
 export const RemoteStatusOverlay = observer(() => {
   const screen = useRemoteScreenStore();
-
-  // Nothing at all on a transparent screen — which is one opened by a browser
-  // source. Every card below is a plate of solid colour,
-  // and a viewer seeing "Reconnecting…" across the broadcast is worse than a
-  // widget that is briefly not there — the streamer reads the app for that.
-  if (screen.isTransparent) {
-    return null;
-  }
 
   if (screen.connection === 'unauthorized') {
     return (

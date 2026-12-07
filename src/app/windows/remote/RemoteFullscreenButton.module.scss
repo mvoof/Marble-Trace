@@ -1,10 +1,14 @@
 .controls {
   position: absolute;
+  left: max(sp(md), env(safe-area-inset-left));
   right: max(sp(md), env(safe-area-inset-right));
   bottom: max(sp(md), env(safe-area-inset-bottom));
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: sp(sm);
+  pointer-events: none;
 
   &:not(.visible):not(:has(:focus-visible)) {
     opacity: 0;
@@ -40,8 +44,14 @@
 
   &[aria-pressed='true'] {
     border-color: $sys-accent;
-    color: $sys-accent;
+    background: $sys-accent;
+    color: $sys-bg-main;
   }
+}
+
+.buttonFailed {
+  border-color: $sys-danger;
+  color: $sys-danger;
 }
 
 .error {

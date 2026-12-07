@@ -122,7 +122,6 @@ export const RemoteScreensSection = observer(() => {
     remoteDevices,
     remoteEnabled,
     settings.remotePort,
-    settings.remoteLan,
     remoteDevices.restartToken,
   ]);
 
@@ -155,6 +154,7 @@ export const RemoteScreensSection = observer(() => {
 
         <Flex align="center" gap={12}>
           <Switch
+            aria-label={t('settingsPage.remote.enableTitle')}
             checked={remoteEnabled}
             onChange={(checked) => appSettings.setRemoteEnabled(checked)}
           />
@@ -192,6 +192,12 @@ export const RemoteScreensSection = observer(() => {
         {remoteEnabled && info && !info.running && serverError && (
           <div className={styles.remoteServerError}>{serverError}</div>
         )}
+
+        {remoteEnabled && !settings.remoteToken && (
+          <div className={styles.fieldDesc}>
+            {t('settingsPage.remote.securityDescOpen')}
+          </div>
+        )}
       </div>
 
       <div className={styles.fieldGroup}>
@@ -225,38 +231,6 @@ export const RemoteScreensSection = observer(() => {
         </Flex>
       </div>
 
-      <div className={styles.fieldGroup}>
-        <div className={styles.fieldTitle}>
-          {t('settingsPage.remote.securityTitle')}
-        </div>
-
-        <div className={`${styles.fieldDesc} ${styles.fieldDescBeforeAction}`}>
-          {settings.remoteToken
-            ? t('settingsPage.remote.securityDesc')
-            : t('settingsPage.remote.securityDescOpen')}
-        </div>
-
-        <Flex align="center" gap={12} wrap>
-          <Switch
-            checked={settings.remoteLan}
-            disabled={!remoteEnabled}
-            onChange={(checked) => appSettings.update({ remoteLan: checked })}
-          />
-
-          <span className={styles.fieldDesc}>
-            {t('settingsPage.remote.lanLabel')}
-          </span>
-        </Flex>
-
-        {!settings.remoteLan && (
-          <div className={styles.fieldDesc}>
-            {t('settingsPage.remote.lanOffHint')}
-          </div>
-        )}
-      </div>
-
-      {/* The token gets its own group: sat next to the network switch, its
-          buttons read as belonging to that toggle. */}
       {remoteEnabled && settings.remoteToken && (
         <div className={styles.fieldGroup}>
           <div className={styles.fieldTitle}>
@@ -266,7 +240,7 @@ export const RemoteScreensSection = observer(() => {
           <div
             className={`${styles.fieldDesc} ${styles.fieldDescBeforeAction}`}
           >
-            {t('settingsPage.remote.tokenDesc')}
+            {t('settingsPage.remote.securityDesc')}
           </div>
 
           <Flex align="center" gap={12} wrap>
@@ -354,6 +328,7 @@ export const RemoteScreensSection = observer(() => {
             url={screenUrl(group.slug)}
             device={remoteDevices.bySlug(group.slug)}
             revealed={revealed}
+            onReveal={() => setRevealed(true)}
           />
         ))}
       </div>
