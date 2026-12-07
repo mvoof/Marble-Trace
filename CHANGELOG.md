@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **LED Flags:** Stretch the single matrix in either direction to add more blocks and more LEDs per block. The default size is still 232×232 px.
 - **Layout Editor:** Choose which screen to set or clear the background for directly in the “…” menu, including in the All monitors view.
 - **Settings:** Session table filters remember the period, session types and whether to show bots. These choices, header appearance and automatic opening of the current recording are saved in the settings file.
 - **Incident Tracker:** Removed the red border near the disqualification limit.
