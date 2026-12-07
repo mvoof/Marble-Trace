@@ -103,7 +103,6 @@ export class MainRoot extends RendererCore implements AppWindowStores {
     if (!options?.skipInit) {
       void this.twitchAuth.init();
       this.appUpdate.init();
-      void this.statistics.start();
       void this.carCatalogue.load();
       void this.lapAnalysis.load();
     }

@@ -1,5 +1,6 @@
 import { makeAutoObservable, runInAction } from 'mobx';
 
+import type { AppSettings } from '@entities/app-settings/app-settings.store';
 import { fileStamp } from '@shared/api/file-export.service';
 import {
   enableAutolog,
@@ -40,8 +41,15 @@ const RECENT_SESSIONS_LIMIT = 1;
 const MS_PER_SECOND = 1000;
 
 /** What the store writes the folder choice into: the settings, main's own. */
+type StatisticsSettings = Pick<
+  AppSettings,
+  'statsFolder' | 'statsHomeWithBots' | 'statsSessionFilters'
+>;
 type StatisticsDeps = {
-  appSettings: { update(patch: { statsFolder: string | null }): void };
+  appSettings: {
+    appSettings: StatisticsSettings;
+    update(patch: Partial<StatisticsSettings>): void;
+  };
 };
 
 /** A CSV export written: where, and how many sessions it holds. */
@@ -85,20 +93,30 @@ export class StatisticsStore {
   /** The cars of the session records, by name. */
   knownCars: KnownCar[] = [];
   /** Home's sessions table: its filter and the page served. */
-  readonly sessionsTable = new SessionsTableStore(getSessionsPage);
+  readonly sessionsTable: SessionsTableStore;
 
   private unlisten: (() => void) | null = null;
   private disposed = false;
+  private homeStatsRequestId = 0;
 
   constructor(private deps: StatisticsDeps) {
-    makeAutoObservable<StatisticsStore, 'unlisten' | 'disposed' | 'deps'>(
-      this,
-      {
-        unlisten: false,
-        disposed: false,
-        deps: false,
-      }
+    this.sessionsTable = new SessionsTableStore(
+      getSessionsPage,
+      deps.appSettings
     );
+    makeAutoObservable<
+      StatisticsStore,
+      'unlisten' | 'disposed' | 'deps' | 'homeStatsRequestId'
+    >(this, {
+      unlisten: false,
+      disposed: false,
+      deps: false,
+      homeStatsRequestId: false,
+    });
+  }
+
+  get homeWithBots(): boolean {
+    return this.deps.appSettings.appSettings.statsHomeWithBots;
   }
 
   get hasSessions() {
@@ -326,18 +344,16 @@ export class StatisticsStore {
   /** Home's figures and the sessions table, read again. */
   async loadSessions() {
     try {
-      const [sessions, homeStats, knownCars] = await Promise.all([
+      const [sessions, knownCars] = await Promise.all([
         getRecentSessions(RECENT_SESSIONS_LIMIT),
-        getHomeStats(),
         getKnownCars(),
         this.sessionsTable.reload(),
+        this.loadHomeStats(),
       ]);
 
       runInAction(() => {
         this.recentSessions = sessions;
-        this.homeStats = homeStats;
         this.knownCars = knownCars;
-        this.homeStatsAtS = Date.now() / MS_PER_SECOND;
         this.loaded = true;
       });
     } catch (error) {
@@ -345,6 +361,29 @@ export class StatisticsStore {
       runInAction(() => {
         this.loaded = true;
       });
+    }
+  }
+
+  setHomeWithBots(withBots: boolean) {
+    this.deps.appSettings.update({ statsHomeWithBots: withBots });
+
+    return this.loadHomeStats();
+  }
+
+  private async loadHomeStats() {
+    const requestId = ++this.homeStatsRequestId;
+
+    try {
+      const homeStats = await getHomeStats(this.homeWithBots);
+
+      runInAction(() => {
+        if (requestId === this.homeStatsRequestId) {
+          this.homeStats = homeStats;
+          this.homeStatsAtS = Date.now() / MS_PER_SECOND;
+        }
+      });
+    } catch (error) {
+      console.error('Home statistics not loaded', error);
     }
   }
 }

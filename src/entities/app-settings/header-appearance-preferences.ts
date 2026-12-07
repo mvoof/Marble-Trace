@@ -1,11 +1,21 @@
-export const LEGACY_SEASONAL_HEADER_KEY = 'marble-trace:seasonal-header';
-export const HEADER_ANIMATION_MODE_KEY = 'marble-trace:header-animation-mode';
-export const HOLIDAY_OPTIONS_KEY = 'marble-trace:holiday-options';
+export const HEADER_ANIMATION_MODES = ['auto', 'wave', 'holiday'] as const;
+export type HeaderAnimationMode = (typeof HEADER_ANIMATION_MODES)[number];
 
-export const clearHeaderAppearancePreferences = () => {
-  const preferences = globalThis.window?.localStorage;
+export const HOLIDAY_LIGHT_MODES = [
+  'wave',
+  'alternate',
+  'twinkle',
+  'breathe',
+] as const;
+export type HolidayLightMode = (typeof HOLIDAY_LIGHT_MODES)[number];
 
-  preferences?.removeItem(LEGACY_SEASONAL_HEADER_KEY);
-  preferences?.removeItem(HEADER_ANIMATION_MODE_KEY);
-  preferences?.removeItem(HOLIDAY_OPTIONS_KEY);
+export const DEFAULT_HOLIDAY_OPTIONS = {
+  cursorTrail: true,
+  lightMode: 'wave' as HolidayLightMode,
+  coloredLights: false,
+  ornaments: true,
+  edgesOnly: false,
+  snow: true,
 };
+
+export type HolidayOptions = typeof DEFAULT_HOLIDAY_OPTIONS;

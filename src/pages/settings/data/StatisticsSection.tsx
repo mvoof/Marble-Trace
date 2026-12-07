@@ -4,6 +4,7 @@ import { App, Button, Flex } from 'antd';
 import { FolderOpen, RefreshCw } from 'lucide-react';
 
 import { useSimStore } from '@entities/sim/sim-context';
+import { HomeBotsSwitch } from '@features/statistics/HomeBotsSwitch/HomeBotsSwitch';
 import { ImportNote } from '@features/statistics/ImportNote/ImportNote';
 import { useStatisticsStore } from '@features/statistics/statistics-context';
 import { SettingsCard } from '@shared/ui/SettingsCard/SettingsCard';
@@ -142,6 +143,14 @@ export const StatisticsSection = observer(() => {
                 {t('dataPage.statistics.reimport')}
               </Button>
             </Flex>
+          </div>
+        </div>
+        <div className={dataStyles.fieldGroup}>
+          <div className={dataStyles.fieldRow}>
+            <span className={dataStyles.fieldTitle}>
+              {t('homePage.statsWithBots')}
+            </span>
+            <HomeBotsSwitch />
           </div>
         </div>
       </SettingsCard>

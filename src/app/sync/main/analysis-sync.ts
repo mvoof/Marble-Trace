@@ -11,7 +11,6 @@ type AnalysisRoot = Pick<
 const RECORDING_POLL_MS = 1000;
 const MS_PER_SECOND = 1000;
 const HEADER_CLOCK_MARGIN_SECONDS = 1;
-const AUTO_OPEN_PREFERENCE = 'analysis.currentRecording.autoOpen';
 
 /**
  * The lap analysis' telemetry follows its lap set and the game rule: the
@@ -29,9 +28,6 @@ export const registerAnalysisSync = async (
       void analysis.currentRecording.open(true);
     }
   };
-  analysis.currentRecording.setAutoOpen(
-    localStorage.getItem(AUTO_OPEN_PREFERENCE) === 'true'
-  );
   const unlistenFocus = await mainWindow.onFocusChanged(
     ({ payload: focused }) => {
       root.lapAnalysis.setGate({
@@ -42,11 +38,12 @@ export const registerAnalysisSync = async (
   );
   const disposers: IReactionDisposer[] = [
     reaction(
-      () => analysis.currentRecording.autoOpen,
+      () => root.appSettings.appSettings.analysisAutoOpenCurrentRecording,
       (enabled) => {
-        localStorage.setItem(AUTO_OPEN_PREFERENCE, String(enabled));
+        analysis.currentRecording.setAutoOpen(enabled);
         refreshRecording();
-      }
+      },
+      { fireImmediately: true }
     ),
     reaction(
       () => ({

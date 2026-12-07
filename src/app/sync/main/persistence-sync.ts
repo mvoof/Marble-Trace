@@ -10,6 +10,8 @@ import type { LoadedSettings } from '@shared/contracts/generated/bindings';
 import { runMigrations } from '@shared/settings-schema/migrate';
 import type { MigrationResult } from '@shared/settings-schema/types';
 import type { MainRoot } from '@app/roots/main-root';
+import { clearLegacyLocalPreferences } from '@entities/app-settings/local-preference-keys';
+import { readLegacyLocalPreferences } from './legacy-local-preferences';
 
 /**
  * Settings-file bootstrap. Main's alone: it is the only window that reads the
@@ -37,6 +39,7 @@ export const hydrateFromDisk = async (
   // save writes them. A file that is there but unreadable is the opposite —
   // seeding defaults over it overwrites exactly the file this path protects.
   if (loaded.status === 'missing') {
+    root.appSettings.update(readLegacyLocalPreferences());
     return;
   }
 
@@ -78,7 +81,11 @@ export const hydrateFromDisk = async (
   }
 
   try {
-    hydrateStores(root, result.blob as Partial<Settings>);
+    const settings = result.blob as Partial<Settings>;
+    hydrateStores(root, {
+      ...settings,
+      app: { ...readLegacyLocalPreferences(), ...settings.app },
+    });
   } catch (error) {
     console.error('Failed to hydrate settings:', error);
     root.appSettings.lockSettings('corrupt');
@@ -118,13 +125,21 @@ export const offerLastGoodSettings = async (root: MainRoot) => {
 export const createSaveHandle = (root: MainRoot) => {
   let queue: Promise<void> = Promise.resolve();
   let waitingSave: Promise<void> | null = null;
+  let saved = false;
 
-  const saveUnlessLocked = (): Promise<void> => {
+  const saveUnlessLocked = async (): Promise<void> => {
     waitingSave = null;
 
-    return root.appSettings.settingsLocked
-      ? Promise.resolve()
-      : saveSettings(root);
+    if (root.appSettings.settingsLocked) {
+      return;
+    }
+
+    await saveSettings(root);
+
+    if (!saved) {
+      saved = true;
+      clearLegacyLocalPreferences();
+    }
   };
 
   return (): Promise<void> => {

@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  AppSettingsStore,
+  type AppSettings,
+} from '@entities/app-settings/app-settings.store';
+import { getHomeStats } from '@shared/api/stats.service';
 import type {
   AutologState,
   HomeStats,
@@ -98,7 +103,16 @@ vi.mock('@shared/api/stats.service', () => ({
 
 const { StatisticsStore } = await import('./statistics.store');
 
-const deps = () => ({ appSettings: { update: vi.fn() } });
+const deps = () => {
+  const settings = new AppSettingsStore();
+
+  return {
+    appSettings: {
+      appSettings: settings.appSettings,
+      update: vi.fn((patch: Partial<AppSettings>) => settings.update(patch)),
+    },
+  };
+};
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -123,6 +137,20 @@ describe('StatisticsStore', () => {
     expect(store.importStatus).toEqual(api.status);
     expect(store.recentSessions).toEqual([SESSION]);
     expect(store.loaded).toBe(true);
+  });
+
+  it('loads the summary with the app setting and writes changes back to it', async () => {
+    const storeDeps = deps();
+    storeDeps.appSettings.update({ statsHomeWithBots: false });
+    const store = new StatisticsStore(storeDeps);
+    await store.loadSessions();
+
+    expect(store.homeWithBots).toBe(false);
+    expect(getHomeStats).toHaveBeenLastCalledWith(false);
+
+    await store.setHomeWithBots(true);
+    expect(storeDeps.appSettings.appSettings.statsHomeWithBots).toBe(true);
+    expect(getHomeStats).toHaveBeenLastCalledWith(true);
   });
 
   it('follows the import and picks up the sessions each file adds', async () => {

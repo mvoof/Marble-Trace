@@ -27,7 +27,8 @@ export const getRecentSessions = (limit: number) =>
 export const getSessionsPage = (filter: SessionFilter, page: number) =>
   invoke<SessionPage>('get_sessions_page', { filter, page });
 
-export const getHomeStats = () => invoke<HomeStats>('get_home_stats');
+export const getHomeStats = (withBots: boolean) =>
+  invoke<HomeStats>('get_home_stats', { withBots });
 
 export const getAutologState = () => invoke<AutologState>('get_autolog_state');
 
