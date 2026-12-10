@@ -54,6 +54,16 @@ export const LayoutCanvas = observer(() => {
     monitors,
     canvasView
   );
+  const draggedMonitor = draggedScreen
+    ? monitors.find((monitor) => monitor.name === draggedScreen.name)
+    : undefined;
+  const draggedWidgetOffset =
+    draggedScreen && draggedMonitor
+      ? {
+          x: draggedScreen.bounds.x - draggedMonitor.bounds.x,
+          y: draggedScreen.bounds.y - draggedMonitor.bounds.y,
+        }
+      : undefined;
 
   useCanvasKeyboard();
 
@@ -176,6 +186,11 @@ export const LayoutCanvas = observer(() => {
                     snap={snapToGrid}
                     gridSize={gridSize}
                     world={view}
+                    previewOffset={
+                      widget.monitor === draggedMonitor?.name
+                        ? draggedWidgetOffset
+                        : undefined
+                    }
                     onSelect={(id) => editorUi.selectWidget(id)}
                   >
                     <ErrorBoundary>
