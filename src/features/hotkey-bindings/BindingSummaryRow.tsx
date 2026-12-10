@@ -15,13 +15,7 @@ const ADD_ICON_SIZE = 12;
 const REMOVE_ICON_SIZE = 11;
 
 export const BindingSummaryRow = observer(
-  ({
-    action,
-    hideTarget = false,
-  }: {
-    action: HotkeyAction;
-    hideTarget?: boolean;
-  }) => {
+  ({ action, label }: { action: HotkeyAction; label?: string }) => {
     const bindings = useBindingsStore();
     const bindingsUi = useBindingsUiStore();
     const deviceInput = useDeviceInputStore();
@@ -31,11 +25,7 @@ export const BindingSummaryRow = observer(
     return (
       <div className={styles.row}>
         <span className={styles.action}>
-          {actionLabel(
-            hideTarget ? { ...action, target: undefined } : action,
-            bindings.registry,
-            t
-          )}
+          {label ?? actionLabel(action, bindings.registry, t)}
         </span>
 
         <span className={styles.chips}>

@@ -21,6 +21,13 @@
   width: 100%;
 }
 
+.pageShortcut {
+  display: flex;
+  flex-direction: column;
+  gap: sp(sm);
+  width: 100%;
+}
+
 .hint {
   margin: 0;
   color: $sys-text-secondary;

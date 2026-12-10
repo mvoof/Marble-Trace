@@ -125,11 +125,9 @@ export const ScreenPageSettings = observer(
     const holdLabel = t('layoutEditor.screenPages.holdMode', {
       defaultValue: 'Show while held',
     });
-    const actions = [
-      screenPageActionId('previous', layout.id, monitor.name),
-      screenPageActionId('next', layout.id, monitor.name),
-      holdMode ? holdActionId : showActionId,
-    ];
+    const pageAction = bindings.actionById(
+      holdMode ? holdActionId : showActionId
+    );
     const globalActions = [
       'previous-screen',
       'next-screen',
@@ -143,6 +141,46 @@ export const ScreenPageSettings = observer(
           <Card title={t('layoutEditor.screenPages.settings')} defaultOpen>
             <SettingRow stacked title={t('layoutEditor.screenPages.active')}>
               <ScreenPageControls monitorName={monitorName} />
+              {pageAction && (
+                <div className={styles.pageShortcut}>
+                  <BindingSummaryRow
+                    action={pageAction}
+                    label={t('bindings.actions.showPage')}
+                  />
+                  <SettingRow
+                    title={holdLabel}
+                    desc={
+                      holdMode
+                        ? t('layoutEditor.screenPages.holdDelay', {
+                            defaultValue:
+                              'Hold for {{milliseconds}} ms to show the page until release.',
+                            milliseconds: SCREEN_PAGE_HOLD_MS,
+                          })
+                        : undefined
+                    }
+                  >
+                    <Switch
+                      size="small"
+                      aria-label={holdLabel}
+                      checked={holdMode}
+                      onChange={(checked) =>
+                        runInAction(() => {
+                          bindings.moveActionBindings(
+                            checked ? showActionId : holdActionId,
+                            checked ? holdActionId : showActionId
+                          );
+                          layouts.setScreenPageHoldMode(
+                            layout,
+                            monitor,
+                            activeId,
+                            checked
+                          );
+                        })
+                      }
+                    />
+                  </SettingRow>
+                </div>
+              )}
             </SettingRow>
             <SettingRow stacked title={t('layoutEditor.screenPages.name')}>
               <Input
@@ -303,55 +341,6 @@ export const ScreenPageSettings = observer(
               );
             })}
           </Card>
-          {pages.length > 1 && (
-            <Card title={t('widgetSettings.groups.hotkeys')} defaultOpen>
-              <SettingRow
-                title={holdLabel}
-                desc={
-                  holdMode
-                    ? t('layoutEditor.screenPages.holdDelay', {
-                        defaultValue:
-                          'Hold for {{milliseconds}} ms to show the page until release.',
-                        milliseconds: SCREEN_PAGE_HOLD_MS,
-                      })
-                    : undefined
-                }
-              >
-                <Switch
-                  size="small"
-                  aria-label={holdLabel}
-                  checked={holdMode}
-                  onChange={(checked) =>
-                    runInAction(() => {
-                      bindings.moveActionBindings(
-                        checked ? showActionId : holdActionId,
-                        checked ? holdActionId : showActionId
-                      );
-                      layouts.setScreenPageHoldMode(
-                        layout,
-                        monitor,
-                        activeId,
-                        checked
-                      );
-                    })
-                  }
-                />
-              </SettingRow>
-              {actions.map((actionId) => {
-                const action = bindings.actionById(actionId);
-
-                return (
-                  action && (
-                    <BindingSummaryRow
-                      key={actionId}
-                      action={action}
-                      hideTarget
-                    />
-                  )
-                );
-              })}
-            </Card>
-          )}
         </PanelWidgetProvider>
       </div>
     );
