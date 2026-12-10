@@ -218,44 +218,61 @@ export const ScreenPageSettings = observer(
               </>
             )}
             {pages.length > 1 && (
-              <Space wrap>
-                <Button
-                  size="small"
-                  title={t('layoutEditor.screenPages.moveEarlier')}
-                  aria-label={t('layoutEditor.screenPages.moveEarlier')}
-                  icon={<ArrowUp size={PAGE_ACTION_ICON_SIZE} />}
-                  disabled={activeIndex === 0}
-                  onClick={() => layouts.moveScreenPage(monitor, activeId, -1)}
-                />
-                <Button
-                  size="small"
-                  title={t('layoutEditor.screenPages.moveLater')}
-                  aria-label={t('layoutEditor.screenPages.moveLater')}
-                  icon={<ArrowDown size={PAGE_ACTION_ICON_SIZE} />}
-                  disabled={activeIndex === pages.length - 1}
-                  onClick={() => layouts.moveScreenPage(monitor, activeId, 1)}
-                />
-                <Popconfirm
-                  title={t('layoutEditor.screenPages.deleteConfirm')}
-                  onConfirm={() =>
-                    runInAction(() => {
-                      layouts.deleteScreenPage(layout, monitor, activeId);
-                      bindings.removeActionOverrides([
-                        showActionId,
-                        holdActionId,
-                      ]);
-                    })
-                  }
+              <>
+                <SettingRow
+                  stacked
+                  title={t('layoutEditor.screenPages.order')}
+                  desc={t('layoutEditor.screenPages.position', {
+                    position: activeIndex + 1,
+                    total: pages.length,
+                  })}
                 >
-                  <Button
-                    size="small"
-                    danger
-                    icon={<Trash2 size={PAGE_ACTION_ICON_SIZE} />}
+                  <Space wrap>
+                    <Button
+                      size="small"
+                      icon={<ArrowUp size={PAGE_ACTION_ICON_SIZE} />}
+                      disabled={activeIndex === 0}
+                      onClick={() =>
+                        layouts.moveScreenPage(monitor, activeId, -1)
+                      }
+                    >
+                      {t('layoutEditor.screenPages.moveEarlier')}
+                    </Button>
+                    <Button
+                      size="small"
+                      icon={<ArrowDown size={PAGE_ACTION_ICON_SIZE} />}
+                      disabled={activeIndex === pages.length - 1}
+                      onClick={() =>
+                        layouts.moveScreenPage(monitor, activeId, 1)
+                      }
+                    >
+                      {t('layoutEditor.screenPages.moveLater')}
+                    </Button>
+                  </Space>
+                </SettingRow>
+                <div>
+                  <Popconfirm
+                    title={t('layoutEditor.screenPages.deleteConfirm')}
+                    onConfirm={() =>
+                      runInAction(() => {
+                        layouts.deleteScreenPage(layout, monitor, activeId);
+                        bindings.removeActionOverrides([
+                          showActionId,
+                          holdActionId,
+                        ]);
+                      })
+                    }
                   >
-                    {t('layoutEditor.screenPages.delete')}
-                  </Button>
-                </Popconfirm>
-              </Space>
+                    <Button
+                      size="small"
+                      danger
+                      icon={<Trash2 size={PAGE_ACTION_ICON_SIZE} />}
+                    >
+                      {t('layoutEditor.screenPages.delete')}
+                    </Button>
+                  </Popconfirm>
+                </div>
+              </>
             )}
           </Card>
 
