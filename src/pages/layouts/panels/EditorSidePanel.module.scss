@@ -55,16 +55,6 @@
   min-width: 0;
 }
 
-.screenTitle {
-  flex: 0 0 auto;
-  margin-bottom: sp(xs);
-  color: $sys-text-secondary;
-  font-size: fs(xs);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 // The inspector holds its width whether or not a widget is selected: a column
 // that comes and goes would rescale the canvas on every click.
 .inspector {

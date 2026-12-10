@@ -28,6 +28,7 @@ import { WidgetBindingsSummary } from '@features/hotkey-bindings/WidgetBindingsS
 import { useMainNavigationStore } from '@features/main-navigation/main-navigation-context';
 
 import { useSnapWidget } from './use-snap-widget';
+import { InspectorHeader } from './InspectorHeader';
 import styles from './WidgetInspector.module.scss';
 
 const ICON_SIZE = 14;
@@ -100,9 +101,7 @@ export const WidgetInspector = observer(() => {
 
   return (
     <div className={styles.root}>
-      <header className={styles.header}>
-        <span className={styles.name}>{getWidgetLabel(t, widget)}</span>
-
+      <InspectorHeader title={getWidgetLabel(t, widget)}>
         {total > 1 && (
           <Tooltip
             title={
@@ -117,7 +116,7 @@ export const WidgetInspector = observer(() => {
             </span>
           </Tooltip>
         )}
-      </header>
+      </InspectorHeader>
 
       <div className={styles.body}>
         {/* One fold for the whole editor, not per widget: folded once, the

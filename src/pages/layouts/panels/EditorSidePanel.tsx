@@ -7,6 +7,7 @@ import { PanelLeftClose } from 'lucide-react';
 import { useLayoutEditorUiStore } from '@features/layout-editor/layout-editor-ui-context';
 import { cx } from '@shared/lib/class-names';
 
+import { InspectorHeader } from './InspectorHeader';
 import styles from './EditorSidePanel.module.scss';
 
 type PanelSide = 'left' | 'right';
@@ -84,9 +85,7 @@ export const EditorSidePanel = observer(
           </div>
         )}
 
-        {headerControl && title && (
-          <div className={styles.screenTitle}>{title}</div>
-        )}
+        {headerControl && title && <InspectorHeader title={title} />}
         {children}
       </aside>
     );
