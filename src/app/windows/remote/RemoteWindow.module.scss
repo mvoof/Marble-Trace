@@ -14,8 +14,7 @@
   user-select: none;
 }
 
-.pageNavigation,
-.pagingTag {
+.pageNavigation {
   position: absolute;
   inset-inline-start: 50%;
   inset-block-end: max(sp(sm), env(safe-area-inset-bottom));
@@ -27,16 +26,6 @@
   border-radius: radius(lg);
   background: $sys-bg-raised;
   color: $sys-text-primary;
-}
-
-.pagingTag {
-  inset-block-start: max(sp(sm), env(safe-area-inset-top));
-  inset-block-end: auto;
-  padding: sp(xs) sp(sm);
-  pointer-events: none;
-}
-
-.pageNavigation {
   button {
     min-width: rem(44);
     min-height: rem(44);

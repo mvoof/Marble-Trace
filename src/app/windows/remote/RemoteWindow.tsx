@@ -9,6 +9,7 @@ import { RemoteFullscreenButton } from './RemoteFullscreenButton';
 import styles from './RemoteWindow.module.scss';
 import { useRemoteScreenStore } from '@features/remote-screens/remote-screen-context';
 import { useLayoutToastStore } from '@entities/layout/layout-toast-context';
+import { ScreenToast, ScreenToastStack } from '@app/windows/ScreenToast';
 
 /**
  * Shell of a remote screen: the browser-side counterpart of `OverlayWindow`.
@@ -67,11 +68,13 @@ export const RemoteWindow = observer(() => {
 
       {screen.isReady && <RemoteFullscreenButton />}
       {screen.isReady && screen.snapshot && layoutToast.pageId !== null && (
-        <output className={styles.pagingTag}>
-          {screen.snapshot.pagingSelected &&
-            `${screen.snapshot.monitor.name} · `}
-          {activePageName}
-        </output>
+        <ScreenToastStack>
+          <ScreenToast>
+            {screen.snapshot.pagingSelected &&
+              `${screen.snapshot.monitor.name} · `}
+            {activePageName}
+          </ScreenToast>
+        </ScreenToastStack>
       )}
       {pages.length > 1 && (
         <nav
