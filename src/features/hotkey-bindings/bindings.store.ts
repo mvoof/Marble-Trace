@@ -14,6 +14,23 @@ export type WidgetBindingRow = {
 };
 
 export class BindingsStore {
+  screenPageActions: HotkeyAction[] = [];
+
+  get actions(): HotkeyAction[] {
+    return [...this.registry.actions, ...this.screenPageActions];
+  }
+
+  actionById(actionId: string): HotkeyAction | undefined {
+    return (
+      this.registry.byId.get(actionId) ??
+      this.screenPageActions.find((action) => action.id === actionId)
+    );
+  }
+
+  setScreenPageActions(actions: HotkeyAction[]) {
+    this.screenPageActions = actions;
+    this.mutationId += 1;
+  }
   /**
    * Only what the user changed — the sole persisted value. An action absent
    * here takes its default from the registry, so a newly shipped action with a
@@ -38,7 +55,7 @@ export class BindingsStore {
     for (const [actionId, bindings] of Object.entries(this.overrides)) {
       // Overrides for actions this build does not know are kept on disk but
       // never dispatched — see applyBindings.
-      if (this.registry.byId.has(actionId)) {
+      if (this.actionById(actionId)) {
         effective[actionId] = bindings;
       }
     }
@@ -148,7 +165,7 @@ export class BindingsStore {
   get actionsByBinding(): Map<string, string[]> {
     const byBinding = new Map<string, string[]>();
 
-    for (const action of this.registry.actions) {
+    for (const action of this.actions) {
       for (const binding of this.bindingsFor(action.id)) {
         const key = bindingKey(binding);
         const actionIds = byBinding.get(key);

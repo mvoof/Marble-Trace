@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_WIDGET_BY_ID } from '@entities/widget/widget-catalog';
+import { normalizeWidgets } from '@entities/layout/widget-normalize';
 import type {
   LayoutMonitor,
   SavedLayout,
@@ -63,6 +64,33 @@ const storedChat = (
   frame: { x: 10, y: 20, width: 300, height: 200 },
   settings,
   ...extra,
+});
+
+it('preserves a widget on a named starting page through settings reload', () => {
+  const layout: SavedLayout = {
+    id: 'testing-pages',
+    name: 'Testing pages',
+    createdAt: 0,
+    monitors: [
+      {
+        ...LEFT,
+        pages: [
+          { id: 'first', name: '' },
+          { id: 'chat', name: 'Chat' },
+        ],
+        startPageId: 'chat',
+      },
+    ],
+    widgets: [instanceOf(CHAT, { monitor: LEFT.name, pageId: 'chat' })],
+  };
+  const reloaded = decodeLayout(encodeLayout(layout));
+
+  expect(reloaded.monitors[0].startPageId).toBe('chat');
+  expect(
+    normalizeWidgets(reloaded.widgets, reloaded).find(
+      (widget) => widget.id === CHAT
+    )?.pageId
+  ).toBe('chat');
 });
 
 describe('a widget on disk', () => {

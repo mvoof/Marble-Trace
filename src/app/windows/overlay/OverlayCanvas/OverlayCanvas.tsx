@@ -93,6 +93,11 @@ export const OverlayCanvas = observer(() => {
       className={`${styles.canvas} ${dragMode ? styles.dragActive : ''}`}
       style={{ pointerEvents: mouseEnabled ? 'auto' : 'none' }}
     >
+      {layouts.selectedPagingScreen && (
+        <div className={styles.pagingSelected}>
+          {t('layoutEditor.screenPages.selected', { defaultValue: 'Selected' })}
+        </div>
+      )}
       {dragMode && (
         <Suspense fallback={null}>
           <DragModeBar />

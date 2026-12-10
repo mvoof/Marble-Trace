@@ -1,6 +1,6 @@
 import { reaction, runInAction, compareStructural } from 'mobx';
 
-import { listenRemoteDevice } from '@shared/api/events.service';
+import { listenRemoteDevice, listenTo } from '@shared/api/events.service';
 import {
   publishRemoteSnapshot,
   startRemoteServer,
@@ -19,8 +19,8 @@ import type { RemoteDevice } from '@shared/contracts/generated/bindings';
  * Main-window half of the remote screens: it owns the server's lifetime and
  * feeds it one snapshot per remote screen.
  *
- * Deliberately one-way. The browsers never talk back, so nothing here listens
- * for anything — a device on the network cannot reach the settings file.
+ * The server reports viewport changes and page navigation for the browser's
+ * own screen. Page navigation changes the runtime view in main.
  */
 
 /** Enough to coalesce a drag in the layout editor into one publish. */
@@ -132,6 +132,20 @@ export const registerRemotePublishing = (root: MainRoot) => {
     runInAction(() => root.remoteDevices.upsert(device));
     fitScreenOnFirstConnect(root, device);
   });
+  const pageUnlisten = listenTo<{ slug: string; direction: 1 | -1 }>(
+    'remote://page-step',
+    ({ payload }) => {
+      const target = root.layouts.remoteScreenBySlug(payload.slug);
+
+      if (target && (payload.direction === 1 || payload.direction === -1)) {
+        root.layouts.cycleScreenPage(
+          target.layout,
+          target.screen,
+          payload.direction
+        );
+      }
+    }
+  );
 
   const disposers = [
     reaction(
@@ -167,6 +181,7 @@ export const registerRemotePublishing = (root: MainRoot) => {
 
   return () => {
     void deviceUnlisten.then((unlisten) => unlisten());
+    void pageUnlisten.then((unlisten) => unlisten());
     disposers.forEach((dispose) => dispose());
   };
 };

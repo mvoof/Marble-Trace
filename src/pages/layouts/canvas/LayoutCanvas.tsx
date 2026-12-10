@@ -150,7 +150,15 @@ export const LayoutCanvas = observer(() => {
                   ? componentForWidget(widget.type)
                   : undefined;
 
-                if (!widget || !Widget) {
+                if (
+                  !widget ||
+                  !Widget ||
+                  (layouts.editingLayout &&
+                    !layouts.isWidgetOnScreenPage(
+                      layouts.editingLayout,
+                      widget
+                    ))
+                ) {
                   return null;
                 }
 

@@ -49,6 +49,11 @@ export class LayoutEditorUiStore {
   isPanelOpen = false;
   /** The inspector's drawer, when the canvas fills the view. */
   isInspectorOpen = false;
+  screenSettingsMonitorName: string | null = null;
+
+  showScreenSettings(monitorName: string | null) {
+    this.screenSettingsMonitorName = monitorName;
+  }
   isUploadingBackground = false;
   /**
    * Whether the monitor arrangement is drawn above the canvas. Hidden, the
@@ -84,6 +89,7 @@ export class LayoutEditorUiStore {
       () => layouts.editingLayoutId,
       () => {
         this.selectWidget(null);
+        this.showScreenSettings(null);
         this.forgetWidgetListKeeps();
       }
     );

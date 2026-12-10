@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
 import { observer } from 'mobx-react-lite';
+import { useTranslation } from 'react-i18next';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 import { RemoteCanvas } from './RemoteCanvas';
 import { RemoteStatusOverlay } from './RemoteStatusOverlay';
@@ -17,6 +19,11 @@ import { useRemoteScreenStore } from '@features/remote-screens/remote-screen-con
  */
 export const RemoteWindow = observer(() => {
   const screen = useRemoteScreenStore();
+  const { t } = useTranslation('main-app');
+  const pages = screen.snapshot?.monitor.pages ?? [];
+  const activeIndex = pages.findIndex(
+    (page) => page.id === screen.snapshot?.activePageId
+  );
 
   useEffect(() => {
     const measure = () => {
@@ -52,6 +59,41 @@ export const RemoteWindow = observer(() => {
       <RemoteStatusOverlay />
 
       {screen.isReady && <RemoteFullscreenButton />}
+      {pages.length > 1 && (
+        <nav
+          className={styles.pageNavigation}
+          aria-label={t('layoutEditor.screenPages.active', {
+            defaultValue: 'Active page',
+          })}
+        >
+          {screen.snapshot?.pagingSelected && (
+            <span>
+              {t('layoutEditor.screenPages.selected', {
+                defaultValue: 'Selected',
+              })}
+            </span>
+          )}
+          <button
+            type="button"
+            aria-label={t('bindings.actions.previousPage')}
+            disabled={screen.connection !== 'connected'}
+            onClick={() => screen.sendPageStep?.(-1)}
+          >
+            <ChevronLeft size={20} />
+          </button>
+          <span>
+            {pages[activeIndex]?.name || `${activeIndex + 1} / ${pages.length}`}
+          </span>
+          <button
+            type="button"
+            aria-label={t('bindings.actions.nextPage')}
+            disabled={screen.connection !== 'connected'}
+            onClick={() => screen.sendPageStep?.(1)}
+          >
+            <ChevronRight size={20} />
+          </button>
+        </nav>
+      )}
     </div>
   );
 });

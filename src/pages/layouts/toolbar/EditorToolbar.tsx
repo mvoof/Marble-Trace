@@ -24,6 +24,7 @@ import { cx } from '@shared/lib/class-names';
 import { AddWidgetMenu } from './AddWidgetMenu';
 import { HistoryButtons } from './HistoryButtons';
 import { MonitorPicker } from './MonitorPicker';
+import { ScreenPageControls } from './ScreenPageControls';
 import { MoreMenu } from './MoreMenu';
 import { ScenarioPicker } from './ScenarioPicker';
 import { ToolbarButton } from '@shared/ui/Toolbar/ToolbarButton';
@@ -170,6 +171,9 @@ export const EditorToolbar = observer(
 
           <ToolbarCluster>
             <MonitorPicker dialogContainer={dialogContainer} />
+            {isCanvasOnly && editorUi.focusedMonitorName && (
+              <ScreenPageControls monitorName={editorUi.focusedMonitorName} />
+            )}
 
             {!isCanvasOnly && (
               <ToolbarButton

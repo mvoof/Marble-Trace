@@ -78,6 +78,24 @@
     "updateAndRestart": "Update & Restart"
   },
   "layoutEditor": {
+    "screenPages": {
+      "previous": "Previous page",
+      "next": "Next page",
+      "add": "Add page",
+      "active": "Active page",
+      "number": "Page {{number}}",
+      "name": "Page name",
+      "starting": "Starting page",
+      "makeStarting": "Make starting page",
+      "moveEarlier": "Move page earlier",
+      "moveLater": "Move page later",
+      "deleteConfirm": "Delete this page and its widgets?",
+      "delete": "Delete page",
+      "settings": "Screen settings",
+      "selected": "Selected",
+      "count_one": "{{count}} page",
+      "count_other": "{{count}} pages"
+    },
     "backToLayouts": "Back to Layouts",
     "toggleWidgetPanel": "Toggle widget panel",
     "create": "Create",
@@ -841,6 +859,12 @@
       "unknownDevice": "Unknown device"
     },
     "actions": {
+      "previousScreen": "Previous screen",
+      "nextScreen": "Next screen",
+      "previousPage": "Previous page",
+      "nextPage": "Next page",
+      "showPage": "Show page",
+      "holdPage": "Show page while held",
       "toggleDragMode": "Drag mode",
       "toggleInteractMode": "Interact mode",
       "pushToTalk": "Push to talk (voice crew)",

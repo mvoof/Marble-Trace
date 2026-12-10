@@ -623,6 +623,24 @@
     }
   },
   "layoutEditor": {
+    "screenPages": {
+      "previous": "Página anterior",
+      "next": "Próxima página",
+      "add": "Adicionar página",
+      "active": "Página ativa",
+      "number": "Página {{number}}",
+      "name": "Nome da página",
+      "starting": "Página inicial",
+      "makeStarting": "Definir como página inicial",
+      "moveEarlier": "Mover página para trás",
+      "moveLater": "Mover página para frente",
+      "deleteConfirm": "Excluir esta página e seus widgets?",
+      "delete": "Excluir página",
+      "settings": "Configurações da tela",
+      "selected": "Selecionada",
+      "count_one": "{{count}} página",
+      "count_other": "{{count}} páginas"
+    },
     "backToLayouts": "Voltar aos layouts",
     "toggleWidgetPanel": "Alternar painel de widgets",
     "create": "Criar",
@@ -852,6 +870,12 @@
     "searchPressKey": "Pressione uma tecla ou botão…",
     "keyIsFree": "{{key}} não está associado a nenhuma ação.",
     "actions": {
+      "previousScreen": "Tela anterior",
+      "nextScreen": "Próxima tela",
+      "previousPage": "Página anterior",
+      "nextPage": "Próxima página",
+      "showPage": "Mostrar página",
+      "holdPage": "Mostrar página enquanto pressionado",
       "toggleDragMode": "Modo de arrastar",
       "toggleInteractMode": "Modo de interação",
       "pushToTalk": "Segure para falar (equipe de voz)",

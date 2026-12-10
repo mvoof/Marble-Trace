@@ -20,10 +20,13 @@ export const actionLabel = (
   action: HotkeyAction,
   registry: ActionRegistry,
   t: TFunction
-): string =>
-  t(`bindings.actions.${action.labelKey}`, {
+): string => {
+  const label = t(`bindings.actions.${action.labelKey}`, {
     widget: ownerLabel(action.owner, registry, t),
   });
+
+  return action.target ? `${label} · ${action.target}` : label;
+};
 
 const povLabel = (button: number, t: TFunction): string => {
   const hat = Math.floor((button - POV_BUTTON_BASE) / POV_DIRECTION_COUNT);

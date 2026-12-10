@@ -9,7 +9,7 @@
 //! pressed of all, and the state is the dispatcher's to hold rather than one
 //! window's to broadcast.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -68,6 +68,7 @@ struct Inner {
     /// Empty until the main window pushes its map: a key the user unbound must
     /// not fire because the settings file had not been read yet.
     bindings: BindingMap,
+    held_pages: HashMap<String, HashSet<Binding>>,
     context: HotkeyContext,
     modes: OverlayModes,
     /// Bumped whenever interact mode is set, so an auto-off timer armed for an
@@ -101,13 +102,33 @@ impl HotkeyRuntime {
     /// A binding went down or up: run what it fires.
     pub fn on_binding_edge(self: &Arc<Self>, binding: &Binding, pressed: bool) {
         let (fired, context, modes) = {
-            let inner = lock_or_recover(&self.inner);
+            let mut inner = lock_or_recover(&self.inner);
+            let mut fired = fired_actions(&inner.bindings, binding, pressed, &inner.context);
+            fired.retain(|action| {
+                let Fired::ScreenPage(action_id) = action else {
+                    return true;
+                };
+                if !action_id.starts_with("screen-pages:hold:") {
+                    return true;
+                }
 
-            (
-                fired_actions(&inner.bindings, binding, pressed, &inner.context),
-                inner.context.clone(),
-                inner.modes,
-            )
+                if pressed {
+                    let held = inner.held_pages.entry(action_id.clone()).or_default();
+                    let first = held.is_empty();
+                    held.insert(binding.clone());
+                    return first;
+                }
+
+                if let Some(held) = inner.held_pages.get_mut(action_id) {
+                    if held.remove(binding) && held.is_empty() {
+                        inner.held_pages.remove(action_id);
+                        return true;
+                    }
+                }
+                false
+            });
+
+            (fired, inner.context.clone(), inner.modes)
         };
 
         for action in fired {
@@ -136,6 +157,13 @@ impl HotkeyRuntime {
         let decl = match action {
             Fired::Declared(decl) => decl,
             Fired::Visibility(action_id) => return self.send_to_main(action_id),
+            Fired::ScreenPage(action_id) => {
+                return self.send_to_main(if pressed {
+                    action_id
+                } else {
+                    format!("{action_id}:release")
+                });
+            }
         };
 
         debug!(action = decl.id, pressed, "hotkey");
@@ -316,13 +344,30 @@ impl HotkeyRuntime {
     pub fn set_bindings(self: &Arc<Self>, bindings: BindingMap) {
         let _serialized = lock_or_recover(&self.registration);
         let wanted: BTreeSet<String> = keyboard_accelerators(&bindings).into_iter().collect();
-        let registered = {
+        let (registered, released_pages) = {
             let mut inner = lock_or_recover(&self.inner);
+            let mut released_pages = Vec::new();
+            inner.held_pages.retain(|action_id, held| {
+                held.retain(|binding| {
+                    bindings
+                        .get(action_id)
+                        .is_some_and(|assigned| assigned.contains(binding))
+                });
+                if held.is_empty() {
+                    released_pages.push(action_id.clone());
+                    return false;
+                }
+                true
+            });
 
             inner.bindings = bindings;
 
-            inner.registered.clone()
+            (inner.registered.clone(), released_pages)
         };
+
+        for action_id in released_pages {
+            self.send_to_main(format!("{action_id}:release"));
+        }
 
         for accelerator in registered.difference(&wanted) {
             if let Err(error) = self.host.keys.unregister(accelerator) {

@@ -119,7 +119,9 @@ and the full payloads: `docs/adr/0007-main-owns-settings.md`.
   command through the editor's own methods inside `applyClientCommand`, with
   no undo step. Pending popup edits go to the layout they started on, even
   when another layout has gone live.
-- **A remote screen never sends a command**; the hub refuses one.
+- **A remote screen never sends a settings command**; the hub refuses one.
+  The page navigation messages step the current page of the socket's own
+  screen. Main applies them to runtime state and publishes a new snapshot.
 - Main's own edits — the editor, the settings pages — write its stores
   directly, and `changeToken` (`SettingsMutationLog`) is what saves and
   republishes them.

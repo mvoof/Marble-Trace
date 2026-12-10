@@ -243,7 +243,9 @@ export class LiveWidgetsStore implements WidgetMap {
       return this.allWidgets;
     }
 
-    return layout.widgets;
+    return layout.widgets.filter((widget) =>
+      this.layoutRecords.isWidgetOnScreenPage(layout, widget)
+    );
   }
 
   get liveEnabledWidgetIds(): string[] {
@@ -465,12 +467,26 @@ export class LiveWidgetsStore implements WidgetMap {
    * (`hotkeysActOn`), browser screens included.
    */
   hotkeyInstancesOf(type: string): WidgetDefaultConfig[] {
-    return this.widgetsOfType(type).filter(hotkeysActOn);
+    return this.pageWidgetsOfType(type).filter(hotkeysActOn);
   }
 
   /** See `hotkeyLeaderAmong`. */
   private hotkeyLeaderOf(type: string): WidgetDefaultConfig | undefined {
-    return hotkeyLeaderAmong(this.widgetsOfType(type), this.editingMonitors);
+    return hotkeyLeaderAmong(
+      this.pageWidgetsOfType(type),
+      this.editingMonitors
+    );
+  }
+
+  private pageWidgetsOfType(type: string): WidgetDefaultConfig[] {
+    const layout = this.widgetOwner;
+    const widgets = this.widgetsOfType(type);
+
+    return layout
+      ? widgets.filter((widget) =>
+          this.layoutRecords.isWidgetOnScreenPage(layout, widget)
+        )
+      : widgets;
   }
 
   /** Whether the widget's hotkeys act on this instance. */
@@ -716,6 +732,8 @@ export class LiveWidgetsStore implements WidgetMap {
     layoutId: string;
     layoutName: string;
     monitor: LayoutMonitor;
+    activePageId?: string;
+    pagingSelected?: boolean;
     widgets: WidgetDefaultConfig[];
   }) {
     runInAction(() => {
@@ -724,6 +742,19 @@ export class LiveWidgetsStore implements WidgetMap {
         screen.layoutName,
         screen.monitor
       );
+      this.layoutRecords.setClientPagingSelection(
+        screen.pagingSelected ? screen.monitor.name : null
+      );
+      const layout = this.layoutRecords.editingLayout;
+
+      if (layout && screen.activePageId) {
+        this.layoutRecords.selectScreenPage(
+          layout,
+          screen.monitor,
+          screen.activePageId
+        );
+      }
+
       this.syncWidgetSet(screen.widgets);
     });
   }
@@ -741,9 +772,15 @@ export class LiveWidgetsStore implements WidgetMap {
 
   /** One monitor's own widget list, as the editor shows it (`monitorWidgetRowsOf`). */
   monitorWidgetRows(monitorName: string): MonitorWidgetRow[] {
+    const layout = this.widgetOwner;
+
     return monitorWidgetRowsOf(
       DEFAULT_WIDGETS,
-      this.allWidgets,
+      layout
+        ? this.allWidgets.filter((widget) =>
+            this.layoutRecords.isWidgetOnScreenPage(layout, widget)
+          )
+        : this.allWidgets,
       monitorName,
       new Set(availableWidgetIdsOf(DEFAULT_WIDGETS, this.capabilitiesOf()))
     );
@@ -787,7 +824,9 @@ export class LiveWidgetsStore implements WidgetMap {
     if (!layout || !monitor || !DEFAULT_WIDGET_BY_ID.has(type)) return null;
 
     const instances = widgetsOnMonitor(this.allWidgets, monitorName).filter(
-      (widget) => widget.type === type
+      (widget) =>
+        widget.type === type &&
+        this.layoutRecords.isWidgetOnScreenPage(layout, widget)
     );
     const change = monitorSwitchOf(instances, enabled);
 
@@ -810,6 +849,10 @@ export class LiveWidgetsStore implements WidgetMap {
       const template =
         this.widgetDefaults.getWidget(type) ?? DEFAULT_WIDGET_BY_ID.get(type)!;
       const created = instanceFromTemplate(template, type, monitor, layout);
+
+      if (monitor.pages) {
+        created.pageId = this.layoutRecords.screenPageId(layout, monitor);
+      }
 
       layout.widgets.push(created);
       switchedOnId = created.id;
@@ -835,8 +878,12 @@ export class LiveWidgetsStore implements WidgetMap {
       return null;
     }
 
+    const layout = this.widgetOwner;
     const standing = this.widgetsOnMonitorNamed(monitorName).find(
-      (widget) => widget.type === type
+      (widget) =>
+        widget.type === type &&
+        layout &&
+        this.layoutRecords.isWidgetOnScreenPage(layout, widget)
     );
     const addedId = standing
       ? this.duplicateWidget(standing.id)
@@ -944,6 +991,13 @@ export class LiveWidgetsStore implements WidgetMap {
     this.pushUndo();
 
     widget.monitor = move.monitor;
+    const target = layout?.monitors.find(
+      (monitor) => monitor.name === move.monitor
+    );
+    widget.pageId =
+      layout && target?.pages
+        ? this.layoutRecords.screenPageId(layout, target)
+        : undefined;
     widget.userSettings.x = move.x;
     widget.userSettings.y = move.y;
     widget.userSettings.zIndex = topZIndex(this.allWidgets, widgetId) + 1;

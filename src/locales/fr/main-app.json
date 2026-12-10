@@ -623,6 +623,24 @@
     }
   },
   "layoutEditor": {
+    "screenPages": {
+      "previous": "Page précédente",
+      "next": "Page suivante",
+      "add": "Ajouter une page",
+      "active": "Page active",
+      "number": "Page {{number}}",
+      "name": "Nom de la page",
+      "starting": "Page de démarrage",
+      "makeStarting": "Définir comme page de démarrage",
+      "moveEarlier": "Reculer la page",
+      "moveLater": "Avancer la page",
+      "deleteConfirm": "Supprimer cette page et ses widgets ?",
+      "delete": "Supprimer la page",
+      "settings": "Paramètres de l’écran",
+      "selected": "Sélectionné",
+      "count_one": "{{count}} page",
+      "count_other": "{{count}} pages"
+    },
     "backToLayouts": "Retour aux dispositions",
     "toggleWidgetPanel": "Afficher/masquer le panneau des widgets",
     "create": "Créer",
@@ -852,6 +870,12 @@
     "searchPressKey": "Appuyez sur une touche ou un bouton…",
     "keyIsFree": "{{key}} n’est attribué à rien.",
     "actions": {
+      "previousScreen": "Écran précédent",
+      "nextScreen": "Écran suivant",
+      "previousPage": "Page précédente",
+      "nextPage": "Page suivante",
+      "showPage": "Afficher la page",
+      "holdPage": "Afficher la page pendant l’appui",
       "toggleDragMode": "Mode déplacement",
       "toggleInteractMode": "Mode interaction",
       "pushToTalk": "Maintenir pour parler (équipe vocale)",

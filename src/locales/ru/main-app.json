@@ -80,6 +80,26 @@
     "updateAndRestart": "Обновить и перезапустить"
   },
   "layoutEditor": {
+    "screenPages": {
+      "previous": "Предыдущая страница",
+      "next": "Следующая страница",
+      "add": "Добавить страницу",
+      "active": "Активная страница",
+      "number": "Страница {{number}}",
+      "name": "Название страницы",
+      "starting": "Стартовая страница",
+      "makeStarting": "Сделать стартовой",
+      "moveEarlier": "Переместить страницу назад",
+      "moveLater": "Переместить страницу вперёд",
+      "deleteConfirm": "Удалить эту страницу и её виджеты?",
+      "delete": "Удалить страницу",
+      "settings": "Настройки экрана",
+      "selected": "Выбран",
+      "count_one": "{{count}} страница",
+      "count_other": "{{count}} страниц",
+      "count_few": "{{count}} страницы",
+      "count_many": "{{count}} страниц"
+    },
     "backToLayouts": "Назад к раскладкам",
     "toggleWidgetPanel": "Показать/скрыть панель виджетов",
     "create": "Создать",
@@ -849,6 +869,12 @@
       "unknownDevice": "Неизвестное устройство"
     },
     "actions": {
+      "previousScreen": "Предыдущий экран",
+      "nextScreen": "Следующий экран",
+      "previousPage": "Предыдущая страница",
+      "nextPage": "Следующая страница",
+      "showPage": "Показать страницу",
+      "holdPage": "Показывать страницу, пока кнопка зажата",
       "toggleDragMode": "Режим перетаскивания",
       "toggleInteractMode": "Режим взаимодействия",
       "pushToTalk": "Рация экипажа (удерживать)",

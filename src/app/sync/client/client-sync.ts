@@ -54,6 +54,8 @@ export const applyClientSnapshot = (
       layoutId: snapshot.layoutId,
       layoutName: snapshot.layoutName,
       monitor: snapshot.monitor,
+      activePageId: snapshot.activePageId,
+      pagingSelected: snapshot.pagingSelected,
       widgets: snapshot.widgets,
     });
   });

@@ -22,6 +22,7 @@ export interface HotkeyAction {
   owner: string;
   /** i18n key under `bindings.actions` in main-app.json. */
   labelKey: string;
+  target?: string;
   kind: HotkeyKind;
   trigger: BindingTrigger;
   /** Shipped default; absent means the action starts unbound. */

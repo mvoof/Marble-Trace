@@ -29,7 +29,7 @@ export const BindingsSettings = observer(() => {
   const matches = (actionId: string): boolean => {
     if (query === '') return true;
 
-    const action = bindings.registry.byId.get(actionId);
+    const action = bindings.actionById(actionId);
 
     if (!action) return false;
 
@@ -59,7 +59,7 @@ export const BindingsSettings = observer(() => {
   const groups = shownOwners
     .map((owner) => ({
       owner,
-      actionIds: bindings.registry.actions
+      actionIds: bindings.actions
         .filter((action) => action.owner === owner && matches(action.id))
         .map((action) => action.id),
     }))

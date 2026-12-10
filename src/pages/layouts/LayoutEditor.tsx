@@ -14,6 +14,9 @@ import { EditorSidePanel } from './panels/EditorSidePanel';
 import { LayoutWidgetPanel } from './panels/LayoutWidgetPanel';
 import { WidgetInspector } from './panels/WidgetInspector';
 import { EditorToolbar } from './toolbar/EditorToolbar';
+import { BackgroundControls } from './toolbar/BackgroundControls';
+import { ScreenPageControls } from './toolbar/ScreenPageControls';
+import { BindingCaptureModal } from '@features/hotkey-bindings/BindingCaptureModal';
 import { useToolbarBottom } from './use-toolbar-bottom';
 import styles from './LayoutEditor.module.scss';
 
@@ -76,6 +79,7 @@ export const LayoutEditor = observer(
         // The next layout opened starts on the overview, not on a screen
         // this one had in focus.
         editorUi.showOverview();
+        editorUi.showScreenSettings(null);
 
         return;
       }
@@ -116,6 +120,7 @@ export const LayoutEditor = observer(
             dialogContainer={dialogContainer}
             onBack={() => handleModeChange('list')}
           />
+          <BindingCaptureModal />
 
           <div
             className={cx(
@@ -146,14 +151,33 @@ export const LayoutEditor = observer(
                 <LayoutCanvas />
               </main>
 
-              <EditorSidePanel
-                side="right"
-                title={t('layoutEditor.inspectorTitle')}
-                isOpen={editorUi.isInspectorOpen}
-                onClose={() => editorUi.setInspectorOpen(false)}
-              >
-                <WidgetInspector />
-              </EditorSidePanel>
+              {editorUi.screenSettingsMonitorName ? (
+                <EditorSidePanel
+                  side="right"
+                  title={editorUi.screenSettingsMonitorName}
+                  isOpen
+                  showDockedHeader
+                  onClose={() => editorUi.showScreenSettings(null)}
+                >
+                  <ScreenPageControls
+                    monitorName={editorUi.screenSettingsMonitorName}
+                    settings
+                  />
+                  <BackgroundControls
+                    monitorName={editorUi.screenSettingsMonitorName}
+                    onPicked={() => undefined}
+                  />
+                </EditorSidePanel>
+              ) : (
+                <EditorSidePanel
+                  side="right"
+                  title={t('layoutEditor.inspectorTitle')}
+                  isOpen={editorUi.isInspectorOpen}
+                  onClose={() => editorUi.setInspectorOpen(false)}
+                >
+                  <WidgetInspector />
+                </EditorSidePanel>
+              )}
             </div>
           </div>
         </div>

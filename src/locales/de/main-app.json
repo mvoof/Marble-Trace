@@ -623,6 +623,24 @@
     }
   },
   "layoutEditor": {
+    "screenPages": {
+      "previous": "Vorherige Seite",
+      "next": "Nächste Seite",
+      "add": "Seite hinzufügen",
+      "active": "Aktive Seite",
+      "number": "Seite {{number}}",
+      "name": "Seitenname",
+      "starting": "Startseite",
+      "makeStarting": "Als Startseite festlegen",
+      "moveEarlier": "Seite nach vorn verschieben",
+      "moveLater": "Seite nach hinten verschieben",
+      "deleteConfirm": "Diese Seite und ihre Widgets löschen?",
+      "delete": "Seite löschen",
+      "settings": "Bildschirmeinstellungen",
+      "selected": "Ausgewählt",
+      "count_one": "{{count}} Seite",
+      "count_other": "{{count}} Seiten"
+    },
     "backToLayouts": "Zurück zu den Layouts",
     "toggleWidgetPanel": "Widget-Leiste umschalten",
     "create": "Erstellen",
@@ -852,6 +870,12 @@
     "searchPressKey": "Taste oder Gerätetaste drücken …",
     "keyIsFree": "{{key}} ist nicht belegt.",
     "actions": {
+      "previousScreen": "Vorheriger Bildschirm",
+      "nextScreen": "Nächster Bildschirm",
+      "previousPage": "Vorherige Seite",
+      "nextPage": "Nächste Seite",
+      "showPage": "Seite anzeigen",
+      "holdPage": "Seite beim Gedrückthalten anzeigen",
       "toggleDragMode": "Verschiebemodus",
       "toggleInteractMode": "Interaktionsmodus",
       "pushToTalk": "Zum Sprechen drücken (Sprachcrew)",

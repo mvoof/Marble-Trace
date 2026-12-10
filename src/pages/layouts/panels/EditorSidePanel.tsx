@@ -33,6 +33,7 @@ interface EditorSidePanelProps {
   isOpen: boolean;
   onClose: () => void;
   children: ReactNode;
+  showDockedHeader?: boolean;
 }
 
 /**
@@ -41,7 +42,14 @@ interface EditorSidePanelProps {
  * canvas, with a header to close it, so opening it never rescales the canvas.
  */
 export const EditorSidePanel = observer(
-  ({ side, title, isOpen, onClose, children }: EditorSidePanelProps) => {
+  ({
+    side,
+    title,
+    isOpen,
+    onClose,
+    children,
+    showDockedHeader,
+  }: EditorSidePanelProps) => {
     const editorUi = useLayoutEditorUiStore();
     const { t } = useTranslation('main-app');
     const isCanvasOnly = editorUi.isCanvasOnly;
@@ -55,7 +63,7 @@ export const EditorSidePanel = observer(
           isCanvasOnly && isOpen && classes.drawerOpen
         )}
       >
-        {isCanvasOnly && (
+        {(isCanvasOnly || showDockedHeader) && (
           <div className={styles.panelDrawerHeader}>
             <span className={styles.panelDrawerTitle}>{title}</span>
             <Tooltip title={t('layoutEditor.hidePanel')}>

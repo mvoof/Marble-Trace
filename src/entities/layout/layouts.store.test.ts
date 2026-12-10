@@ -43,6 +43,27 @@ const layoutNamed = (id: string, monitors: LayoutMonitor[]): SavedLayout => ({
   widgets: [],
 });
 
+describe('screen pages', () => {
+  it('cycles each screen independently and restores the underlying page on release', () => {
+    const store = new LayoutsStore(new SettingsMutationLog());
+    store.setLayouts([layoutNamed('race', [DISPLAY, SECOND_DISPLAY])], 'race');
+    const layout = store.editingLayout!;
+    const [main, side] = layout.monitors;
+
+    store.addScreenPage(layout, main);
+    const secondPage = store.screenPageId(layout, main);
+    expect(store.screenPageId(layout, side)).toBe('first');
+    store.cycleScreenPage(layout, main, 1);
+    expect(store.screenPageId(layout, main)).toBe('first');
+    store.holdScreenPage(layout, main, secondPage, true);
+    expect(store.screenPageId(layout, main)).toBe(secondPage);
+    store.holdScreenPage(layout, main, secondPage, false);
+    expect(store.screenPageId(layout, main)).toBe('first');
+    store.cycleScreenPage(layout, main, -1);
+    expect(store.screenPageId(layout, main)).toBe(secondPage);
+  });
+});
+
 /**
  * A store and the log its writes mark themselves in — the whole of what a
  * layout record needs. Nothing is stood in for, because the records reach

@@ -25,6 +25,19 @@ export const isDisplayMonitor = (monitor: LayoutMonitor): boolean =>
 export const cloneMonitor = (monitor: LayoutMonitor): LayoutMonitor => ({
   name: monitor.name,
   bounds: { ...monitor.bounds },
+  ...(Array.isArray(monitor.pages)
+    ? {
+        pages: monitor.pages
+          .filter(
+            (page) =>
+              typeof page?.id === 'string' && typeof page?.name === 'string'
+          )
+          .map((page) => ({ ...page })),
+      }
+    : {}),
+  ...(typeof monitor.startPageId === 'string'
+    ? { startPageId: monitor.startPageId }
+    : {}),
   ...(monitor.kind ? { kind: monitor.kind } : {}),
   ...(monitor.slug ? { slug: monitor.slug } : {}),
   ...(monitor.fittedToDevice ? { fittedToDevice: true } : {}),

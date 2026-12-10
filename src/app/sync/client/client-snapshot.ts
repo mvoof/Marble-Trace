@@ -43,7 +43,16 @@ export const clientSnapshotFor = (
     layoutId: layout.id,
     layoutName: layout.name,
     monitor: cloneMonitor(monitor),
-    widgets: widgetsOnMonitor(layout.widgets, monitor.name),
+    ...(monitor.pages
+      ? { activePageId: root.layouts.screenPageId(layout, monitor) }
+      : {}),
+    ...(layout.id === root.layouts.liveLayoutId &&
+    root.layouts.selectedPagingScreen === monitor.name
+      ? { pagingSelected: true }
+      : {}),
+    widgets: widgetsOnMonitor(layout.widgets, monitor.name).filter((widget) =>
+      root.layouts.isWidgetOnScreenPage(layout, widget)
+    ),
     hideAllWidgets: settings.hideAllWidgets,
     hideWidgetsWhenGameClosed: settings.hideWidgetsWhenGameClosed,
     hidesOffTrack: settings.autoSwitchLayouts && garageLayoutId(root) === null,
@@ -115,6 +124,7 @@ export const snapshotAppInputs = (root: MainRoot): unknown[] => {
 
   return [
     root.layouts.liveLayoutId,
+    root.layouts.screenPageRevision,
     settings.hideAllWidgets,
     settings.hideWidgetsWhenGameClosed,
     settings.autoSwitchLayouts,
