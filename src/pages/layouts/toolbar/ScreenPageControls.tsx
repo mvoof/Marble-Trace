@@ -1,34 +1,98 @@
-import { observer } from 'mobx-react-lite';
+﻿import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
 import { Button, Input, Popconfirm, Select, Space } from 'antd';
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  Trash2,
+} from 'lucide-react';
+
 import { useLayoutsStore } from '@entities/layout/layouts-context';
 import { useBindingsStore } from '@features/hotkey-bindings/bindings-context';
-import { useBindingsUiStore } from '@features/hotkey-bindings/bindings-ui-context';
-import { useDeviceInputStore } from '@features/hotkey-bindings/device-input-context';
-import {
-  actionLabel,
-  bindingLabel,
-} from '@features/hotkey-bindings/binding-labels';
+import { BindingSummaryRow } from '@features/hotkey-bindings/BindingSummaryRow';
 import { screenPageActionId } from '@features/hotkey-bindings/screen-page-actions';
-import { bindingKey } from '@shared/contracts/input-bindings';
+import { Card, PanelWidgetProvider } from '@features/widget-settings/Card';
+import { SettingRow } from '@features/widget-settings/SettingRow';
+import type { LayoutMonitor } from '@shared/contracts/widget-settings';
 import { screenPages, startingScreenPage } from '@shared/lib/screen-pages';
+import { ToolbarButton } from '@shared/ui/Toolbar/ToolbarButton';
+
+import { BackgroundControls } from './BackgroundControls';
+import styles from './ScreenPageControls.module.scss';
+
+const PAGE_ACTION_ICON_SIZE = 14;
+
+const usePageOptions = (monitor: LayoutMonitor | undefined) => {
+  const { t } = useTranslation('main-app');
+
+  return monitor
+    ? screenPages(monitor).map((page, index) => ({
+        value: page.id,
+        label:
+          page.name ||
+          t('layoutEditor.screenPages.number', { number: index + 1 }),
+      }))
+    : [];
+};
 
 export const ScreenPageControls = observer(
-  ({
-    monitorName,
-    settings = false,
-  }: {
-    monitorName: string;
-    settings?: boolean;
-  }) => {
+  ({ monitorName }: { monitorName: string }) => {
     const layouts = useLayoutsStore();
-    const bindings = useBindingsStore();
-    const bindingsUi = useBindingsUiStore();
-    const devices = useDeviceInputStore();
     const { t } = useTranslation('main-app');
     const layout = layouts.editingLayout;
     const monitor = layouts.monitorByName(monitorName);
+    const options = usePageOptions(monitor);
+
+    if (!layout || !monitor) {
+      return null;
+    }
+
+    return (
+      <div className={styles.navigation}>
+        <ToolbarButton
+          icon={ChevronLeft}
+          title={t('layoutEditor.screenPages.previous')}
+          isDisabled={options.length < 2}
+          onClick={() => layouts.cycleScreenPage(layout, monitor, -1)}
+        />
+        <Select
+          size="small"
+          className={styles.navigationSelect}
+          aria-label={t('layoutEditor.screenPages.active')}
+          value={layouts.screenPageId(layout, monitor)}
+          options={options}
+          popupMatchSelectWidth={false}
+          onChange={(pageId) =>
+            layouts.selectScreenPage(layout, monitor, pageId)
+          }
+        />
+        <ToolbarButton
+          icon={ChevronRight}
+          title={t('layoutEditor.screenPages.next')}
+          isDisabled={options.length < 2}
+          onClick={() => layouts.cycleScreenPage(layout, monitor, 1)}
+        />
+        <ToolbarButton
+          icon={Plus}
+          title={t('layoutEditor.screenPages.add')}
+          onClick={() => layouts.addScreenPage(layout, monitor)}
+        />
+      </div>
+    );
+  }
+);
+
+export const ScreenPageSettings = observer(
+  ({ monitorName }: { monitorName: string }) => {
+    const layouts = useLayoutsStore();
+    const bindings = useBindingsStore();
+    const { t } = useTranslation('main-app');
+    const layout = layouts.editingLayout;
+    const monitor = layouts.monitorByName(monitorName);
+    const options = usePageOptions(monitor);
 
     if (!layout || !monitor) {
       return null;
@@ -36,170 +100,120 @@ export const ScreenPageControls = observer(
 
     const pages = screenPages(monitor);
     const activeId = layouts.screenPageId(layout, monitor);
-    const activePage = pages.find((page) => page.id === activeId);
     const activeIndex = pages.findIndex((page) => page.id === activeId);
-    const previousLabel = t('layoutEditor.screenPages.previous', {
-      defaultValue: 'Previous page',
-    });
-    const nextLabel = t('layoutEditor.screenPages.next', {
-      defaultValue: 'Next page',
-    });
-    const addLabel = t('layoutEditor.screenPages.add', {
-      defaultValue: 'Add page',
-    });
+    const activeName = pages[activeIndex]?.name ?? '';
+    const actions = [
+      screenPageActionId('previous', layout.id, monitor.name),
+      screenPageActionId('next', layout.id, monitor.name),
+      screenPageActionId('show', layout.id, monitor.name, activeId),
+      screenPageActionId('hold', layout.id, monitor.name, activeId),
+    ];
 
     return (
-      <Space wrap>
-        <Button
-          aria-label={previousLabel}
-          title={previousLabel}
-          icon={<ChevronLeft size={16} />}
-          disabled={pages.length < 2}
-          onClick={() => layouts.cycleScreenPage(layout, monitor, -1)}
-        />
-        <Select
-          aria-label={t('layoutEditor.screenPages.active', {
-            defaultValue: 'Active page',
-          })}
-          value={activeId}
-          options={pages.map((page, index) => ({
-            value: page.id,
-            label:
-              page.name ||
-              t('layoutEditor.screenPages.number', {
-                defaultValue: 'Page {{number}}',
-                number: index + 1,
-              }),
-          }))}
-          onChange={(pageId) =>
-            layouts.selectScreenPage(layout, monitor, pageId)
-          }
-        />
-        <Button
-          aria-label={nextLabel}
-          title={nextLabel}
-          icon={<ChevronRight size={16} />}
-          disabled={pages.length < 2}
-          onClick={() => layouts.cycleScreenPage(layout, monitor, 1)}
-        />
-        <Button
-          aria-label={addLabel}
-          title={addLabel}
-          icon={<Plus size={16} />}
-          onClick={() => layouts.addScreenPage(layout, monitor)}
-        />
-        {settings && (
-          <>
-            <Input
-              key={activeId}
-              aria-label={t('layoutEditor.screenPages.name', {
-                defaultValue: 'Page name',
-              })}
-              placeholder={t('layoutEditor.screenPages.name', {
-                defaultValue: 'Page name',
-              })}
-              defaultValue={activePage?.name}
-              onBlur={(event) => {
-                if (event.target.value.trim() !== activePage?.name) {
-                  layouts.renameScreenPage(
-                    monitor,
-                    activeId,
-                    event.target.value
-                  );
-                }
-              }}
-              onPressEnter={(event) => event.currentTarget.blur()}
-            />
-            <Button
-              disabled={startingScreenPage(monitor) === activeId}
-              onClick={() => layouts.setStartingScreenPage(monitor, activeId)}
-            >
-              {startingScreenPage(monitor) === activeId
-                ? t('layoutEditor.screenPages.starting', {
-                    defaultValue: 'Starting page',
-                  })
-                : t('layoutEditor.screenPages.makeStarting', {
-                    defaultValue: 'Make starting page',
-                  })}
-            </Button>
-            <Button
-              disabled={activeIndex === 0}
-              onClick={() => layouts.moveScreenPage(monitor, activeId, -1)}
-            >
-              {t('layoutEditor.screenPages.moveEarlier', {
-                defaultValue: 'Move page earlier',
-              })}
-            </Button>
-            <Button
-              disabled={activeIndex === pages.length - 1}
-              onClick={() => layouts.moveScreenPage(monitor, activeId, 1)}
-            >
-              {t('layoutEditor.screenPages.moveLater', {
-                defaultValue: 'Move page later',
-              })}
-            </Button>
-            <Popconfirm
-              title={t('layoutEditor.screenPages.deleteConfirm', {
-                defaultValue: 'Delete this page and its widgets?',
-              })}
-              onConfirm={() =>
-                layouts.deleteScreenPage(layout, monitor, activeId)
-              }
-            >
-              <Button danger disabled={pages.length < 2}>
-                {t('layoutEditor.screenPages.delete', {
-                  defaultValue: 'Delete page',
-                })}
-              </Button>
-            </Popconfirm>
-            {pages.length > 1 &&
-              ['previous', 'next', 'show', 'hold'].map((operation) => {
-                const pageId =
-                  operation === 'show' || operation === 'hold' ? activeId : '';
-                const actionId = screenPageActionId(
-                  operation,
+      <div className={styles.settings}>
+        <PanelWidgetProvider widgetId="layout-editor-screen">
+          <Card title={t('layoutEditor.screenPages.settings')} defaultOpen>
+            <SettingRow stacked title={t('layoutEditor.screenPages.active')}>
+              <ScreenPageControls monitorName={monitorName} />
+            </SettingRow>
+            <SettingRow stacked title={t('layoutEditor.screenPages.name')}>
+              <Input
+                size="small"
+                key={JSON.stringify([
                   layout.id,
                   monitor.name,
-                  pageId
-                );
+                  activeId,
+                  activeName,
+                ])}
+                aria-label={t('layoutEditor.screenPages.name')}
+                placeholder={options[activeIndex]?.label}
+                defaultValue={activeName}
+                onBlur={(event) => {
+                  if (event.target.value.trim() !== activeName) {
+                    layouts.renameScreenPage(
+                      monitor,
+                      activeId,
+                      event.target.value
+                    );
+                  }
+                }}
+                onPressEnter={(event) => event.currentTarget.blur()}
+              />
+            </SettingRow>
+            <SettingRow stacked title={t('layoutEditor.screenPages.starting')}>
+              <Select
+                size="small"
+                className={styles.settingsSelect}
+                aria-label={t('layoutEditor.screenPages.starting')}
+                value={startingScreenPage(monitor)}
+                options={options}
+                onChange={(pageId) =>
+                  layouts.setStartingScreenPage(monitor, pageId)
+                }
+              />
+            </SettingRow>
+            {pages.length > 1 && (
+              <Space wrap>
+                <Button
+                  size="small"
+                  title={t('layoutEditor.screenPages.moveEarlier')}
+                  aria-label={t('layoutEditor.screenPages.moveEarlier')}
+                  icon={<ArrowUp size={PAGE_ACTION_ICON_SIZE} />}
+                  disabled={activeIndex === 0}
+                  onClick={() => layouts.moveScreenPage(monitor, activeId, -1)}
+                />
+                <Button
+                  size="small"
+                  title={t('layoutEditor.screenPages.moveLater')}
+                  aria-label={t('layoutEditor.screenPages.moveLater')}
+                  icon={<ArrowDown size={PAGE_ACTION_ICON_SIZE} />}
+                  disabled={activeIndex === pages.length - 1}
+                  onClick={() => layouts.moveScreenPage(monitor, activeId, 1)}
+                />
+                <Popconfirm
+                  title={t('layoutEditor.screenPages.deleteConfirm')}
+                  onConfirm={() =>
+                    layouts.deleteScreenPage(layout, monitor, activeId)
+                  }
+                >
+                  <Button
+                    size="small"
+                    danger
+                    icon={<Trash2 size={PAGE_ACTION_ICON_SIZE} />}
+                  >
+                    {t('layoutEditor.screenPages.delete')}
+                  </Button>
+                </Popconfirm>
+              </Space>
+            )}
+          </Card>
+
+          <Card title={t('widgetSettings.groups.background')}>
+            <BackgroundControls
+              monitorName={monitorName}
+              onPicked={() => undefined}
+            />
+          </Card>
+
+          {pages.length > 1 && (
+            <Card title={t('widgetSettings.groups.hotkeys')} defaultOpen>
+              {actions.map((actionId) => {
                 const action = bindings.actionById(actionId);
 
-                if (!action) {
-                  return null;
-                }
-
                 return (
-                  <div key={actionId}>
-                    <Button onClick={() => bindingsUi.startCapture(actionId)}>
-                      {actionLabel(
-                        { ...action, target: undefined },
-                        bindings.registry,
-                        t
-                      )}
-                    </Button>
-                    {bindings.bindingsFor(actionId).map((binding) => (
-                      <Button
-                        key={bindingKey(binding)}
-                        onClick={() =>
-                          bindings.removeBinding(actionId, binding)
-                        }
-                      >
-                        {bindingLabel(
-                          binding,
-                          binding.kind === 'device'
-                            ? devices.deviceById(binding.deviceId)
-                            : undefined,
-                          t
-                        )}{' '}
-                        ×
-                      </Button>
-                    ))}
-                  </div>
+                  action && (
+                    <BindingSummaryRow
+                      key={actionId}
+                      action={action}
+                      hideTarget
+                    />
+                  )
                 );
               })}
-          </>
-        )}
-      </Space>
+            </Card>
+          )}
+        </PanelWidgetProvider>
+      </div>
     );
   }
 );

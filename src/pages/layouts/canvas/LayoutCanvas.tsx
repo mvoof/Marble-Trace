@@ -113,6 +113,7 @@ export const LayoutCanvas = observer(() => {
                 view={view}
                 showGrid={showGrid}
                 gridSize={gridSize}
+                isPagingTarget={layouts.selectedPagingScreen === monitor.name}
                 onDragStart={
                   !focusedMonitor && isRemoteMonitor(monitor)
                     ? (event) => startScreenDrag(event, monitor)

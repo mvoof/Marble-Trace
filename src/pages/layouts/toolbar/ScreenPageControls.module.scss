@@ -1,0 +1,22 @@
+﻿.navigation {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: sp(xxs);
+}
+
+.navigationSelect {
+  flex: 1 1 auto;
+  min-width: rem(72);
+  max-width: rem(180);
+}
+
+.settings {
+  min-height: 0;
+  overflow-y: auto;
+  padding: sp(sm) sp(xs) 0 0;
+}
+
+.settingsSelect {
+  width: 100%;
+}

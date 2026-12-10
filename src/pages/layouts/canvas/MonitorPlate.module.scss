@@ -51,9 +51,21 @@
 
 // Dragged over another screen: the drop will slide out of it, and the tint says
 // so before the mouse is released.
+.monitorPlatePagingTarget::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border: 2px solid $race-yellow;
+  z-index: 2;
+}
+
 .monitorPlateBlocked {
   border-color: #e5484d;
   box-shadow: inset 0 0 0 9999px rgba(229, 72, 77, 0.12);
+
+  &::after {
+    border-color: inherit;
+  }
 }
 
 // Grab bar of a remote screen. Sits above the widget layer (z-index 1) — that
