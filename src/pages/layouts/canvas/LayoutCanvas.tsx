@@ -71,6 +71,8 @@ export const LayoutCanvas = observer(() => {
           isCanvasOnly ? styles.paneFullscreen : ''
         } ${draggedScreen ? styles.paneDragging : ''}`}
         ref={paneRef}
+        role="presentation"
+        onMouseDown={() => editorUi.selectWidget(null)}
       >
         {fit > 0 && (
           <div
@@ -82,8 +84,6 @@ export const LayoutCanvas = observer(() => {
                 ? `url(${backgroundSrc})`
                 : undefined,
             }}
-            role="presentation"
-            onMouseDown={() => editorUi.selectWidget(null)}
           >
             {/* The canvas shows one monitor at a time; without naming it,
                 switching monitors reads as the widgets disappearing. */}
