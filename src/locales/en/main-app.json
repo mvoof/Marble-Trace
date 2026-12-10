@@ -204,6 +204,7 @@
     "grid": "Grid",
     "background": "Background",
     "screens": "Screens",
+    "monitorArrangement": "Monitor arrangement",
     "hideArrangement": "Hide monitor arrangement",
     "showArrangement": "Show monitor arrangement",
     "scenarioTooltip": "Preview scenario",

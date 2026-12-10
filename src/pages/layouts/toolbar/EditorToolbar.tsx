@@ -3,10 +3,9 @@ import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowLeft,
-  ChevronDown,
-  ChevronUp,
   GripVertical,
   LayoutDashboard,
+  Map,
   Maximize2,
   Monitor,
   PanelLeft,
@@ -177,20 +176,6 @@ export const EditorToolbar = observer(
                 inToolbar
               />
             )}
-
-            {!isCanvasOnly && (
-              <ToolbarButton
-                icon={editorUi.isArrangementShown ? ChevronUp : ChevronDown}
-                title={
-                  editorUi.isArrangementShown
-                    ? t('layoutEditor.hideArrangement')
-                    : t('layoutEditor.showArrangement')
-                }
-                onClick={() =>
-                  editorUi.setArrangementShown(!editorUi.isArrangementShown)
-                }
-              />
-            )}
           </ToolbarCluster>
 
           <AddWidgetMenu />
@@ -214,6 +199,23 @@ export const EditorToolbar = observer(
               />
             ))}
           </ToolbarCluster>
+
+          {!isCanvasOnly && (
+            <ToolbarButton
+              icon={Map}
+              label={t('layoutEditor.monitorArrangement')}
+              isLabelCollapsible
+              isOn={editorUi.isArrangementShown}
+              title={
+                editorUi.isArrangementShown
+                  ? t('layoutEditor.hideArrangement')
+                  : t('layoutEditor.showArrangement')
+              }
+              onClick={() =>
+                editorUi.setArrangementShown(!editorUi.isArrangementShown)
+              }
+            />
+          )}
 
           <MoreMenu />
 

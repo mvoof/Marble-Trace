@@ -208,6 +208,7 @@
     "grid": "Сетка",
     "background": "Фон",
     "screens": "Экраны",
+    "monitorArrangement": "Схема мониторов",
     "hideArrangement": "Скрыть схему мониторов",
     "showArrangement": "Показать схему мониторов",
     "scenarioTooltip": "Сценарий превью",
