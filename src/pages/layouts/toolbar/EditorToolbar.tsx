@@ -172,7 +172,10 @@ export const EditorToolbar = observer(
           <ToolbarCluster>
             <MonitorPicker dialogContainer={dialogContainer} />
             {isCanvasOnly && editorUi.focusedMonitorName && (
-              <ScreenPageControls monitorName={editorUi.focusedMonitorName} />
+              <ScreenPageControls
+                monitorName={editorUi.focusedMonitorName}
+                inToolbar
+              />
             )}
 
             {!isCanvasOnly && (

@@ -7,6 +7,7 @@ import {
   ArrowUp,
   ChevronLeft,
   ChevronRight,
+  Files,
   Plus,
   Trash2,
 } from 'lucide-react';
@@ -24,6 +25,8 @@ import type { LayoutMonitor } from '@shared/contracts/widget-settings';
 import { isRemoteMonitor } from '@shared/lib/remote-screen';
 import { screenPages, startingScreenPage } from '@shared/lib/screen-pages';
 import { ToolbarButton } from '@shared/ui/Toolbar/ToolbarButton';
+import { ToolbarMenuItem } from '@shared/ui/Toolbar/ToolbarMenuItem';
+import { ToolbarPopover } from '@shared/ui/Toolbar/ToolbarPopover';
 
 import { BackgroundControls } from './BackgroundControls';
 import styles from './ScreenPageControls.module.scss';
@@ -44,7 +47,13 @@ const usePageOptions = (monitor: LayoutMonitor | undefined) => {
 };
 
 export const ScreenPageControls = observer(
-  ({ monitorName }: { monitorName: string }) => {
+  ({
+    monitorName,
+    inToolbar = false,
+  }: {
+    monitorName: string;
+    inToolbar?: boolean;
+  }) => {
     const layouts = useLayoutsStore();
     const { t } = useTranslation('main-app');
     const layout = layouts.editingLayout;
@@ -55,6 +64,9 @@ export const ScreenPageControls = observer(
       return null;
     }
 
+    const activeId = layouts.screenPageId(layout, monitor);
+    const pageTitle = t('layoutEditor.screenPages.active');
+
     return (
       <div className={styles.navigation}>
         <ToolbarButton
@@ -63,17 +75,50 @@ export const ScreenPageControls = observer(
           isDisabled={options.length < 2}
           onClick={() => layouts.cycleScreenPage(layout, monitor, -1)}
         />
-        <Select
-          size="small"
-          className={styles.navigationSelect}
-          aria-label={t('layoutEditor.screenPages.active')}
-          value={layouts.screenPageId(layout, monitor)}
-          options={options}
-          popupMatchSelectWidth={false}
-          onChange={(pageId) =>
-            layouts.selectScreenPage(layout, monitor, pageId)
-          }
-        />
+        {inToolbar ? (
+          <ToolbarPopover
+            trigger={({ isOpen, toggle }) => (
+              <ToolbarButton
+                icon={Files}
+                label={
+                  options.find((option) => option.value === activeId)?.label ??
+                  pageTitle
+                }
+                title={pageTitle}
+                isSelect
+                isExpanded={isOpen}
+                onClick={toggle}
+              />
+            )}
+          >
+            {({ close }) =>
+              options.map((option) => (
+                <ToolbarMenuItem
+                  key={option.value}
+                  icon={Files}
+                  label={option.label}
+                  isChecked={option.value === activeId}
+                  onClick={() => {
+                    layouts.selectScreenPage(layout, monitor, option.value);
+                    close();
+                  }}
+                />
+              ))
+            }
+          </ToolbarPopover>
+        ) : (
+          <Select
+            size="small"
+            className={styles.navigationSelect}
+            aria-label={pageTitle}
+            value={activeId}
+            options={options}
+            popupMatchSelectWidth={false}
+            onChange={(pageId) =>
+              layouts.selectScreenPage(layout, monitor, pageId)
+            }
+          />
+        )}
         <ToolbarButton
           icon={ChevronRight}
           title={t('layoutEditor.screenPages.next')}

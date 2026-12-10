@@ -38,12 +38,15 @@ $labels-collapse-below: 1280px;
   padding: 0 rem(7);
   color: $sys-text-primary;
   font-weight: 500;
+}
 
-  &::after {
-    content: '▾';
-    color: $sys-text-muted;
-    font-size: rem(10);
-  }
+.chevron {
+  flex: none;
+  color: $sys-text-primary;
+}
+
+.select[aria-expanded='true'] .chevron {
+  transform: rotate(180deg);
 }
 
 .iconOnly {
