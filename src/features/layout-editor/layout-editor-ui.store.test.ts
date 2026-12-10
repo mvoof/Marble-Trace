@@ -48,6 +48,24 @@ const makeStore = () => {
 };
 
 describe('LayoutEditorUiStore', () => {
+  it('switches the inspector without losing the selected widget or screen', () => {
+    const { store } = makeStore();
+    store.selectWidget('fuel');
+    expect(store.defaultScreenSettingsMonitorName).toBe('LEFT');
+
+    store.showScreenSettings('RIGHT');
+    expect(store.isInspectorOpen).toBe(true);
+    expect(store.screenSettingsMonitorName).toBe('RIGHT');
+    store.showScreenSettings(null);
+    expect(store.selectedWidgetId).toBe('fuel');
+    expect(store.screenSettingsMonitorName).toBeNull();
+    expect(store.defaultScreenSettingsMonitorName).toBe('RIGHT');
+
+    store.focusMonitor('LEFT');
+    expect(store.defaultScreenSettingsMonitorName).toBe('LEFT');
+    store.dispose();
+  });
+
   it('keeps a hidden widget in the list until forgotten or another layout opens', () => {
     const { layouts, store } = makeStore();
 

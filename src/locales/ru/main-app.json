@@ -178,6 +178,8 @@
       "phone": "Телефон"
     },
     "inspectorTitle": "Виджет",
+    "inspectorScreen": "Экран",
+    "inspectorMode": "Панель настроек",
     "inspectorActions": "Действия редактора",
     "toggleInspector": "Панель виджета",
     "duplicate": "Дублировать",

@@ -37,12 +37,32 @@
   justify-content: space-between;
   flex: 0 0 auto;
   margin-bottom: sp(xs);
+  gap: sp(sm);
 }
 
 .panelDrawerTitle {
   color: #e0e0e0;
   font-size: fs(sm);
   font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.headerControl {
+  flex: 1;
+  min-width: 0;
+}
+
+.screenTitle {
+  flex: 0 0 auto;
+  margin-bottom: sp(xs);
+  color: $sys-text-secondary;
+  font-size: fs(xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 // The inspector holds its width whether or not a widget is selected: a column

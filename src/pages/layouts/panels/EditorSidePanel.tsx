@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
 import { Button, Tooltip } from 'antd';
-import { PanelLeftClose, PanelRightClose } from 'lucide-react';
+import { PanelLeftClose } from 'lucide-react';
 
 import { useLayoutEditorUiStore } from '@features/layout-editor/layout-editor-ui-context';
 import { cx } from '@shared/lib/class-names';
@@ -29,11 +29,11 @@ const PANEL_CLASSES: Record<
 
 interface EditorSidePanelProps {
   side: PanelSide;
-  title: string;
+  title?: string;
   isOpen: boolean;
-  onClose: () => void;
+  onClose?: () => void;
   children: ReactNode;
-  showDockedHeader?: boolean;
+  headerControl?: ReactNode;
 }
 
 /**
@@ -48,35 +48,45 @@ export const EditorSidePanel = observer(
     isOpen,
     onClose,
     children,
-    showDockedHeader,
+    headerControl,
   }: EditorSidePanelProps) => {
     const editorUi = useLayoutEditorUiStore();
     const { t } = useTranslation('main-app');
     const isCanvasOnly = editorUi.isCanvasOnly;
     const classes = PANEL_CLASSES[side];
-    const CloseIcon = side === 'left' ? PanelLeftClose : PanelRightClose;
 
     return (
       <aside
+        inert={isCanvasOnly && !isOpen}
         className={cx(
           isCanvasOnly ? classes.drawer : classes.docked,
           isCanvasOnly && isOpen && classes.drawerOpen
         )}
       >
-        {(isCanvasOnly || showDockedHeader) && (
+        {(isCanvasOnly || headerControl) && (
           <div className={styles.panelDrawerHeader}>
-            <span className={styles.panelDrawerTitle}>{title}</span>
-            <Tooltip title={t('layoutEditor.hidePanel')}>
-              <Button
-                size="small"
-                type="text"
-                icon={<CloseIcon size={16} />}
-                onClick={onClose}
-              />
-            </Tooltip>
+            {headerControl ? (
+              <div className={styles.headerControl}>{headerControl}</div>
+            ) : (
+              title && <span className={styles.panelDrawerTitle}>{title}</span>
+            )}
+            {onClose && (
+              <Tooltip title={t('layoutEditor.hidePanel')}>
+                <Button
+                  size="small"
+                  type="text"
+                  icon={<PanelLeftClose size={16} />}
+                  aria-label={t('layoutEditor.hidePanel')}
+                  onClick={onClose}
+                />
+              </Tooltip>
+            )}
           </div>
         )}
 
+        {headerControl && title && (
+          <div className={styles.screenTitle}>{title}</div>
+        )}
         {children}
       </aside>
     );

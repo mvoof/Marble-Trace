@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
-import { ConfigProvider } from 'antd';
+import { ConfigProvider, Segmented } from 'antd';
 
 import { useLayoutEditorStore } from '@features/layout-editor/layout-editor-context';
 import { useLayoutEditorUiStore } from '@features/layout-editor/layout-editor-ui-context';
@@ -101,6 +101,7 @@ export const LayoutEditor = observer(
     }, [editorUi]);
 
     const isCanvasOnly = editorUi.isCanvasOnly;
+    const screenSettingsMonitorName = editorUi.screenSettingsMonitorName;
     const dialogContainer = () => rootRef.current ?? document.body;
 
     if (activeMode === 'list') {
@@ -150,28 +151,44 @@ export const LayoutEditor = observer(
                 <LayoutCanvas />
               </main>
 
-              {editorUi.screenSettingsMonitorName ? (
-                <EditorSidePanel
-                  side="right"
-                  title={editorUi.screenSettingsMonitorName}
-                  isOpen
-                  showDockedHeader
-                  onClose={() => editorUi.showScreenSettings(null)}
-                >
-                  <ScreenPageSettings
-                    monitorName={editorUi.screenSettingsMonitorName}
+              <EditorSidePanel
+                side="right"
+                title={screenSettingsMonitorName ?? undefined}
+                isOpen={editorUi.isInspectorOpen}
+                headerControl={
+                  <Segmented
+                    block
+                    size="small"
+                    aria-label={t('layoutEditor.inspectorMode')}
+                    value={screenSettingsMonitorName ? 'screen' : 'widget'}
+                    options={[
+                      {
+                        value: 'widget',
+                        label: t('layoutEditor.inspectorTitle'),
+                      },
+                      {
+                        value: 'screen',
+                        label: t('layoutEditor.inspectorScreen'),
+                        disabled:
+                          editorUi.defaultScreenSettingsMonitorName === null,
+                      },
+                    ]}
+                    onChange={(value) =>
+                      editorUi.showScreenSettings(
+                        value === 'screen'
+                          ? editorUi.defaultScreenSettingsMonitorName
+                          : null
+                      )
+                    }
                   />
-                </EditorSidePanel>
-              ) : (
-                <EditorSidePanel
-                  side="right"
-                  title={t('layoutEditor.inspectorTitle')}
-                  isOpen={editorUi.isInspectorOpen}
-                  onClose={() => editorUi.setInspectorOpen(false)}
-                >
+                }
+              >
+                {screenSettingsMonitorName ? (
+                  <ScreenPageSettings monitorName={screenSettingsMonitorName} />
+                ) : (
                   <WidgetInspector />
-                </EditorSidePanel>
-              )}
+                )}
+              </EditorSidePanel>
             </div>
           </div>
         </div>

@@ -49,10 +49,42 @@ export class LayoutEditorUiStore {
   isPanelOpen = false;
   /** The inspector's drawer, when the canvas fills the view. */
   isInspectorOpen = false;
-  screenSettingsMonitorName: string | null = null;
+  private lastScreenSettingsMonitorName: string | null = null;
+  private isScreenSettingsShown = false;
 
   showScreenSettings(monitorName: string | null) {
-    this.screenSettingsMonitorName = monitorName;
+    this.isScreenSettingsShown = monitorName !== null;
+
+    if (monitorName !== null) {
+      this.lastScreenSettingsMonitorName = monitorName;
+      this.setInspectorOpen(true);
+    }
+  }
+
+  get defaultScreenSettingsMonitorName(): string | null {
+    const monitors = this.layouts.editingLayout?.monitors ?? [];
+
+    return (
+      monitors.find((monitor) => monitor.name === this.focusedMonitorName)
+        ?.name ??
+      monitors.find(
+        (monitor) => monitor.name === this.lastScreenSettingsMonitorName
+      )?.name ??
+      monitors[0]?.name ??
+      null
+    );
+  }
+
+  get screenSettingsMonitorName(): string | null {
+    if (!this.isScreenSettingsShown) {
+      return null;
+    }
+
+    return (
+      this.layouts.editingLayout?.monitors.find(
+        (monitor) => monitor.name === this.lastScreenSettingsMonitorName
+      )?.name ?? this.defaultScreenSettingsMonitorName
+    );
   }
   isUploadingBackground = false;
   /**
@@ -90,6 +122,7 @@ export class LayoutEditorUiStore {
       () => {
         this.selectWidget(null);
         this.showScreenSettings(null);
+        this.lastScreenSettingsMonitorName = null;
         this.forgetWidgetListKeeps();
       }
     );
