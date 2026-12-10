@@ -29,6 +29,9 @@
   position: relative;
   flex: 0 0 auto;
   overflow: hidden;
+  background:
+    radial-gradient(circle at 30% 20%, rgba(80, 90, 120, 0.2), transparent 60%),
+    linear-gradient(135deg, #16181d 0%, #0b0c10 100%);
   background-size: cover;
   background-position: center;
 }
