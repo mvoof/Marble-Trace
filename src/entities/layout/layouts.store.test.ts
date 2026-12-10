@@ -44,17 +44,25 @@ const layoutNamed = (id: string, monitors: LayoutMonitor[]): SavedLayout => ({
 });
 
 describe('screen pages', () => {
-  it('cycles the paging target through screens with one page and wraps', () => {
+  it('skips screens with one page when cycling the paging target', () => {
     const store = new LayoutsStore(new SettingsMutationLog());
-    store.setLayouts([layoutNamed('race', [DISPLAY, SECOND_DISPLAY])], 'race');
+    const thirdDisplay = { ...SECOND_DISPLAY, name: 'DISPLAY3' };
+    store.setLayouts(
+      [layoutNamed('race', [DISPLAY, SECOND_DISPLAY, thirdDisplay])],
+      'race'
+    );
     const layout = store.editingLayout!;
+    expect(store.pagingTargetMonitor).toBeUndefined();
     store.addScreenPage(layout, layout.monitors[0]);
+    store.addScreenPage(layout, layout.monitors[2]);
 
     expect(store.pagingTargetMonitor?.name).toBe(DISPLAY.name);
     store.cyclePagingScreen(1);
-    expect(store.pagingTargetMonitor?.name).toBe(SECOND_DISPLAY.name);
+    expect(store.pagingTargetMonitor?.name).toBe(thirdDisplay.name);
     store.cyclePagingScreen(1);
     expect(store.pagingTargetMonitor?.name).toBe(DISPLAY.name);
+    store.cyclePagingScreen(-1);
+    expect(store.pagingTargetMonitor?.name).toBe(thirdDisplay.name);
   });
 
   it('cycles each screen independently and restores the underlying page on release', () => {

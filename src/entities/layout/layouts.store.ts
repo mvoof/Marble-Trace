@@ -697,7 +697,7 @@ export class LayoutsStore {
   }
 
   cyclePagingScreen(direction: 1 | -1) {
-    const monitors = this.liveLayout?.monitors ?? [];
+    const monitors = this.pagingScreens;
     const index = monitors.findIndex(
       (monitor) => monitor.name === this.pagingTargetMonitor?.name
     );
@@ -709,11 +709,19 @@ export class LayoutsStore {
   }
 
   get pagingTargetMonitor() {
-    const monitors = this.liveLayout?.monitors ?? [];
+    const monitors = this.pagingScreens;
 
     return (
       monitors.find((monitor) => monitor.name === this.selectedPagingScreen) ??
-      monitors.find((monitor) => screenPages(monitor).length > 1)
+      monitors[0]
+    );
+  }
+
+  private get pagingScreens() {
+    return (
+      this.liveLayout?.monitors.filter(
+        (monitor) => screenPages(monitor).length > 1
+      ) ?? []
     );
   }
 
