@@ -5,9 +5,9 @@ import {
   ArrowLeft,
   GripVertical,
   LayoutDashboard,
-  Map,
   Maximize2,
   Monitor,
+  MonitorSmartphone,
   PanelLeft,
   PanelRight,
   Play,
@@ -202,7 +202,7 @@ export const EditorToolbar = observer(
 
           {!isCanvasOnly && (
             <ToolbarButton
-              icon={Map}
+              icon={MonitorSmartphone}
               label={t('layoutEditor.monitorArrangement')}
               isLabelCollapsible
               isOn={editorUi.isArrangementShown}
