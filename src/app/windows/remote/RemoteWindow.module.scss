@@ -14,29 +14,6 @@
   user-select: none;
 }
 
-.pageNavigation {
-  position: absolute;
-  inset-inline-start: 50%;
-  inset-block-end: max(sp(sm), env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  z-index: 1;
-  gap: sp(xs);
-  color: $sys-text-primary;
-
-  button {
-    min-width: rem(44);
-    min-height: rem(44);
-    display: grid;
-    place-items: center;
-    background: $sys-bg-raised;
-    color: inherit;
-    border: 1px solid $sys-border-strong;
-    border-radius: radius(lg);
-  }
-}
-
 // Painted into an encoder, not onto a device: OBS composites this over the game
 // capture below it, so the page must contribute no ground at all. Anything
 // opaque here would be a black plate across the whole scene.

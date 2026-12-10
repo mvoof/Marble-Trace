@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 import { RemoteCanvas } from './RemoteCanvas';
 import { RemoteStatusOverlay } from './RemoteStatusOverlay';
@@ -75,31 +74,6 @@ export const RemoteWindow = observer(() => {
             {activePageName}
           </ScreenToast>
         </ScreenToastStack>
-      )}
-      {pages.length > 1 && (
-        <nav
-          className={styles.pageNavigation}
-          aria-label={t('layoutEditor.screenPages.active', {
-            defaultValue: 'Active page',
-          })}
-        >
-          <button
-            type="button"
-            aria-label={t('bindings.actions.previousPage')}
-            disabled={screen.connection !== 'connected'}
-            onClick={() => screen.sendPageStep?.(-1)}
-          >
-            <ChevronLeft size={20} />
-          </button>
-          <button
-            type="button"
-            aria-label={t('bindings.actions.nextPage')}
-            disabled={screen.connection !== 'connected'}
-            onClick={() => screen.sendPageStep?.(1)}
-          >
-            <ChevronRight size={20} />
-          </button>
-        </nav>
       )}
     </div>
   );

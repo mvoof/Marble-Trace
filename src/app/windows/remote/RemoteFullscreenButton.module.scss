@@ -3,6 +3,7 @@
   left: max(sp(md), env(safe-area-inset-left));
   right: max(sp(md), env(safe-area-inset-right));
   bottom: max(sp(md), env(safe-area-inset-bottom));
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -26,6 +27,12 @@
   border-radius: radius(lg);
   background: $sys-bg-raised;
   color: $sys-text-primary;
+}
+
+.pageNavigation {
+  display: flex;
+  gap: sp(xs);
+  margin-inline-end: auto;
 }
 
 .button {
