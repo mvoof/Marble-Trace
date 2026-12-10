@@ -166,7 +166,7 @@ export const OverlayCanvas = observer(() => {
 
       <ScreenToastStack>
         {showPagingToast && (
-          <ScreenToast>
+          <ScreenToast variant="page">
             {isPagingTarget && `${ownMonitor.name} · `}
             {screenPages(ownMonitor)[ownPageIndex].name ||
               t('layoutEditor.screenPages.number', {
@@ -175,7 +175,7 @@ export const OverlayCanvas = observer(() => {
           </ScreenToast>
         )}
         {!widgetsHidden && !dragMode && showInteractBanner && (
-          <ScreenToast interact>{interactBannerText}</ScreenToast>
+          <ScreenToast variant="interact">{interactBannerText}</ScreenToast>
         )}
 
         {!widgetsHidden && !dragMode && layoutToast.message !== null && (

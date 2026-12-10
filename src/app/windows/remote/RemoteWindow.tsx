@@ -133,7 +133,7 @@ export const RemoteWindow = observer(() => {
       {screen.isReady && <RemoteFullscreenButton />}
       {screen.isReady && screen.snapshot && layoutToast.pageId !== null && (
         <ScreenToastStack>
-          <ScreenToast>
+          <ScreenToast variant="page">
             {screen.snapshot.pagingSelected &&
               `${screen.snapshot.monitor.name} · `}
             {activePageName}
