@@ -74,9 +74,7 @@ export const LayoutCanvas = observer(() => {
       >
         {fit > 0 && (
           <div
-            className={`${styles.stage} ${
-              isCanvasOnly ? styles.stageFullscreen : ''
-            } ${draggedScreen ? styles.stageDragging : ''}`}
+            className={`${styles.stage} ${draggedScreen ? styles.stageDragging : ''}`}
             style={{
               width: view.width * fit,
               height: view.height * fit,
