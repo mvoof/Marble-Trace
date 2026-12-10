@@ -67,6 +67,8 @@ first page. Current page selection and pages shown while a hotkey is held
 live in memory. Activating a layout puts its screens on their starting pages.
 A page can store `holdToShow` to choose between a persistent switch and a page
 shown until the assigned key is released.
+Remote screens can store `showPageButtons` (on by default) and `swipePages`
+(off by default) independently.
 
 ```json
 {

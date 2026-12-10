@@ -94,6 +94,25 @@ it('preserves a widget on a named starting page through settings reload', () => 
   ).toBe('chat');
 });
 
+it('preserves independent remote page controls through settings reload', () => {
+  const layout: SavedLayout = {
+    id: 'testing-remote-controls',
+    name: 'Testing remote controls',
+    createdAt: 0,
+    monitors: [
+      { ...LEFT, kind: 'remote', showPageButtons: false, swipePages: true },
+      RIGHT,
+    ],
+    widgets: [],
+  };
+  const [remote, local] = decodeLayout(encodeLayout(layout)).monitors;
+
+  expect(remote.showPageButtons).toBe(false);
+  expect(remote.swipePages).toBe(true);
+  expect(local.showPageButtons).toBeUndefined();
+  expect(local.swipePages).toBeUndefined();
+});
+
 describe('a widget on disk', () => {
   it('stands in its monitor’s own coordinates', () => {
     const encoded = encodeWidget(

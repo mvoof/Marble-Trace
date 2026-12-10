@@ -97,6 +97,9 @@
       "globalHotkeysHint": "These bindings are shared with the app Hotkeys settings. Page keys act on the screen selected by the screen keys.",
       "holdMode": "Show while held",
       "holdDelay": "Hold for {{milliseconds}} ms to show the page until release.",
+      "showPageButtons": "Show page buttons",
+      "swipePages": "Swipe between pages",
+      "swipePagesHint": "On phones and tablets, swipe left for the next page or right for the previous page.",
       "count_one": "{{count}} page",
       "count_other": "{{count}} pages"
     },

@@ -265,6 +265,9 @@ export interface LayoutMonitor {
   kind?: 'display' | 'remote';
   /** Remote screens only: the URL segment the device is opened at. */
   slug?: string;
+  /** Remote screens only. Defaults to visible controls and no touch gestures. */
+  showPageButtons?: boolean;
+  swipePages?: boolean;
   /**
    * Remote screens only: what the page paints behind the widgets — any CSS
    * color, or `'transparent'`.

@@ -260,6 +260,7 @@ export const RemoteFullscreenButton = observer(() => {
   const canPage =
     screen.connection === 'connected' &&
     !!screen.sendPageStep &&
+    screen.snapshot?.monitor.showPageButtons !== false &&
     (screen.snapshot?.monitor.pages?.length ?? 0) > 1;
   const previousPage = t('bindings.actions.previousPage');
   const nextPage = t('bindings.actions.nextPage');

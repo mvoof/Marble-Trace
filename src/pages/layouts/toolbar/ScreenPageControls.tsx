@@ -21,6 +21,7 @@ import {
 import { Card, PanelWidgetProvider } from '@features/widget-settings/Card';
 import { SettingRow } from '@features/widget-settings/SettingRow';
 import type { LayoutMonitor } from '@shared/contracts/widget-settings';
+import { isRemoteMonitor } from '@shared/lib/remote-screen';
 import { screenPages, startingScreenPage } from '@shared/lib/screen-pages';
 import { ToolbarButton } from '@shared/ui/Toolbar/ToolbarButton';
 
@@ -179,6 +180,43 @@ export const ScreenPageSettings = observer(
                 }
               />
             </SettingRow>
+            {isRemoteMonitor(monitor) && (
+              <>
+                <SettingRow
+                  title={t('layoutEditor.screenPages.showPageButtons')}
+                >
+                  <Switch
+                    size="small"
+                    aria-label={t('layoutEditor.screenPages.showPageButtons')}
+                    checked={monitor.showPageButtons !== false}
+                    onChange={(checked) =>
+                      layouts.setRemotePageNavigation(
+                        monitor,
+                        'showPageButtons',
+                        checked
+                      )
+                    }
+                  />
+                </SettingRow>
+                <SettingRow
+                  title={t('layoutEditor.screenPages.swipePages')}
+                  desc={t('layoutEditor.screenPages.swipePagesHint')}
+                >
+                  <Switch
+                    size="small"
+                    aria-label={t('layoutEditor.screenPages.swipePages')}
+                    checked={monitor.swipePages === true}
+                    onChange={(checked) =>
+                      layouts.setRemotePageNavigation(
+                        monitor,
+                        'swipePages',
+                        checked
+                      )
+                    }
+                  />
+                </SettingRow>
+              </>
+            )}
             {pages.length > 1 && (
               <Space wrap>
                 <Button

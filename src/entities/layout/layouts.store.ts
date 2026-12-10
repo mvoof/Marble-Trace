@@ -1047,6 +1047,19 @@ export class LayoutsStore {
     this.mutations.record();
   }
 
+  setRemotePageNavigation(
+    monitor: LayoutMonitor,
+    setting: 'showPageButtons' | 'swipePages',
+    enabled: boolean
+  ) {
+    if (!isRemoteMonitor(monitor)) {
+      return;
+    }
+
+    monitor[setting] = enabled;
+    this.mutations.record();
+  }
+
   /** Applied when a device reports a viewport that differs from the size the
    *  screen was drawn for. Never automatic: resizing moves every widget. */
   resizeRemoteScreen(
