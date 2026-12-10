@@ -308,27 +308,27 @@ describe('LayoutEditorUiStore backgrounds', () => {
 });
 
 describe('the monitor arrangement above the canvas', () => {
-  it('is shown until the user hides it', () => {
+  it('is hidden until the user shows it', () => {
     const { store } = makeStore();
 
-    expect(store.isArrangementShown).toBe(true);
-
-    store.setArrangementShown(false);
-
     expect(store.isArrangementShown).toBe(false);
+
+    store.setArrangementShown(true);
+
+    expect(store.isArrangementShown).toBe(true);
     store.dispose();
   });
 
-  it('stays hidden when another layout is opened', () => {
+  it('stays shown when another layout is opened', () => {
     const { layouts, store } = makeStore();
 
-    store.setArrangementShown(false);
+    store.setArrangementShown(true);
     store.showOverview();
     runInAction(() => {
       layouts.editingLayoutId = 'practice';
     });
 
-    expect(store.isArrangementShown).toBe(false);
+    expect(store.isArrangementShown).toBe(true);
     store.dispose();
   });
 });

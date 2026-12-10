@@ -92,7 +92,7 @@ export class LayoutEditorUiStore {
    * canvas takes its height. Kept while the app runs, never in the settings
    * file.
    */
-  isArrangementShown = true;
+  isArrangementShown = false;
   /** Widgets whose resize keeps their shape, by id. */
   private lockedRatios = new Set<string>();
   /**
