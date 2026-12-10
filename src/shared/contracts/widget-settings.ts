@@ -247,6 +247,7 @@ export interface MonitorBounds {
 export interface ScreenPage {
   id: string;
   name: string;
+  holdToShow?: boolean;
 }
 
 export interface LayoutMonitor {

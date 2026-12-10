@@ -4,6 +4,7 @@ import { screenPages } from '@shared/lib/screen-pages';
 import type { HotkeyAction } from './binding-types';
 
 export const SCREEN_PAGE_ACTION_PREFIX = 'screen-pages:';
+export const SCREEN_PAGE_HOLD_MS = 250;
 
 export const screenPageActionId = (
   operation: string,
@@ -61,7 +62,7 @@ export const screenPageHotkeyActions = (
           ...pages.flatMap((page, index) => {
             const label = `${target} · ${page.name || index + 1}`;
 
-            return [
+            const actions = [
               action(
                 screenPageActionId('show', layout.id, monitor.name, page.id),
                 'showPage',
@@ -73,6 +74,12 @@ export const screenPageHotkeyActions = (
                 label
               ),
             ];
+
+            if (page.holdToShow === undefined) {
+              return actions;
+            }
+
+            return [actions[page.holdToShow ? 1 : 0]];
           }),
         ];
       })

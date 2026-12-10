@@ -1,6 +1,7 @@
-import { makeAutoObservable } from 'mobx';
+﻿import { makeAutoObservable } from 'mobx';
 
 const LAYOUT_TOAST_DURATION_MS = 3000;
+const PAGE_TOAST_DURATION_MS = 1800;
 
 /**
  * The overlay's "layout switched" toast: the name of the layout that came on
@@ -9,13 +10,15 @@ const LAYOUT_TOAST_DURATION_MS = 3000;
 export class LayoutToastStore {
   /** The layout's name while the toast shows; null once it expires. */
   message: string | null = null;
+  pageId: string | null = null;
 
-  private timer: ReturnType<typeof setTimeout> | null = null;
+  private layoutTimeout: ReturnType<typeof setTimeout> | null = null;
+  private pageTimeout: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
-    makeAutoObservable<LayoutToastStore, 'timer'>(
+    makeAutoObservable<LayoutToastStore, 'layoutTimeout' | 'pageTimeout'>(
       this,
-      { timer: false },
+      { layoutTimeout: false, pageTimeout: false },
       { autoBind: true }
     );
   }
@@ -23,15 +26,33 @@ export class LayoutToastStore {
   show(layoutName: string) {
     this.message = layoutName;
 
-    if (this.timer !== null) {
-      clearTimeout(this.timer);
+    if (this.layoutTimeout !== null) {
+      clearTimeout(this.layoutTimeout);
     }
 
-    this.timer = setTimeout(() => this.expire(), LAYOUT_TOAST_DURATION_MS);
+    this.layoutTimeout = setTimeout(
+      () => this.expire(),
+      LAYOUT_TOAST_DURATION_MS
+    );
+  }
+
+  showPage(pageId: string) {
+    clearTimeout(this.pageTimeout);
+    this.pageId = pageId;
+    this.pageTimeout = setTimeout(
+      () => this.clearPage(),
+      PAGE_TOAST_DURATION_MS
+    );
+  }
+
+  clearPage() {
+    clearTimeout(this.pageTimeout);
+    this.pageTimeout = undefined;
+    this.pageId = null;
   }
 
   private expire() {
-    this.timer = null;
+    this.layoutTimeout = null;
     this.message = null;
   }
 }

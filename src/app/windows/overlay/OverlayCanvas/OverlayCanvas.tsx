@@ -16,6 +16,7 @@ import { useLayoutsStore } from '@entities/layout/layouts-context';
 import { useLayoutToastStore } from '@entities/layout/layout-toast-context';
 import { useLiveWidgetsStore } from '@entities/layout/live-widgets-context';
 import { useOverlayRoot } from '@app/roots/overlay-root-context';
+import { screenPages } from '@shared/lib/screen-pages';
 
 // The editing controls and widget picker stay out of the initial bundle.
 const DragModeBar = lazy(() =>
@@ -76,6 +77,17 @@ export const OverlayCanvas = observer(() => {
   };
 
   const widgetsHidden = hideAllWidgets || simStore.widgetsSuppressed;
+  const layout = layouts.editingLayout;
+  const ownMonitor = liveWidgets.ownMonitorName
+    ? layouts.monitorByName(liveWidgets.ownMonitorName)
+    : undefined;
+  const isPagingTarget = ownMonitor?.name === layouts.selectedPagingScreen;
+  const ownPageIndex =
+    layout && ownMonitor
+      ? screenPages(ownMonitor).findIndex(
+          (page) => page.id === layouts.screenPageId(layout, ownMonitor)
+        )
+      : -1;
 
   if (widgetsHidden && !dragMode) {
     return null;
@@ -93,11 +105,18 @@ export const OverlayCanvas = observer(() => {
       className={`${styles.canvas} ${dragMode ? styles.dragActive : ''}`}
       style={{ pointerEvents: mouseEnabled ? 'auto' : 'none' }}
     >
-      {layouts.selectedPagingScreen && (
-        <div className={styles.pagingSelected}>
-          {t('layoutEditor.screenPages.selected', { defaultValue: 'Selected' })}
-        </div>
-      )}
+      {ownMonitor &&
+        ownPageIndex >= 0 &&
+        (isPagingTarget ||
+          layoutToast.pageId === screenPages(ownMonitor)[ownPageIndex].id) && (
+          <div className={styles.pagingSelected}>
+            {isPagingTarget && `${ownMonitor.name} · `}
+            {screenPages(ownMonitor)[ownPageIndex].name ||
+              t('layoutEditor.screenPages.number', {
+                number: ownPageIndex + 1,
+              })}
+          </div>
+        )}
       {dragMode && (
         <Suspense fallback={null}>
           <DragModeBar />

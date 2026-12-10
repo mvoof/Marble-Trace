@@ -1,6 +1,7 @@
 ﻿import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
-import { Button, Input, Popconfirm, Select, Space } from 'antd';
+import { Button, Input, Popconfirm, Select, Space, Switch } from 'antd';
+import { runInAction } from 'mobx';
 import {
   ArrowDown,
   ArrowUp,
@@ -13,7 +14,10 @@ import {
 import { useLayoutsStore } from '@entities/layout/layouts-context';
 import { useBindingsStore } from '@features/hotkey-bindings/bindings-context';
 import { BindingSummaryRow } from '@features/hotkey-bindings/BindingSummaryRow';
-import { screenPageActionId } from '@features/hotkey-bindings/screen-page-actions';
+import {
+  SCREEN_PAGE_HOLD_MS,
+  screenPageActionId,
+} from '@features/hotkey-bindings/screen-page-actions';
 import { Card, PanelWidgetProvider } from '@features/widget-settings/Card';
 import { SettingRow } from '@features/widget-settings/SettingRow';
 import type { LayoutMonitor } from '@shared/contracts/widget-settings';
@@ -102,11 +106,34 @@ export const ScreenPageSettings = observer(
     const activeId = layouts.screenPageId(layout, monitor);
     const activeIndex = pages.findIndex((page) => page.id === activeId);
     const activeName = pages[activeIndex]?.name ?? '';
+    const showActionId = screenPageActionId(
+      'show',
+      layout.id,
+      monitor.name,
+      activeId
+    );
+    const holdActionId = screenPageActionId(
+      'hold',
+      layout.id,
+      monitor.name,
+      activeId
+    );
+    const holdMode =
+      pages[activeIndex]?.holdToShow ??
+      bindings.bindingsFor(holdActionId).length > 0;
+    const holdLabel = t('layoutEditor.screenPages.holdMode', {
+      defaultValue: 'Show while held',
+    });
     const actions = [
       screenPageActionId('previous', layout.id, monitor.name),
       screenPageActionId('next', layout.id, monitor.name),
-      screenPageActionId('show', layout.id, monitor.name, activeId),
-      screenPageActionId('hold', layout.id, monitor.name, activeId),
+      holdMode ? holdActionId : showActionId,
+    ];
+    const globalActions = [
+      'previous-screen',
+      'next-screen',
+      'previous',
+      'next',
     ];
 
     return (
@@ -173,7 +200,13 @@ export const ScreenPageSettings = observer(
                 <Popconfirm
                   title={t('layoutEditor.screenPages.deleteConfirm')}
                   onConfirm={() =>
-                    layouts.deleteScreenPage(layout, monitor, activeId)
+                    runInAction(() => {
+                      layouts.deleteScreenPage(layout, monitor, activeId);
+                      bindings.removeActionOverrides([
+                        showActionId,
+                        holdActionId,
+                      ]);
+                    })
                   }
                 >
                   <Button
@@ -195,8 +228,60 @@ export const ScreenPageSettings = observer(
             />
           </Card>
 
+          <Card
+            title={t('layoutEditor.screenPages.globalHotkeys', {
+              defaultValue: 'Global hotkeys',
+            })}
+            defaultOpen
+          >
+            <p className={styles.hint}>
+              {t('layoutEditor.screenPages.globalHotkeysHint', {
+                defaultValue:
+                  'These bindings are shared with the app Hotkeys settings. Page keys act on the screen selected by the screen keys.',
+              })}
+            </p>
+            {globalActions.map((operation) => {
+              const action = bindings.actionById(screenPageActionId(operation));
+
+              return (
+                action && <BindingSummaryRow key={action.id} action={action} />
+              );
+            })}
+          </Card>
           {pages.length > 1 && (
             <Card title={t('widgetSettings.groups.hotkeys')} defaultOpen>
+              <SettingRow
+                title={holdLabel}
+                desc={
+                  holdMode
+                    ? t('layoutEditor.screenPages.holdDelay', {
+                        defaultValue:
+                          'Hold for {{milliseconds}} ms to show the page until release.',
+                        milliseconds: SCREEN_PAGE_HOLD_MS,
+                      })
+                    : undefined
+                }
+              >
+                <Switch
+                  size="small"
+                  aria-label={holdLabel}
+                  checked={holdMode}
+                  onChange={(checked) =>
+                    runInAction(() => {
+                      bindings.moveActionBindings(
+                        checked ? showActionId : holdActionId,
+                        checked ? holdActionId : showActionId
+                      );
+                      layouts.setScreenPageHoldMode(
+                        layout,
+                        monitor,
+                        activeId,
+                        checked
+                      );
+                    })
+                  }
+                />
+              </SettingRow>
               {actions.map((actionId) => {
                 const action = bindings.actionById(actionId);
 

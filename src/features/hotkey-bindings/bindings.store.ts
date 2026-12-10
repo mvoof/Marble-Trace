@@ -126,6 +126,24 @@ export class BindingsStore {
     this.mutationId++;
   }
 
+  removeActionOverrides(actionIds: readonly string[]) {
+    for (const actionId of actionIds) {
+      delete this.overrides[actionId];
+    }
+
+    this.mutationId++;
+  }
+
+  moveActionBindings(sourceId: string, targetId: string) {
+    const merged = new Map(
+      [...this.bindingsFor(targetId), ...this.bindingsFor(sourceId)].map(
+        (binding) => [bindingKey(binding), binding]
+      )
+    );
+    this.overrides[targetId] = [...merged.values()];
+    this.removeActionOverrides([sourceId]);
+  }
+
   resetToDefaults() {
     this.overrides = {};
     this.mutationId++;

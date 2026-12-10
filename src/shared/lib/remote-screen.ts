@@ -32,7 +32,11 @@ export const cloneMonitor = (monitor: LayoutMonitor): LayoutMonitor => ({
             (page) =>
               typeof page?.id === 'string' && typeof page?.name === 'string'
           )
-          .map((page) => ({ ...page })),
+          .map(({ id, name, holdToShow }) => ({
+            id,
+            name,
+            ...(typeof holdToShow === 'boolean' ? { holdToShow } : {}),
+          })),
       }
     : {}),
   ...(typeof monitor.startPageId === 'string'

@@ -4,6 +4,7 @@ import { DEFAULT_WIDGETS } from '@entities/widget/widget-catalog';
 import { ActionRegistry } from '@features/hotkey-bindings/action-registry';
 import { BindingsStore } from './bindings.store';
 import { bindingKey } from '@shared/contracts/input-bindings';
+import { screenPageActionId } from './screen-page-actions';
 
 const registry = new ActionRegistry(DEFAULT_WIDGETS);
 const ACTIONS = registry.actions;
@@ -12,6 +13,23 @@ const defaultBindingMap = () => registry.defaultBindings;
 
 const keyboard = (accelerator: string) =>
   ({ kind: 'keyboard', accelerator }) as const;
+
+it('keeps assigned page keys when changing mode and removes them with the page', () => {
+  const store = new BindingsStore(registry);
+  const show = screenPageActionId('show', 'race', 'display', 'map');
+  const hold = screenPageActionId('hold', 'race', 'display', 'map');
+  const global = screenPageActionId('next');
+  store.addBinding(show, keyboard('F7'));
+  store.addBinding(hold, keyboard('F8'));
+  store.addBinding(global, keyboard('F9'));
+  store.moveActionBindings(show, hold);
+
+  expect(store.bindingsFor(hold)).toEqual([keyboard('F8'), keyboard('F7')]);
+  expect(store.overrides).not.toHaveProperty(show);
+
+  store.removeActionOverrides([show, hold]);
+  expect(store.overrides).toEqual({ [global]: [keyboard('F9')] });
+});
 
 describe('ACTIONS registry', () => {
   it('covers every legacy hotkey field', () => {

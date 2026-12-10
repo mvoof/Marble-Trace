@@ -54,7 +54,7 @@
 .monitorPlatePagingTarget::after {
   content: '';
   position: absolute;
-  inset: -1px;
+  inset: 1px;
   border: 2px solid $race-yellow;
   z-index: 2;
 }

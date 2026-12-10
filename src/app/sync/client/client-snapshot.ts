@@ -47,7 +47,7 @@ export const clientSnapshotFor = (
       ? { activePageId: root.layouts.screenPageId(layout, monitor) }
       : {}),
     ...(layout.id === root.layouts.liveLayoutId &&
-    root.layouts.selectedPagingScreen === monitor.name
+    root.layouts.pagingTargetMonitor?.name === monitor.name
       ? { pagingSelected: true }
       : {}),
     widgets: widgetsOnMonitor(layout.widgets, monitor.name).filter((widget) =>

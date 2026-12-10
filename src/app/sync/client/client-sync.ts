@@ -50,6 +50,19 @@ export const applyClientSnapshot = (
     core.appSettings.settingsLocked = snapshot.settingsLocked;
     core.units.setSystem(snapshot.units);
 
+    const previousLayout = core.layouts.editingLayout;
+    const previousMonitor = core.layouts.monitorByName(snapshot.monitor.name);
+
+    if (previousLayout?.id !== snapshot.layoutId || !previousMonitor) {
+      core.layoutToast.clearPage();
+    } else if (
+      snapshot.activePageId &&
+      core.layouts.screenPageId(previousLayout, previousMonitor) !==
+        snapshot.activePageId
+    ) {
+      core.layoutToast.showPage(snapshot.activePageId);
+    }
+
     core.liveWidgets.applyClientScreen({
       layoutId: snapshot.layoutId,
       layoutName: snapshot.layoutName,

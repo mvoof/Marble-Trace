@@ -697,18 +697,24 @@ export class LayoutsStore {
   }
 
   cyclePagingScreen(direction: 1 | -1) {
-    const monitors =
-      this.liveLayout?.monitors.filter(
-        (monitor) => screenPages(monitor).length > 1
-      ) ?? [];
+    const monitors = this.liveLayout?.monitors ?? [];
     const index = monitors.findIndex(
-      (monitor) => monitor.name === this.selectedPagingScreen
+      (monitor) => monitor.name === this.pagingTargetMonitor?.name
     );
     const origin = index === -1 && direction === -1 ? 0 : index;
     this.selectedPagingScreen =
       monitors[(origin + direction + monitors.length) % monitors.length]
         ?.name ?? null;
     this.screenPageRevision += 1;
+  }
+
+  get pagingTargetMonitor() {
+    const monitors = this.liveLayout?.monitors ?? [];
+
+    return (
+      monitors.find((monitor) => monitor.name === this.selectedPagingScreen) ??
+      monitors.find((monitor) => screenPages(monitor).length > 1)
+    );
   }
 
   resetLiveScreenPages() {
@@ -770,6 +776,19 @@ export class LayoutsStore {
     this.mutations.record();
   }
 
+  setScreenPageHoldMode(
+    layout: SavedLayout,
+    monitor: LayoutMonitor,
+    pageId: string,
+    holdToShow: boolean
+  ) {
+    monitor.pages = screenPages(monitor).map((page) =>
+      page.id === pageId ? { ...page, holdToShow } : page
+    );
+    this.holdScreenPage(layout, monitor, pageId, false);
+    this.mutations.record();
+  }
+
   setStartingScreenPage(monitor: LayoutMonitor, pageId: string) {
     if (screenPages(monitor).some((page) => page.id === pageId)) {
       monitor.startPageId = pageId;
@@ -800,12 +819,14 @@ export class LayoutsStore {
       return;
     }
 
-    layout.widgets = layout.widgets.filter(
+    const remainingWidgets = layout.widgets.filter(
       (widget) =>
         widget.monitor !== monitor.name ||
         widgetScreenPage(monitor, widget) !== pageId
     );
+    layout.widgets = remainingWidgets;
     monitor.pages = pages;
+    this.holdScreenPage(layout, monitor, pageId, false);
 
     if (monitor.startPageId === pageId) {
       monitor.startPageId = pages[0].id;

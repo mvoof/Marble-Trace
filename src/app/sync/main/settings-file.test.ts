@@ -76,7 +76,7 @@ it('preserves a widget on a named starting page through settings reload', () => 
         ...LEFT,
         pages: [
           { id: 'first', name: '' },
-          { id: 'chat', name: 'Chat' },
+          { id: 'chat', name: 'Chat', holdToShow: true },
         ],
         startPageId: 'chat',
       },
@@ -86,6 +86,7 @@ it('preserves a widget on a named starting page through settings reload', () => 
   const reloaded = decodeLayout(encodeLayout(layout));
 
   expect(reloaded.monitors[0].startPageId).toBe('chat');
+  expect(reloaded.monitors[0].pages?.[1].holdToShow).toBe(true);
   expect(
     normalizeWidgets(reloaded.widgets, reloaded).find(
       (widget) => widget.id === CHAT

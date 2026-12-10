@@ -24,6 +24,11 @@ export const RemoteWindow = observer(() => {
   const activeIndex = pages.findIndex(
     (page) => page.id === screen.snapshot?.activePageId
   );
+  const activePageName =
+    pages[activeIndex]?.name ||
+    t('layoutEditor.screenPages.number', {
+      number: Math.max(0, activeIndex) + 1,
+    });
 
   useEffect(() => {
     const measure = () => {
@@ -59,6 +64,13 @@ export const RemoteWindow = observer(() => {
       <RemoteStatusOverlay />
 
       {screen.isReady && <RemoteFullscreenButton />}
+      {screen.isReady &&
+        screen.snapshot?.pagingSelected &&
+        pages.length < 2 && (
+          <div className={styles.pagingTag}>
+            {screen.snapshot.monitor.name} · {activePageName}
+          </div>
+        )}
       {pages.length > 1 && (
         <nav
           className={styles.pageNavigation}
@@ -67,11 +79,7 @@ export const RemoteWindow = observer(() => {
           })}
         >
           {screen.snapshot?.pagingSelected && (
-            <span>
-              {t('layoutEditor.screenPages.selected', {
-                defaultValue: 'Selected',
-              })}
-            </span>
+            <span>{screen.snapshot.monitor.name} ·</span>
           )}
           <button
             type="button"
@@ -81,9 +89,7 @@ export const RemoteWindow = observer(() => {
           >
             <ChevronLeft size={20} />
           </button>
-          <span>
-            {pages[activeIndex]?.name || `${activeIndex + 1} / ${pages.length}`}
-          </span>
+          <span>{activePageName}</span>
           <button
             type="button"
             aria-label={t('bindings.actions.nextPage')}
