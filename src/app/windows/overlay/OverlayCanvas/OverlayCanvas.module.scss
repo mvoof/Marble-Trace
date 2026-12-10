@@ -87,14 +87,3 @@
   inset: 0;
   pointer-events: none;
 }
-.pagingSelected {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-end: 0;
-  z-index: 1;
-  padding: sp(xs) sp(sm);
-  border-radius: radius(md);
-  background: $sys-bg-raised;
-  color: $sys-text-primary;
-  pointer-events: none;
-}

@@ -88,8 +88,12 @@ export const OverlayCanvas = observer(() => {
           (page) => page.id === layouts.screenPageId(layout, ownMonitor)
         )
       : -1;
+  const showPagingToast =
+    !!ownMonitor &&
+    ownPageIndex >= 0 &&
+    layoutToast.pageId === screenPages(ownMonitor)[ownPageIndex].id;
 
-  if (widgetsHidden && !dragMode) {
+  if (widgetsHidden && !dragMode && !showPagingToast) {
     return null;
   }
 
@@ -105,18 +109,6 @@ export const OverlayCanvas = observer(() => {
       className={`${styles.canvas} ${dragMode ? styles.dragActive : ''}`}
       style={{ pointerEvents: mouseEnabled ? 'auto' : 'none' }}
     >
-      {ownMonitor &&
-        ownPageIndex >= 0 &&
-        (isPagingTarget ||
-          layoutToast.pageId === screenPages(ownMonitor)[ownPageIndex].id) && (
-          <div className={styles.pagingSelected}>
-            {isPagingTarget && `${ownMonitor.name} · `}
-            {screenPages(ownMonitor)[ownPageIndex].name ||
-              t('layoutEditor.screenPages.number', {
-                number: ownPageIndex + 1,
-              })}
-          </div>
-        )}
       {dragMode && (
         <Suspense fallback={null}>
           <DragModeBar />
@@ -173,14 +165,26 @@ export const OverlayCanvas = observer(() => {
       </div>
 
       <div className={styles.toastContainer}>
-        {!dragMode && showInteractBanner && (
+        {showPagingToast && (
+          <output className={styles.toast}>
+            <Layers size={14} className={styles.toastIcon} />
+            <span className={styles.toastText}>
+              {isPagingTarget && `${ownMonitor.name} · `}
+              {screenPages(ownMonitor)[ownPageIndex].name ||
+                t('layoutEditor.screenPages.number', {
+                  number: ownPageIndex + 1,
+                })}
+            </span>
+          </output>
+        )}
+        {!widgetsHidden && !dragMode && showInteractBanner && (
           <div className={`${styles.toast} ${styles.toastInteract}`}>
             <MousePointer2 size={14} className={styles.toastIconInteract} />
             <span className={styles.toastText}>{interactBannerText}</span>
           </div>
         )}
 
-        {!dragMode && layoutToast.message !== null && (
+        {!widgetsHidden && !dragMode && layoutToast.message !== null && (
           <div className={styles.toast}>
             <Layers size={14} className={styles.toastIcon} />
             <span className={styles.toastText}>

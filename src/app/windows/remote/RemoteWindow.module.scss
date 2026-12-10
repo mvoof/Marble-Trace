@@ -30,7 +30,10 @@
 }
 
 .pagingTag {
+  inset-block-start: max(sp(sm), env(safe-area-inset-top));
+  inset-block-end: auto;
   padding: sp(xs) sp(sm);
+  pointer-events: none;
 }
 
 .pageNavigation {

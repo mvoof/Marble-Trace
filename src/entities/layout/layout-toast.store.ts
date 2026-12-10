@@ -1,7 +1,7 @@
 ﻿import { makeAutoObservable } from 'mobx';
 
 const LAYOUT_TOAST_DURATION_MS = 3000;
-const PAGE_TOAST_DURATION_MS = 1800;
+const PAGE_TOAST_DURATION_MS = 3000;
 
 /**
  * The overlay's "layout switched" toast: the name of the layout that came on

@@ -8,6 +8,7 @@ import { RemoteStatusOverlay } from './RemoteStatusOverlay';
 import { RemoteFullscreenButton } from './RemoteFullscreenButton';
 import styles from './RemoteWindow.module.scss';
 import { useRemoteScreenStore } from '@features/remote-screens/remote-screen-context';
+import { useLayoutToastStore } from '@entities/layout/layout-toast-context';
 
 /**
  * Shell of a remote screen: the browser-side counterpart of `OverlayWindow`.
@@ -19,6 +20,7 @@ import { useRemoteScreenStore } from '@features/remote-screens/remote-screen-con
  */
 export const RemoteWindow = observer(() => {
   const screen = useRemoteScreenStore();
+  const layoutToast = useLayoutToastStore();
   const { t } = useTranslation('main-app');
   const pages = screen.snapshot?.monitor.pages ?? [];
   const activeIndex = pages.findIndex(
@@ -64,13 +66,13 @@ export const RemoteWindow = observer(() => {
       <RemoteStatusOverlay />
 
       {screen.isReady && <RemoteFullscreenButton />}
-      {screen.isReady &&
-        screen.snapshot?.pagingSelected &&
-        pages.length < 2 && (
-          <div className={styles.pagingTag}>
-            {screen.snapshot.monitor.name} · {activePageName}
-          </div>
-        )}
+      {screen.isReady && screen.snapshot && layoutToast.pageId !== null && (
+        <output className={styles.pagingTag}>
+          {screen.snapshot.pagingSelected &&
+            `${screen.snapshot.monitor.name} · `}
+          {activePageName}
+        </output>
+      )}
       {pages.length > 1 && (
         <nav
           className={styles.pageNavigation}
@@ -78,9 +80,6 @@ export const RemoteWindow = observer(() => {
             defaultValue: 'Active page',
           })}
         >
-          {screen.snapshot?.pagingSelected && (
-            <span>{screen.snapshot.monitor.name} ·</span>
-          )}
           <button
             type="button"
             aria-label={t('bindings.actions.previousPage')}
