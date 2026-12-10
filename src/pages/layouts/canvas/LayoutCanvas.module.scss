@@ -10,8 +10,17 @@
   overflow: hidden;
   border-radius: radius(lg);
   background:
-    radial-gradient(circle at 30% 20%, rgba(80, 90, 120, 0.2), transparent 60%),
-    linear-gradient(135deg, #16181d 0%, #0b0c10 100%);
+    radial-gradient(
+      circle at 28% 18%,
+      rgba(80, 90, 120, 0.11),
+      transparent 60%
+    ),
+    radial-gradient(
+      circle at 92% 92%,
+      rgba(69, 83, 112, 0.13),
+      transparent 52%
+    ),
+    linear-gradient(135deg, #13151a 0%, #0b0c10 100%);
   border: 1px solid #2a2c32;
 }
 
