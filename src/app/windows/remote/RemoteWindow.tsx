@@ -91,7 +91,6 @@ export const RemoteWindow = observer(() => {
           >
             <ChevronLeft size={20} />
           </button>
-          <span>{activePageName}</span>
           <button
             type="button"
             aria-label={t('bindings.actions.nextPage')}

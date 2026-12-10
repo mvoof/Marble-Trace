@@ -23,17 +23,17 @@
   align-items: center;
   z-index: 1;
   gap: sp(xs);
-  border-radius: radius(lg);
-  background: $sys-bg-raised;
   color: $sys-text-primary;
+
   button {
     min-width: rem(44);
     min-height: rem(44);
     display: grid;
     place-items: center;
-    background: transparent;
+    background: $sys-bg-raised;
     color: inherit;
-    border: 0;
+    border: 1px solid $sys-border-strong;
+    border-radius: radius(lg);
   }
 }
 
