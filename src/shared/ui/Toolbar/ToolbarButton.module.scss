@@ -93,3 +93,9 @@ $labels-collapse-below: 1280px;
     padding: 0;
   }
 }
+
+@media (max-width: 1000px) {
+  .select .label {
+    max-width: rem(110);
+  }
+}

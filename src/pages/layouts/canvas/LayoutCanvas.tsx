@@ -1,7 +1,6 @@
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
 import { Spin } from 'antd';
-import { Monitor } from 'lucide-react';
 
 import { useAppSettingsStore } from '@entities/app-settings/app-settings-context';
 import { useLayoutsStore } from '@entities/layout/layouts-context';
@@ -95,20 +94,6 @@ export const LayoutCanvas = observer(() => {
                 : undefined,
             }}
           >
-            {/* The canvas shows one monitor at a time; without naming it,
-                switching monitors reads as the widgets disappearing. */}
-            {!editorUi.isFullscreen && (
-              <div className={styles.monitorTag}>
-                <Monitor size={11} />
-                <b>
-                  {focusedMonitor
-                    ? focusedMonitor.name
-                    : t('layoutCanvas.allMonitors')}
-                </b>
-                {` · ${view.width}×${view.height}`}
-              </div>
-            )}
-
             {/* Screen-space, not inside the scaled world: the alignment grid
                 sits between the monitors and the widgets, and a plate drawn
                 in the world would paint over it. */}

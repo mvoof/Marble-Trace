@@ -1,13 +1,13 @@
 @use '@/styles/floating-toolbar' as toolbar;
 
-// The overview's band: one row across the top of the editor. Below ~1280 px
-// the collapsible labels go (ToolbarButton), never onto a second row.
+// The overview's band: labels collapse first, then whole control groups wrap
+// if the available width is still too narrow.
 .toolbar {
   position: relative;
   z-index: 25;
   display: flex;
   flex: 0 0 auto;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
   gap: rem(6);
   min-width: 0;
@@ -62,10 +62,22 @@
   @include toolbar.floating-toolbar;
 
   z-index: 50;
+  width: max-content;
+  justify-content: center;
   transform: translate(calc(-50% + var(--dock-x, 0px)), var(--dock-y, 0px));
 
   .spacer {
     flex: 0 0 rem(4);
+  }
+}
+
+@media (max-width: 1000px) {
+  .toolbar {
+    gap: rem(4);
+  }
+
+  .name {
+    max-width: rem(110);
   }
 }
 
