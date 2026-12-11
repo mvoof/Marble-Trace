@@ -76,6 +76,7 @@ fn poll_loop(
         sink,
         window,
         on_edge,
+        on_disconnect,
     } = host;
 
     // DirectInput needs a real top-level window for background cooperative
@@ -114,8 +115,15 @@ fn poll_loop(
         if session.should_reenumerate() && session.refresh_devices() {
             let identities = session.identities();
 
-            if let Ok(mut shared) = devices.lock() {
-                *shared = identities.clone();
+            let previous = devices
+                .lock()
+                .map(|mut shared| std::mem::replace(&mut *shared, identities.clone()))
+                .unwrap_or_default();
+
+            for identity in previous {
+                if !identities.iter().any(|current| current.id == identity.id) {
+                    on_disconnect(&identity.id);
+                }
             }
 
             let payload: Vec<InputDevice> = identities

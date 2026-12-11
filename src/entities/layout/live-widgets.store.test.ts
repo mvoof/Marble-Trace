@@ -649,16 +649,47 @@ describe('several copies of one widget in a layout', () => {
 
     store.setWidgetEnabled('standings', true);
     const copyId = store.duplicateWidget('standings')!;
+    const hiddenCopyId = store.duplicateWidget('standings')!;
+    const layouts = rootStore.layouts;
+    const layout = layouts.editingLayout!;
+    const monitor = layouts.monitorByName(monitorName)!;
+
+    layouts.addScreenPage(layout, monitor);
+    const secondPage = layouts.screenPageId(layout, monitor);
+    runInAction(() => {
+      store.getWidget(hiddenCopyId)!.pageId = secondPage;
+    });
+    layouts.selectScreenPage(layout, monitor, 'first');
 
     store.removeTypeFromMonitor('standings', monitorName);
 
     expect(store.getWidget(copyId)).toBeUndefined();
+    expect(store.getWidget(hiddenCopyId)?.userSettings.enabled).toBe(true);
     expect(store.getWidget('standings')?.userSettings.enabled).toBe(false);
 
     store.undo();
 
     expect(store.getWidget(copyId)).toBeDefined();
     expect(store.getWidget('standings')?.userSettings.enabled).toBe(true);
+  });
+
+  it('keeps widgets on their fallback page when pages are reordered', () => {
+    const widget = rootStore.liveWidgets.getWidget('standings')!;
+    const layouts = rootStore.layouts;
+    const layout = layouts.editingLayout!;
+    const monitor = layouts.monitorByName(widget.monitor!)!;
+    const originalPage = { id: 'race', name: 'Race' };
+    const secondPage = { id: 'pit', name: 'Pit' };
+
+    runInAction(() => {
+      monitor.pages = [originalPage, secondPage];
+      delete widget.pageId;
+    });
+
+    layouts.moveScreenPage(layout, monitor, originalPage.id, 1);
+
+    expect(monitor.pages).toEqual([secondPage, originalPage]);
+    expect(widget.pageId).toBe(originalPage.id);
   });
 
   it('numbers instances per monitor, not across the layout', () => {

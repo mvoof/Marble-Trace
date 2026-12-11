@@ -50,7 +50,7 @@ export const BindingChip = observer(
         ? t('bindings.conflictWith', {
             actions: conflicts
               .map((id) => {
-                const action = bindings.registry.byId.get(id);
+                const action = bindings.actionById(id);
 
                 return action ? actionLabel(action, bindings.registry, t) : id;
               })

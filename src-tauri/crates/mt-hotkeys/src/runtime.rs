@@ -78,6 +78,21 @@ struct Inner {
     registered: BTreeSet<String>,
 }
 
+impl Inner {
+    fn retain_held_pages(&mut self, keep: impl Fn(&str, &Binding) -> bool) -> Vec<String> {
+        let mut released_pages = Vec::new();
+        self.held_pages.retain(|action_id, held| {
+            held.retain(|binding| keep(action_id, binding));
+            if held.is_empty() {
+                released_pages.push(action_id.clone());
+                return false;
+            }
+            true
+        });
+        released_pages
+    }
+}
+
 pub struct HotkeyRuntime {
     host: HotkeyHost,
     inner: Mutex<Inner>,
@@ -145,6 +160,16 @@ impl HotkeyRuntime {
             },
             edge.pressed,
         );
+    }
+
+    pub fn on_device_disconnect(&self, device_id: &str) {
+        let released_pages = lock_or_recover(&self.inner).retain_held_pages(|_, binding| {
+            !matches!(binding, Binding::Device { device_id: held_id, .. } if held_id == device_id)
+        });
+
+        for action_id in released_pages {
+            self.send_to_main(format!("{action_id}:release"));
+        }
     }
 
     fn run(
@@ -346,18 +371,10 @@ impl HotkeyRuntime {
         let wanted: BTreeSet<String> = keyboard_accelerators(&bindings).into_iter().collect();
         let (registered, released_pages) = {
             let mut inner = lock_or_recover(&self.inner);
-            let mut released_pages = Vec::new();
-            inner.held_pages.retain(|action_id, held| {
-                held.retain(|binding| {
-                    bindings
-                        .get(action_id)
-                        .is_some_and(|assigned| assigned.contains(binding))
-                });
-                if held.is_empty() {
-                    released_pages.push(action_id.clone());
-                    return false;
-                }
-                true
+            let released_pages = inner.retain_held_pages(|action_id, binding| {
+                bindings
+                    .get(action_id)
+                    .is_some_and(|assigned| assigned.contains(binding))
             });
 
             inner.bindings = bindings;
@@ -501,6 +518,42 @@ mod tests {
             *lock_or_recover(&registered),
             BTreeSet::from(["F7".to_string()])
         );
+    }
+
+    #[test]
+    fn disconnect_releases_only_the_devices_page_holds() {
+        let sink = Arc::new(RecordingSink::default());
+        let hotkeys = runtime(Arc::clone(&sink), RecordingKeys::default());
+        let button = Binding::Device {
+            device_id: "wheel".to_string(),
+            button: 7,
+        };
+        let key = keyboard("F5");
+        let action_id = "screen-pages:hold:race:main:second";
+        hotkeys.set_bindings(BindingMap::from([(
+            action_id.to_string(),
+            vec![button.clone(), key.clone()],
+        )]));
+
+        hotkeys.on_binding_edge(&button, true);
+        hotkeys.on_binding_edge(&key, true);
+        hotkeys.on_device_disconnect("wheel");
+        assert_eq!(lock_or_recover(&sink.events).len(), 1);
+        assert_eq!(
+            lock_or_recover(&hotkeys.inner).held_pages[action_id],
+            HashSet::from([key.clone()])
+        );
+
+        hotkeys.on_binding_edge(&key, false);
+        assert_eq!(lock_or_recover(&sink.events).len(), 2);
+
+        hotkeys.on_binding_edge(&button, true);
+        hotkeys.on_device_disconnect("wheel");
+        assert_eq!(lock_or_recover(&sink.events).len(), 4);
+        assert!(lock_or_recover(&hotkeys.inner).held_pages.is_empty());
+
+        hotkeys.on_binding_edge(&button, true);
+        assert_eq!(lock_or_recover(&sink.events).len(), 5);
     }
 
     #[test]
