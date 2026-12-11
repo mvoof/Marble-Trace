@@ -161,6 +161,7 @@
     "addRemoteScreenConfirm": "Добавить экран для браузера",
     "remoteScreenNamePlaceholder": "Название экрана, например «Планшет на руле»",
     "remoteScreenDefaultName": "Экран для браузера",
+    "remoteScreenDuplicateName": "В этой раскладке уже есть экран с таким именем.",
     "remoteScreenTag": "браузер",
     "arrangeRemoteScreens": "Разложить экраны для браузера",
     "arrangeRemoteScreensTooltip": "Разложить экраны для браузера рядами под рабочим столом вместе с их виджетами",

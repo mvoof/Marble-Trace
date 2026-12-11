@@ -702,6 +702,7 @@
     "addRemoteScreenConfirm": "Browser-Bildschirm hinzufügen",
     "remoteScreenNamePlaceholder": "Bildschirmname, z. B. Tablet am Lenkrad",
     "remoteScreenDefaultName": "Browser-Bildschirm",
+    "remoteScreenDuplicateName": "In diesem Layout gibt es bereits einen Bildschirm mit diesem Namen.",
     "remoteScreenTag": "Browser",
     "arrangeRemoteScreens": "Browser-Bildschirme ordnen",
     "arrangeRemoteScreensTooltip": "Browser-Bildschirme samt Widgets in Reihen unter dem Desktop anordnen",

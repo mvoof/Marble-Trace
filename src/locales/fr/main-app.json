@@ -702,6 +702,7 @@
     "addRemoteScreenConfirm": "Ajouter un écran de navigateur",
     "remoteScreenNamePlaceholder": "Nom de l’écran, par ex. tablette du volant",
     "remoteScreenDefaultName": "Écran de navigateur",
+    "remoteScreenDuplicateName": "Un écran porte déjà ce nom dans cette disposition.",
     "remoteScreenTag": "navigateur",
     "arrangeRemoteScreens": "Ranger les écrans de navigateur",
     "arrangeRemoteScreensTooltip": "Disposer les écrans de navigateur en rangées sous le bureau, widgets compris",

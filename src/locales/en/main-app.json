@@ -157,6 +157,7 @@
     "addRemoteScreenConfirm": "Add browser screen",
     "remoteScreenNamePlaceholder": "Screen name, e.g. Wheel tablet",
     "remoteScreenDefaultName": "Browser screen",
+    "remoteScreenDuplicateName": "A screen with this name already exists in this layout.",
     "remoteScreenTag": "browser",
     "arrangeRemoteScreens": "Tidy browser screens",
     "arrangeRemoteScreensTooltip": "Lay the browser screens out in rows under the desktop, widgets included",

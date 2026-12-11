@@ -702,6 +702,7 @@
     "addRemoteScreenConfirm": "Adicionar tela de navegador",
     "remoteScreenNamePlaceholder": "Nome da tela, por exemplo, tablet do volante",
     "remoteScreenDefaultName": "Tela de navegador",
+    "remoteScreenDuplicateName": "Já existe uma tela com esse nome neste layout.",
     "remoteScreenTag": "navegador",
     "arrangeRemoteScreens": "Organizar telas de navegador",
     "arrangeRemoteScreensTooltip": "Organiza as telas de navegador em fileiras abaixo da área de trabalho, incluindo os widgets",
