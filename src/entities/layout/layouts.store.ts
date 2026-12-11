@@ -2,7 +2,7 @@ import { makeAutoObservable, runInAction } from 'mobx';
 import {
   adjacentScreenPage,
   screenPages,
-  startingScreenPage,
+  rememberedScreenPage,
   widgetScreenPage,
 } from '@shared/lib/screen-pages';
 
@@ -651,11 +651,11 @@ export class LayoutsStore {
 
   screenPageId(layout: SavedLayout, monitor: LayoutMonitor): string {
     const key = JSON.stringify([layout.id, monitor.name]);
-    const active = this.heldScreenPages.get(key)?.at(-1) ?? monitor.lastPageId;
+    const heldPageId = this.heldScreenPages.get(key)?.at(-1);
 
     return (
-      screenPages(monitor).find((page) => page.id === active)?.id ??
-      startingScreenPage(monitor)
+      screenPages(monitor).find((page) => page.id === heldPageId)?.id ??
+      rememberedScreenPage(monitor)
     );
   }
 
@@ -768,13 +768,6 @@ export class LayoutsStore {
     this.mutations.record();
   }
 
-  setStartingScreenPage(monitor: LayoutMonitor, pageId: string) {
-    if (screenPages(monitor).some((page) => page.id === pageId)) {
-      monitor.startPageId = pageId;
-      this.mutations.record();
-    }
-  }
-
   moveScreenPage(
     layout: SavedLayout,
     monitor: LayoutMonitor,
@@ -819,10 +812,6 @@ export class LayoutsStore {
     layout.widgets = remainingWidgets;
     monitor.pages = pages;
     this.holdScreenPage(layout, monitor, pageId, false);
-
-    if (monitor.startPageId === pageId) {
-      monitor.startPageId = pages[0].id;
-    }
 
     if (monitor.lastPageId === pageId) {
       delete monitor.lastPageId;

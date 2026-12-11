@@ -13,6 +13,7 @@ import {
   encodeLayout,
   encodeTemplates,
   encodeWidget,
+  type StoredLayout,
   type StoredWidget,
 } from './settings-file';
 
@@ -66,8 +67,8 @@ const storedChat = (
   ...extra,
 });
 
-it('preserves a widget on a named starting page through settings reload', () => {
-  const layout: SavedLayout = {
+it('converts an old starting page into the remembered page on save', () => {
+  const layout: StoredLayout = {
     id: 'testing-pages',
     name: 'Testing pages',
     createdAt: 0,
@@ -78,14 +79,18 @@ it('preserves a widget on a named starting page through settings reload', () => 
           { id: 'first', name: '' },
           { id: 'chat', name: 'Chat', holdToShow: true },
         ],
-        startPageId: 'chat',
+        widgets: [storedChat({}, { pageId: 'chat' })],
       },
     ],
-    widgets: [instanceOf(CHAT, { monitor: LEFT.name, pageId: 'chat' })],
   };
-  const reloaded = decodeLayout(encodeLayout(layout));
+  const legacyMonitor = { ...layout.monitors[0], startPageId: 'chat' };
+  const saved = encodeLayout(
+    decodeLayout({ ...layout, monitors: [legacyMonitor] })
+  );
+  const reloaded = decodeLayout(saved);
 
-  expect(reloaded.monitors[0].startPageId).toBe('chat');
+  expect(saved.monitors[0]).not.toHaveProperty('startPageId');
+  expect(reloaded.monitors[0].lastPageId).toBe('chat');
   expect(reloaded.monitors[0].pages?.[1].holdToShow).toBe(true);
   expect(
     normalizeWidgets(reloaded.widgets, reloaded).find(

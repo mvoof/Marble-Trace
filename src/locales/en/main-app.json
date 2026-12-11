@@ -85,8 +85,6 @@
       "active": "Active page",
       "number": "Page {{number}}",
       "name": "Page name",
-      "starting": "Starting page",
-      "makeStarting": "Make starting page",
       "order": "Page order",
       "position": "Position {{position}} of {{total}}",
       "moveEarlier": "Move up",

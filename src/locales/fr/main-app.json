@@ -630,8 +630,6 @@
       "active": "Page active",
       "number": "Page {{number}}",
       "name": "Nom de la page",
-      "starting": "Page de démarrage",
-      "makeStarting": "Définir comme page de démarrage",
       "order": "Ordre des pages",
       "position": "Position {{position}} sur {{total}}",
       "moveEarlier": "Reculer la page",

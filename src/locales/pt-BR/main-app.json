@@ -630,8 +630,6 @@
       "active": "Página ativa",
       "number": "Página {{number}}",
       "name": "Nome da página",
-      "starting": "Página inicial",
-      "makeStarting": "Definir como página inicial",
       "order": "Ordem das páginas",
       "position": "Posição {{position}} de {{total}}",
       "moveEarlier": "Mover página para trás",

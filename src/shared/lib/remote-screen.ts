@@ -39,9 +39,6 @@ export const cloneMonitor = (monitor: LayoutMonitor): LayoutMonitor => ({
           })),
       }
     : {}),
-  ...(typeof monitor.startPageId === 'string'
-    ? { startPageId: monitor.startPageId }
-    : {}),
   ...(typeof monitor.lastPageId === 'string'
     ? { lastPageId: monitor.lastPageId }
     : {}),

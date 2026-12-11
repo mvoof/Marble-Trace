@@ -54,7 +54,6 @@ describe('screen pages', () => {
       slug: 'tablet',
       name: 'Tablet',
       pages,
-      startPageId: 'second',
     };
     const otherScreen = { ...remote, slug: 'phone', name: 'Phone' };
     store.setLayouts(
@@ -67,7 +66,8 @@ describe('screen pages', () => {
     const race = store.liveLayout!;
     const [tablet, phone] = race.monitors;
 
-    expect(store.screenPageId(race, tablet)).toBe('second');
+    expect(store.screenPageId(race, tablet)).toBe('first');
+    store.cycleScreenPage(race, tablet, 1);
     store.cycleScreenPage(race, tablet, 1);
     store.holdScreenPage(race, tablet, 'first', true);
     expect(store.screenPageId(race, tablet)).toBe('first');
@@ -75,12 +75,12 @@ describe('screen pages', () => {
     store.setPinnedLiveLayoutId('garage');
     store.clearHeldScreenPages();
     const garage = store.liveLayout!;
-    expect(store.screenPageId(garage, garage.monitors[0])).toBe('second');
+    expect(store.screenPageId(garage, garage.monitors[0])).toBe('first');
 
     store.setPinnedLiveLayoutId('race');
     store.clearHeldScreenPages();
     expect(store.screenPageId(race, tablet)).toBe('third');
-    expect(store.screenPageId(race, phone)).toBe('second');
+    expect(store.screenPageId(race, phone)).toBe('first');
 
     store.holdScreenPage(race, tablet, 'first', true);
     const restarted = new LayoutsStore(new SettingsMutationLog());
@@ -91,6 +91,11 @@ describe('screen pages', () => {
     const restored = restarted.liveLayout!;
     expect(restarted.screenPageId(restored, restored.monitors[0])).toBe(
       'third'
+    );
+
+    restarted.deleteScreenPage(restored, restored.monitors[0], 'third');
+    expect(restarted.screenPageId(restored, restored.monitors[0])).toBe(
+      'first'
     );
   });
 

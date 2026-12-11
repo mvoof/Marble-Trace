@@ -1,5 +1,5 @@
 import { runInAction } from 'mobx';
-import { startingScreenPage } from '@shared/lib/screen-pages';
+import { rememberedScreenPage } from '@shared/lib/screen-pages';
 
 import type { TrackRotationPayload } from '@shared/api/events.service';
 import {
@@ -67,7 +67,7 @@ export const applyClientSnapshot = (
 
     if ((isSelected && !wasSelected) || pageChanged) {
       core.layoutToast.showPage(
-        snapshot.activePageId ?? startingScreenPage(snapshot.monitor)
+        snapshot.activePageId ?? rememberedScreenPage(snapshot.monitor)
       );
     } else if (!sameScreen || (wasSelected && !isSelected)) {
       core.layoutToast.clearPage();
