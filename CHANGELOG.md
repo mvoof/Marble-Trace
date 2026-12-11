@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Screen Pages:** Reordering pages keeps widgets on their assigned page. Keyboard edits and widget removal leave widgets on other pages alone.
 - **Hotkeys:** Disconnecting a controller releases page holds from its buttons. Adding a binding in the layout editor opens one dialog, and conflict warnings show the target page.
+- **Browser Screens:** On HTTP, Keep Awake loops WebM continuously and shows a warning if the video stops unexpectedly.
 
 ## [0.31.0] — 2026-12-07
 
