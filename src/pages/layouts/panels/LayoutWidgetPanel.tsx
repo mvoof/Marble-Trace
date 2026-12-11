@@ -28,7 +28,6 @@ import { useMainLiveWidgetsStore } from '@entities/layout/main-live-widgets-cont
 import { useLayoutEditorUiStore } from '@features/layout-editor/layout-editor-ui-context';
 
 import { AddWidgetPanel } from '../toolbar/AddWidgetMenu';
-import { ScreenPageControls } from '../toolbar/ScreenPageControls';
 import { ToolbarPopover } from '@shared/ui/Toolbar/ToolbarPopover';
 import {
   isPanelSearchShown,
@@ -377,8 +376,6 @@ const ScreenGroup = observer(
             onClick={() => editorUi.showScreenSettings(monitor.name)}
           />
         </div>
-
-        <ScreenPageControls monitorName={monitor.name} />
 
         {!isCollapsed && rows.length === 0 && (
           <div className={styles.empty}>

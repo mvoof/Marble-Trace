@@ -397,10 +397,12 @@ export const ScreenPageSettings = observer(
           </Card>
 
           <Card title={t('widgetSettings.groups.background')}>
-            <BackgroundControls
-              monitorName={monitorName}
-              onPicked={() => undefined}
-            />
+            <div className={styles.backgroundActions}>
+              <BackgroundControls
+                monitorName={monitorName}
+                onPicked={() => undefined}
+              />
+            </div>
           </Card>
 
           <Card
