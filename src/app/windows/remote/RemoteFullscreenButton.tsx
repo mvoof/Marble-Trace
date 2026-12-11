@@ -8,18 +8,12 @@ import {
 } from 'react';
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
-import {
-  Check,
-  CircleAlert,
-  Hourglass,
-  Maximize,
-  Minimize,
-  Sun,
-} from 'lucide-react';
-import NoSleep from 'nosleep.js';
+import { Maximize, Minimize } from 'lucide-react';
 
 import { cx } from '@shared/lib/class-names';
 
+import { getKeepAwakeStatus } from './keep-awake-status';
+import { createKeepAwakeVideo } from './keep-awake-video';
 import { RemotePageNavigation } from './RemotePageNavigation';
 import styles from './RemoteFullscreenButton.module.scss';
 
@@ -39,7 +33,9 @@ export const RemoteFullscreenButton = observer(() => {
   const [controlsVisible, setControlsVisible] = useState(false);
   const wakeLock = navigator.wakeLock;
   const canTryVideoFallback = !wakeLock && !window.isSecureContext;
-  const videoFallback = useRef<NoSleep | null>(null);
+  const videoFallback = useRef<ReturnType<typeof createKeepAwakeVideo> | null>(
+    null
+  );
   const hideTimer = useRef<number | undefined>(undefined);
   const revealControls = useCallback(() => {
     setControlsVisible(true);
@@ -73,8 +69,9 @@ export const RemoteFullscreenButton = observer(() => {
         return;
       }
 
-      videoFallback.current.disable();
+      const video = videoFallback.current;
       videoFallback.current = null;
+      video.stop();
       setKeepAwake(false);
       setWakeLockActive(false);
     };
@@ -90,8 +87,9 @@ export const RemoteFullscreenButton = observer(() => {
       document.removeEventListener('fullscreenchange', updateFullscreen);
       document.removeEventListener('visibilitychange', stopVideoWhenHidden);
       window.clearTimeout(hideTimer.current);
-      videoFallback.current?.disable();
+      const video = videoFallback.current;
       videoFallback.current = null;
+      video?.stop();
     };
   }, [revealControls]);
 
@@ -204,50 +202,48 @@ export const RemoteFullscreenButton = observer(() => {
     }
 
     if (videoFallback.current) {
-      videoFallback.current.disable();
+      const video = videoFallback.current;
       videoFallback.current = null;
+      video.stop();
 
       return;
     }
 
-    const attempt = new NoSleep();
+    const reportVideoFailure = () => {
+      if (videoFallback.current !== attempt) {
+        return;
+      }
+
+      videoFallback.current = null;
+      attempt.stop();
+      setKeepAwake(false);
+      setWakeLockActive(false);
+      setWakeLockFailed(true);
+      revealControls();
+    };
+
+    const attempt = createKeepAwakeVideo(reportVideoFailure);
     videoFallback.current = attempt;
 
     try {
-      await attempt.enable();
+      await attempt.play();
 
       if (videoFallback.current === attempt) {
         setWakeLockActive(true);
       }
     } catch {
-      if (videoFallback.current === attempt) {
-        attempt.disable();
-        videoFallback.current = null;
-        setKeepAwake(false);
-        setWakeLockFailed(true);
-        revealControls();
-      }
+      reportVideoFailure();
     }
   };
 
   const wakeLockPending = keepAwake && !wakeLockActive;
-  let KeepAwakeIcon = Sun;
-  let keepAwakeDescription: string | undefined;
-
-  if (wakeLockFailed) {
-    KeepAwakeIcon = CircleAlert;
-    keepAwakeDescription = canTryVideoFallback
-      ? t('settingsPage.remote.keepAwakeVideoFailed')
-      : t('settingsPage.remote.keepAwakeFailed');
-  } else if (wakeLockActive) {
-    KeepAwakeIcon = Check;
-    keepAwakeDescription = canTryVideoFallback
-      ? t('settingsPage.remote.keepAwakeVideoActive')
-      : undefined;
-  } else if (wakeLockPending) {
-    KeepAwakeIcon = Hourglass;
-    keepAwakeDescription = t('settingsPage.remote.keepAwakePending');
-  }
+  const { icon: KeepAwakeIcon, description } = getKeepAwakeStatus({
+    failed: wakeLockFailed,
+    active: wakeLockActive,
+    pending: wakeLockPending,
+    videoFallback: canTryVideoFallback,
+  });
+  const keepAwakeDescription = description ? t(description) : undefined;
 
   const label = t(
     isFullscreen
