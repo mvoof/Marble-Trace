@@ -7,6 +7,8 @@ import {
   type BindingMap,
 } from '@shared/contracts/input-bindings';
 import type { HotkeyAction } from '@features/hotkey-bindings/binding-types';
+import type { SavedLayout } from '@shared/contracts/widget-settings';
+import { consolidateScreenPageBindings } from './screen-page-actions';
 
 export type WidgetBindingRow = {
   action: HotkeyAction;
@@ -70,7 +72,7 @@ export class BindingsStore {
    * build and then rolls back would otherwise lose that override on the first
    * save — the schema version is unchanged, so nothing else would catch it.
    */
-  applyBindings(saved: BindingMap | undefined) {
+  applyBindings(saved: BindingMap | undefined, layouts?: SavedLayout[]) {
     if (!saved) return;
 
     const next: BindingMap = {};
@@ -81,7 +83,9 @@ export class BindingsStore {
       next[actionId] = bindings.filter(isValidBinding);
     }
 
-    this.overrides = next;
+    this.overrides = layouts
+      ? consolidateScreenPageBindings(next, layouts)
+      : next;
     this.mutationId++;
   }
 

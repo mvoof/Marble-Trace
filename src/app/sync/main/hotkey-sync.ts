@@ -10,6 +10,7 @@ import {
   SCREEN_PAGE_ACTION_PREFIX,
   SCREEN_PAGE_HOLD_MS,
   screenPageHotkeyActions,
+  screenPagingKey,
 } from '@features/hotkey-bindings/screen-page-actions';
 import type { MainRoot } from '@app/roots/main-root';
 import type { HotkeySettingsAction } from '@shared/contracts/generated/bindings';
@@ -93,7 +94,10 @@ const applyScreenPageAction = (root: MainRoot, actionId: string) => {
   }
 
   const monitor = monitorName
-    ? layout.monitors.find((screen) => screen.name === monitorName)
+    ? layout.monitors.find(
+        (screen) =>
+          (layoutId ? screen.name : screenPagingKey(screen)) === monitorName
+      )
     : layouts.pagingTargetMonitor;
 
   if (!monitor) {

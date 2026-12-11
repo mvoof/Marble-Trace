@@ -9,7 +9,9 @@ import { useBindingsStore } from '@features/hotkey-bindings/bindings-context';
 import { BindingSummaryRow } from '@features/hotkey-bindings/BindingSummaryRow';
 import {
   SCREEN_PAGE_HOLD_MS,
+  SCREEN_PAGE_STEPS,
   screenPageActionId,
+  screenPageStepActionId,
 } from '@features/hotkey-bindings/screen-page-actions';
 import { Card, PanelWidgetProvider } from '@features/widget-settings/Card';
 import { SettingRow } from '@features/widget-settings/SettingRow';
@@ -60,13 +62,6 @@ export const ScreenPageSettings = observer(
     const pageAction = bindings.actionById(
       holdMode ? holdActionId : showActionId
     );
-    const globalActions = [
-      'previous-screen',
-      'next-screen',
-      'previous',
-      'next',
-    ];
-
     return (
       <div className={styles.settings}>
         <PanelWidgetProvider widgetId="layout-editor-screen">
@@ -255,26 +250,32 @@ export const ScreenPageSettings = observer(
             </div>
           </Card>
 
-          <Card
-            title={t('layoutEditor.screenPages.globalHotkeys', {
-              defaultValue: 'Global hotkeys',
-            })}
-            defaultOpen
-          >
-            <p className={styles.hint}>
-              {t('layoutEditor.screenPages.globalHotkeysHint', {
-                defaultValue:
-                  'These bindings are shared with the app Hotkeys settings. Page keys act on the screen selected by the screen keys.',
-              })}
-            </p>
-            {globalActions.map((operation) => {
-              const action = bindings.actionById(screenPageActionId(operation));
+          {pages.length > 1 && (
+            <Card
+              title={t('layoutEditor.screenPages.screenHotkeys')}
+              defaultOpen
+            >
+              {SCREEN_PAGE_STEPS.map((operation) => {
+                const action = bindings.actionById(
+                  screenPageStepActionId(operation, layout.id, monitor)
+                );
 
-              return (
-                action && <BindingSummaryRow key={action.id} action={action} />
-              );
-            })}
-          </Card>
+                return (
+                  action && (
+                    <BindingSummaryRow
+                      key={action.id}
+                      action={action}
+                      label={t(
+                        operation === 'next'
+                          ? 'bindings.actions.nextPage'
+                          : 'bindings.actions.previousPage'
+                      )}
+                    />
+                  )
+                );
+              })}
+            </Card>
+          )}
         </PanelWidgetProvider>
       </div>
     );

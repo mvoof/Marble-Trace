@@ -4,7 +4,15 @@ import { DEFAULT_WIDGETS } from '@entities/widget/widget-catalog';
 import { ActionRegistry } from '@features/hotkey-bindings/action-registry';
 import { BindingsStore } from './bindings.store';
 import { bindingKey } from '@shared/contracts/input-bindings';
-import { screenPageActionId } from './screen-page-actions';
+import type {
+  LayoutMonitor,
+  SavedLayout,
+} from '@shared/contracts/widget-settings';
+import {
+  screenPageActionId,
+  screenPageHotkeyActions,
+  screenPageStepActionId,
+} from './screen-page-actions';
 
 const registry = new ActionRegistry(DEFAULT_WIDGETS);
 const ACTIONS = registry.actions;
@@ -13,6 +21,62 @@ const defaultBindingMap = () => registry.defaultBindings;
 
 const keyboard = (accelerator: string) =>
   ({ kind: 'keyboard', accelerator }) as const;
+
+it('shares screen paging binds across layouts while keeping same-name screens separate', () => {
+  const tablet: LayoutMonitor = {
+    name: 'Tablet',
+    kind: 'remote',
+    slug: 'tablet',
+    bounds: { x: 0, y: 0, width: 800, height: 600 },
+    pages: [
+      { id: 'first', name: '' },
+      { id: 'map', name: 'Map' },
+    ],
+  };
+  const renamedTablet = { ...tablet, name: 'Garage tablet' };
+  const otherTablet = { ...tablet, slug: 'tablet-2' };
+  const makeLayout = (id: string, monitors: LayoutMonitor[]): SavedLayout => ({
+    id,
+    name: id,
+    createdAt: 0,
+    monitors,
+    widgets: [],
+  });
+  const layouts = [
+    makeLayout('race', [tablet]),
+    makeLayout('garage', [renamedTablet, otherTablet]),
+  ];
+  const store = new BindingsStore(registry);
+  const raceStep = screenPageActionId('next', 'race', tablet.name);
+  const garageStep = screenPageActionId('next', 'garage', renamedTablet.name);
+  const sharedStep = screenPageStepActionId('next', 'race', tablet);
+  const otherStep = screenPageStepActionId('next', 'garage', otherTablet);
+  const show = screenPageActionId('show', 'race', tablet.name, 'map');
+  const global = screenPageActionId('next');
+  store.setScreenPageActions(screenPageHotkeyActions(layouts));
+  store.applyBindings(
+    {
+      [raceStep]: [keyboard('F7')],
+      [garageStep]: [keyboard('F7'), keyboard('F8')],
+      [show]: [keyboard('F9')],
+      [global]: [keyboard('F10')],
+    },
+    layouts
+  );
+
+  expect(screenPageStepActionId('next', 'garage', renamedTablet)).toBe(
+    sharedStep
+  );
+  expect(
+    store.actions.filter((action) => action.id === sharedStep)
+  ).toHaveLength(1);
+  expect(store.actionById(otherStep)).toBeDefined();
+  expect(store.overrides).toEqual({
+    [sharedStep]: [keyboard('F7'), keyboard('F8')],
+    [show]: [keyboard('F9')],
+    [global]: [keyboard('F10')],
+  });
+});
 
 it('keeps assigned page keys when changing mode and removes them with the page', () => {
   const store = new BindingsStore(registry);

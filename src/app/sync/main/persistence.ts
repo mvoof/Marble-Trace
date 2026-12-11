@@ -94,7 +94,7 @@ export const hydrateStores = (
       root.layouts.setAutoSwitchRules(loadedSettings.autoSwitchRules);
     }
 
-    root.bindings.applyBindings(loadedSettings.bindings);
+    root.bindings.applyBindings(loadedSettings.bindings, root.layouts.layouts);
 
     if (loadedSettings.inputDevices) {
       root.deviceInput.setKnownDevices(loadedSettings.inputDevices);
