@@ -114,6 +114,11 @@ export class TrackMapWidgetStore {
    * is on disk already.
    */
   async onTrackChanged(trackId: string) {
+    // The editor supplies the preview angle from the live track, not the sample.
+    if (!this.persists) {
+      return;
+    }
+
     if (this.currentTrackId !== trackId) {
       this.clearTrackShape();
     }

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { TrackRotations } from '@shared/api/track-settings.service';
+import { TrackMapWidgetStore } from './track-map.store';
 import { TrackRotationStore } from './track-rotation.store';
 
 const { file, writes } = vi.hoisted(() => ({
@@ -91,5 +92,14 @@ describe('TrackRotationStore', () => {
     expect(owner.rotationOf('7')).toBe(0);
     expect(owner.lastChange).toEqual({ trackId: '7', rotation: 0 });
     expect(file.contents).toEqual({ '1': 90 });
+  });
+
+  it('keeps the editor angle when the sample map remounts on a page', async () => {
+    const preview = new TrackMapWidgetStore({ persists: false });
+
+    preview.setTrackRotation(270);
+    await preview.onTrackChanged('7');
+
+    expect(preview.trackRotation).toBe(270);
   });
 });
