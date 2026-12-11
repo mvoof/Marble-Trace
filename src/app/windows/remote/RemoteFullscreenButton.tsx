@@ -10,8 +10,6 @@ import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
 import {
   Check,
-  ChevronLeft,
-  ChevronRight,
   CircleAlert,
   Hourglass,
   Maximize,
@@ -21,14 +19,14 @@ import {
 import NoSleep from 'nosleep.js';
 
 import { cx } from '@shared/lib/class-names';
-import { useRemoteScreenStore } from '@features/remote-screens/remote-screen-context';
+
+import { RemotePageNavigation } from './RemotePageNavigation';
 import styles from './RemoteFullscreenButton.module.scss';
 
 const ICON_SIZE = 20;
 const CONTROLS_VISIBLE_MS = 3000;
 
 export const RemoteFullscreenButton = observer(() => {
-  const screen = useRemoteScreenStore();
   const { t } = useTranslation('main-app');
   const keepAwakeDescriptionId = useId();
   const [isFullscreen, setIsFullscreen] = useState(() =>
@@ -257,41 +255,10 @@ export const RemoteFullscreenButton = observer(() => {
       : 'settingsPage.remote.enterFullscreen'
   );
   const Icon = isFullscreen ? Minimize : Maximize;
-  const canPage =
-    screen.connection === 'connected' &&
-    !!screen.sendPageStep &&
-    screen.snapshot?.monitor.showPageButtons !== false &&
-    (screen.snapshot?.monitor.pages?.length ?? 0) > 1;
-  const previousPage = t('bindings.actions.previousPage');
-  const nextPage = t('bindings.actions.nextPage');
 
   return (
     <div className={cx(styles.controls, controlsVisible && styles.visible)}>
-      {canPage && (
-        <nav
-          className={styles.pageNavigation}
-          aria-label={t('layoutEditor.screenPages.active')}
-        >
-          <button
-            type="button"
-            className={styles.button}
-            aria-label={previousPage}
-            title={previousPage}
-            onClick={() => screen.sendPageStep?.(-1)}
-          >
-            <ChevronLeft size={ICON_SIZE} aria-hidden />
-          </button>
-          <button
-            type="button"
-            className={styles.button}
-            aria-label={nextPage}
-            title={nextPage}
-            onClick={() => screen.sendPageStep?.(1)}
-          >
-            <ChevronRight size={ICON_SIZE} aria-hidden />
-          </button>
-        </nav>
-      )}
+      <RemotePageNavigation iconSize={ICON_SIZE} />
       {hasError && (
         <output className={styles.error}>
           {t('settingsPage.remote.fullscreenFailed')}

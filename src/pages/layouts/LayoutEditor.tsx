@@ -14,7 +14,7 @@ import { EditorSidePanel } from './panels/EditorSidePanel';
 import { LayoutWidgetPanel } from './panels/LayoutWidgetPanel';
 import { WidgetInspector } from './panels/WidgetInspector';
 import { EditorToolbar } from './toolbar/EditorToolbar';
-import { ScreenPageSettings } from './toolbar/ScreenPageControls';
+import { ScreenPageSettings } from './toolbar/ScreenPageSettings';
 import { BindingCaptureModal } from '@features/hotkey-bindings/BindingCaptureModal';
 import { useToolbarBottom } from './use-toolbar-bottom';
 import styles from './LayoutEditor.module.scss';
