@@ -1,11 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useEffectEvent,
-  useId,
-  useRef,
-  useState,
-} from 'react';
+import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
 import { Maximize, Minimize } from 'lucide-react';
@@ -15,36 +8,25 @@ import { cx } from '@shared/lib/class-names';
 import { getKeepAwakeStatus } from './keep-awake-status';
 import { createKeepAwakeVideo } from './keep-awake-video';
 import { RemotePageNavigation } from './RemotePageNavigation';
+import { useRemoteControls } from './use-remote-controls';
 import styles from './RemoteFullscreenButton.module.scss';
 
 const ICON_SIZE = 20;
-const CONTROLS_VISIBLE_MS = 3000;
 
 export const RemoteFullscreenButton = observer(() => {
   const { t } = useTranslation('main-app');
   const keepAwakeDescriptionId = useId();
-  const [isFullscreen, setIsFullscreen] = useState(() =>
-    Boolean(document.fullscreenElement)
-  );
+  const { controlsRef, controlsVisible, isFullscreen, revealControls } =
+    useRemoteControls();
   const [hasError, setHasError] = useState(false);
   const [wakeLockFailed, setWakeLockFailed] = useState(false);
   const [keepAwake, setKeepAwake] = useState(false);
   const [wakeLockActive, setWakeLockActive] = useState(false);
-  const [controlsVisible, setControlsVisible] = useState(false);
   const wakeLock = navigator.wakeLock;
   const canTryVideoFallback = !wakeLock && !window.isSecureContext;
   const videoFallback = useRef<ReturnType<typeof createKeepAwakeVideo> | null>(
     null
   );
-  const hideTimer = useRef<number | undefined>(undefined);
-  const revealControls = useCallback(() => {
-    setControlsVisible(true);
-    window.clearTimeout(hideTimer.current);
-    hideTimer.current = window.setTimeout(
-      () => setControlsVisible(false),
-      CONTROLS_VISIBLE_MS
-    );
-  }, []);
   const reportWakeLockFailure = useEffectEvent(() => {
     setWakeLockActive(false);
     setWakeLockFailed(true);
@@ -53,17 +35,6 @@ export const RemoteFullscreenButton = observer(() => {
   });
 
   useEffect(() => {
-    const revealOnMouseMove = (event: PointerEvent) => {
-      if (event.pointerType === 'mouse') {
-        revealControls();
-      }
-    };
-
-    const updateFullscreen = () => {
-      setIsFullscreen(Boolean(document.fullscreenElement));
-      setControlsVisible(false);
-    };
-
     const stopVideoWhenHidden = () => {
       if (!document.hidden || !videoFallback.current) {
         return;
@@ -76,22 +47,15 @@ export const RemoteFullscreenButton = observer(() => {
       setWakeLockActive(false);
     };
 
-    document.addEventListener('click', revealControls, true);
-    document.addEventListener('pointermove', revealOnMouseMove);
-    document.addEventListener('fullscreenchange', updateFullscreen);
     document.addEventListener('visibilitychange', stopVideoWhenHidden);
 
     return () => {
-      document.removeEventListener('click', revealControls, true);
-      document.removeEventListener('pointermove', revealOnMouseMove);
-      document.removeEventListener('fullscreenchange', updateFullscreen);
       document.removeEventListener('visibilitychange', stopVideoWhenHidden);
-      window.clearTimeout(hideTimer.current);
       const video = videoFallback.current;
       videoFallback.current = null;
       video?.stop();
     };
-  }, [revealControls]);
+  }, []);
 
   useEffect(() => {
     if (!keepAwake || !wakeLock) {
@@ -253,7 +217,10 @@ export const RemoteFullscreenButton = observer(() => {
   const Icon = isFullscreen ? Minimize : Maximize;
 
   return (
-    <div className={cx(styles.controls, controlsVisible && styles.visible)}>
+    <div
+      ref={controlsRef}
+      className={cx(styles.controls, controlsVisible && styles.visible)}
+    >
       <RemotePageNavigation iconSize={ICON_SIZE} />
       {hasError && (
         <output className={styles.error}>
