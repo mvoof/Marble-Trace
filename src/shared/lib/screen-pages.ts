@@ -13,11 +13,11 @@ const DEFAULT_PAGES: readonly ScreenPage[] = [
 export const screenPages = (monitor: LayoutMonitor): readonly ScreenPage[] =>
   monitor.pages?.length ? monitor.pages : DEFAULT_PAGES;
 
-export const startingScreenPage = (monitor: LayoutMonitor): string => {
+export const rememberedScreenPage = (monitor: LayoutMonitor): string => {
   const pages = screenPages(monitor);
 
   return (
-    pages.find((page) => page.id === monitor.startPageId)?.id ?? pages[0].id
+    pages.find((page) => page.id === monitor.lastPageId)?.id ?? pages[0].id
   );
 };
 

@@ -84,8 +84,6 @@
       "active": "当前页面",
       "number": "第 {{number}} 页",
       "name": "页面名称",
-      "starting": "起始页",
-      "makeStarting": "设为起始页",
       "order": "页面顺序",
       "position": "第 {{position}} 页，共 {{total}} 页",
       "moveEarlier": "将页面前移",

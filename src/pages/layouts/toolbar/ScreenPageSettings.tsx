@@ -1,6 +1,6 @@
 ﻿import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
-import { Button, Input, Popconfirm, Select, Space, Switch } from 'antd';
+import { Button, Input, Popconfirm, Space, Switch } from 'antd';
 import { runInAction } from 'mobx';
 import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
 
@@ -16,7 +16,7 @@ import {
 import { Card, PanelWidgetProvider } from '@features/widget-settings/Card';
 import { SettingRow } from '@features/widget-settings/SettingRow';
 import { isRemoteMonitor } from '@shared/lib/remote-screen';
-import { screenPages, startingScreenPage } from '@shared/lib/screen-pages';
+import { screenPages } from '@shared/lib/screen-pages';
 
 import { BackgroundControls } from './BackgroundControls';
 import { ScreenPageControls, usePageOptions } from './ScreenPageControls';
@@ -136,18 +136,6 @@ export const ScreenPageSettings = observer(
                   }
                 }}
                 onPressEnter={(event) => event.currentTarget.blur()}
-              />
-            </SettingRow>
-            <SettingRow stacked title={t('layoutEditor.screenPages.starting')}>
-              <Select
-                size="small"
-                className={styles.settingsSelect}
-                aria-label={t('layoutEditor.screenPages.starting')}
-                value={startingScreenPage(monitor)}
-                options={options}
-                onChange={(pageId) =>
-                  layouts.setStartingScreenPage(monitor, pageId)
-                }
               />
             </SettingRow>
             {isRemoteMonitor(monitor) && (

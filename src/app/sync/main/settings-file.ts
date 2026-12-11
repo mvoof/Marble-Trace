@@ -6,6 +6,7 @@ import {
 } from '@entities/widget/widget-catalog';
 import { defaultMonitorOf } from '@entities/layout/virtual-desktop';
 import { cloneMonitor } from '@shared/lib/remote-screen';
+import { screenPages } from '@shared/lib/screen-pages';
 import type {
   LayoutMonitor,
   MonitorBounds,
@@ -430,7 +431,12 @@ export const encodeLayout = (layout: SavedLayout): StoredLayout => {
   };
 };
 
-export const decodeLayout = (stored: StoredLayout): SavedLayout => {
+// Early v9 builds and exported layouts could carry the former start-page setting.
+type ReadableLayout = Omit<StoredLayout, 'monitors'> & {
+  monitors: (StoredMonitor & { startPageId?: string })[];
+};
+
+export const decodeLayout = (stored: ReadableLayout): SavedLayout => {
   const storedMonitors = Array.isArray(stored.monitors) ? stored.monitors : [];
   const backgroundImages: Record<string, string> = {};
   const monitors: LayoutMonitor[] = [];
@@ -438,6 +444,13 @@ export const decodeLayout = (stored: StoredLayout): SavedLayout => {
 
   for (const storedMonitor of storedMonitors) {
     const monitor = cloneMonitor(storedMonitor);
+
+    if (
+      monitor.lastPageId === undefined &&
+      screenPages(monitor).some((page) => page.id === storedMonitor.startPageId)
+    ) {
+      monitor.lastPageId = storedMonitor.startPageId;
+    }
 
     monitors.push(monitor);
 

@@ -630,8 +630,6 @@
       "active": "Aktive Seite",
       "number": "Seite {{number}}",
       "name": "Seitenname",
-      "starting": "Startseite",
-      "makeStarting": "Als Startseite festlegen",
       "order": "Seitenreihenfolge",
       "position": "Position {{position}} von {{total}}",
       "moveEarlier": "Seite nach vorn verschieben",

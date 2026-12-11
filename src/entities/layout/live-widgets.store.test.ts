@@ -654,12 +654,12 @@ describe('several copies of one widget in a layout', () => {
     const layout = layouts.editingLayout!;
     const monitor = layouts.monitorByName(monitorName)!;
 
-    layouts.addScreenPage(layout, monitor);
+    layouts.addScreenPage(monitor);
     const secondPage = layouts.screenPageId(layout, monitor);
     runInAction(() => {
       store.getWidget(hiddenCopyId)!.pageId = secondPage;
     });
-    layouts.selectScreenPage(layout, monitor, 'first');
+    layouts.selectScreenPage(monitor, 'first');
 
     store.removeTypeFromMonitor('standings', monitorName);
 

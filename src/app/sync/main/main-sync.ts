@@ -249,7 +249,7 @@ export const initMainSync = async (root: MainRoot) => {
         registerLayoutAutoSwitchReaction(root),
         reaction(
           () => root.layouts.liveLayoutId,
-          () => root.layouts.resetLiveScreenPages()
+          () => root.layouts.clearHeldScreenPages()
         ),
         ...registerOverlayWindowReactions(root),
         ...registerBindingReactions(root),

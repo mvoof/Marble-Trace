@@ -56,7 +56,7 @@ export const ScreenPageMenu = observer(
           icon={Plus}
           label={t('layoutEditor.screenPages.add')}
           onClick={() => {
-            layouts.addScreenPage(layout, monitor);
+            layouts.addScreenPage(monitor);
             close();
           }}
         />
@@ -68,7 +68,7 @@ export const ScreenPageMenu = observer(
               label={option.label}
               isChecked={option.value === activeId}
               onClick={() => {
-                layouts.selectScreenPage(layout, monitor, option.value);
+                layouts.selectScreenPage(monitor, option.value);
                 close();
               }}
             />
@@ -151,7 +151,7 @@ export const ScreenPageControls = observer(
                     icon={<Plus size={PAGE_ACTION_ICON_SIZE} />}
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => {
-                      layouts.addScreenPage(layout, monitor);
+                      layouts.addScreenPage(monitor);
                       setSelectOpen(false);
                     }}
                   >
@@ -161,9 +161,7 @@ export const ScreenPageControls = observer(
                 {list}
               </>
             )}
-            onChange={(pageId) =>
-              layouts.selectScreenPage(layout, monitor, pageId)
-            }
+            onChange={(pageId) => layouts.selectScreenPage(monitor, pageId)}
           />
         )}
         <ToolbarButton
