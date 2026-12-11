@@ -74,7 +74,8 @@ export class MainRoot extends RendererCore implements AppWindowStores {
     this.layoutEditor = new LayoutEditorStore(this.layouts, this.liveWidgets);
     this.layoutEditorUi = new LayoutEditorUiStore(
       this.layouts,
-      DEFAULT_PREVIEW_SCENARIO_ID
+      DEFAULT_PREVIEW_SCENARIO_ID,
+      this.liveWidgets
     );
     this.appUpdate = new AppUpdateStore(this.appSettings);
     this.companionApps = new CompanionAppsStore(this);

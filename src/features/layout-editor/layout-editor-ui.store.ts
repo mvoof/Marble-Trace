@@ -5,6 +5,7 @@ import {
   saveBackgroundImage,
 } from '@entities/layout/layout-background';
 import type { LayoutsStore } from '@entities/layout/layouts.store';
+import type { WidgetDefaultConfig } from '@shared/contracts/widget-settings';
 
 const DEFAULT_IMAGE_EXTENSION = 'png';
 
@@ -65,6 +66,7 @@ export class LayoutEditorUiStore {
     const monitors = this.layouts.editingLayout?.monitors ?? [];
 
     return (
+      this.selectedWidgetMonitorName ??
       monitors.find((monitor) => monitor.name === this.focusedMonitorName)
         ?.name ??
       monitors.find(
@@ -72,6 +74,18 @@ export class LayoutEditorUiStore {
       )?.name ??
       monitors[0]?.name ??
       null
+    );
+  }
+
+  private get selectedWidgetMonitorName(): string | null {
+    const widget = this.selectedWidgetId
+      ? this.liveWidgets.getWidget(this.selectedWidgetId)
+      : undefined;
+
+    return (
+      this.layouts.editingLayout?.monitors.find(
+        (monitor) => monitor.name === widget?.monitor
+      )?.name ?? null
     );
   }
 
@@ -106,13 +120,19 @@ export class LayoutEditorUiStore {
 
   constructor(
     private readonly layouts: LayoutEditorUiLayouts,
-    defaultScenarioId: string
+    defaultScenarioId: string,
+    private readonly liveWidgets: {
+      getWidget(id: string): Pick<WidgetDefaultConfig, 'monitor'> | undefined;
+    }
   ) {
     this.scenarioId = defaultScenarioId;
 
-    makeAutoObservable<LayoutEditorUiStore, 'stopFollowingLayout' | 'layouts'>(
+    makeAutoObservable<
+      LayoutEditorUiStore,
+      'stopFollowingLayout' | 'layouts' | 'liveWidgets'
+    >(
       this,
-      { stopFollowingLayout: false, layouts: false },
+      { stopFollowingLayout: false, layouts: false, liveWidgets: false },
       { autoBind: true }
     );
 
@@ -134,6 +154,11 @@ export class LayoutEditorUiStore {
 
   selectWidget(id: string | null) {
     this.selectedWidgetId = id === '' ? null : id;
+    const monitorName = this.selectedWidgetMonitorName;
+
+    if (monitorName !== null) {
+      this.lastScreenSettingsMonitorName = monitorName;
+    }
   }
 
   setScenario(id: string) {

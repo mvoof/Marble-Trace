@@ -41,13 +41,35 @@ const makeStore = () => {
   const layouts = makeLayouts();
   const store = new LayoutEditorUiStore(
     layouts as unknown as LayoutEditorUiLayouts,
-    'baseline'
+    'baseline',
+    {
+      getWidget: (id) => {
+        if (id === 'weather') {
+          return { monitor: 'RIGHT' };
+        }
+
+        return undefined;
+      },
+    }
   );
 
   return { layouts, store };
 };
 
 describe('LayoutEditorUiStore', () => {
+  it('uses the selected widget’s screen when opening or updating screen settings', () => {
+    const { store } = makeStore();
+    store.focusMonitor('LEFT');
+    store.showScreenSettings('LEFT');
+    store.selectWidget('weather');
+
+    expect(store.screenSettingsMonitorName).toBe('RIGHT');
+
+    store.showScreenSettings(null);
+    expect(store.defaultScreenSettingsMonitorName).toBe('RIGHT');
+    store.dispose();
+  });
+
   it('switches the inspector without losing the selected widget or screen', () => {
     const { store } = makeStore();
     store.selectWidget('fuel');
