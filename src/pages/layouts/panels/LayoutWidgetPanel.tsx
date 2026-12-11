@@ -29,7 +29,7 @@ import { useMainLiveWidgetsStore } from '@entities/layout/main-live-widgets-cont
 import { useLayoutEditorUiStore } from '@features/layout-editor/layout-editor-ui-context';
 
 import { AddWidgetPanel } from '../toolbar/AddWidgetMenu';
-import { usePageOptions } from '../toolbar/ScreenPageControls';
+import { ScreenPageMenu, usePageOptions } from '../toolbar/ScreenPageControls';
 import { ToolbarPopover } from '@shared/ui/Toolbar/ToolbarPopover';
 import {
   isPanelSearchShown,
@@ -341,6 +341,8 @@ const ScreenPagePicker = observer(({ monitor }: { monitor: LayoutMonitor }) => {
 
   const activeId = layouts.screenPageId(layout, monitor);
   const pageTitle = t('layoutEditor.screenPages.active');
+  const activeLabel =
+    options.find((option) => option.value === activeId)?.label ?? pageTitle;
   const hasMultiplePages = options.length > 1;
 
   return (
@@ -352,25 +354,29 @@ const ScreenPagePicker = observer(({ monitor }: { monitor: LayoutMonitor }) => {
         onClick={() => layouts.cycleScreenPage(layout, monitor, -1)}
       />
       <div className={styles.pageValue}>
-        <select
-          className={styles.pageSelect}
-          aria-label={`${monitor.name} · ${pageTitle}`}
-          title={options.find((option) => option.value === activeId)?.label}
-          value={activeId}
-          disabled={!hasMultiplePages}
-          onChange={(event) =>
-            layouts.selectScreenPage(layout, monitor, event.target.value)
-          }
+        <ToolbarPopover
+          isDetached
+          trigger={({ isOpen, toggle }) => (
+            <button
+              type="button"
+              className={styles.pageSelect}
+              aria-label={`${monitor.name} · ${pageTitle} · ${activeLabel}`}
+              aria-expanded={isOpen}
+              title={activeLabel}
+              onClick={toggle}
+            >
+              <span className={styles.pageLabel}>{activeLabel}</span>
+              <ChevronDown
+                size={HEADING_ICON_SIZE}
+                className={styles.pageCaret}
+              />
+            </button>
+          )}
         >
-          {options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-        {hasMultiplePages && (
-          <ChevronDown size={HEADING_ICON_SIZE} className={styles.pageCaret} />
-        )}
+          {({ close }) => (
+            <ScreenPageMenu layout={layout} monitor={monitor} close={close} />
+          )}
+        </ToolbarPopover>
       </div>
       <RowIconButton
         icon={ChevronRight}

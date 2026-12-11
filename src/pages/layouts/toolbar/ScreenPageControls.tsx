@@ -5,7 +5,10 @@ import { Button, Select } from 'antd';
 import { ChevronLeft, ChevronRight, Files, Plus } from 'lucide-react';
 
 import { useLayoutsStore } from '@entities/layout/layouts-context';
-import type { LayoutMonitor } from '@shared/contracts/widget-settings';
+import type {
+  LayoutMonitor,
+  SavedLayout,
+} from '@shared/contracts/widget-settings';
 import { screenPages } from '@shared/lib/screen-pages';
 import { ToolbarButton } from '@shared/ui/Toolbar/ToolbarButton';
 import {
@@ -31,6 +34,50 @@ export const usePageOptions = (monitor: LayoutMonitor | undefined) => {
       }))
     : [];
 };
+
+export const ScreenPageMenu = observer(
+  ({
+    layout,
+    monitor,
+    close,
+  }: {
+    layout: SavedLayout;
+    monitor: LayoutMonitor;
+    close: () => void;
+  }) => {
+    const layouts = useLayoutsStore();
+    const { t } = useTranslation('main-app');
+    const options = usePageOptions(monitor);
+    const activeId = layouts.screenPageId(layout, monitor);
+
+    return (
+      <>
+        <ToolbarMenuItem
+          icon={Plus}
+          label={t('layoutEditor.screenPages.add')}
+          onClick={() => {
+            layouts.addScreenPage(layout, monitor);
+            close();
+          }}
+        />
+        <ToolbarMenuList>
+          {options.map((option) => (
+            <ToolbarMenuItem
+              key={option.value}
+              icon={Files}
+              label={option.label}
+              isChecked={option.value === activeId}
+              onClick={() => {
+                layouts.selectScreenPage(layout, monitor, option.value);
+                close();
+              }}
+            />
+          ))}
+        </ToolbarMenuList>
+      </>
+    );
+  }
+);
 
 export const ScreenPageControls = observer(
   ({
@@ -79,30 +126,7 @@ export const ScreenPageControls = observer(
             )}
           >
             {({ close }) => (
-              <>
-                <ToolbarMenuItem
-                  icon={Plus}
-                  label={t('layoutEditor.screenPages.add')}
-                  onClick={() => {
-                    layouts.addScreenPage(layout, monitor);
-                    close();
-                  }}
-                />
-                <ToolbarMenuList>
-                  {options.map((option) => (
-                    <ToolbarMenuItem
-                      key={option.value}
-                      icon={Files}
-                      label={option.label}
-                      isChecked={option.value === activeId}
-                      onClick={() => {
-                        layouts.selectScreenPage(layout, monitor, option.value);
-                        close();
-                      }}
-                    />
-                  ))}
-                </ToolbarMenuList>
-              </>
+              <ScreenPageMenu layout={layout} monitor={monitor} close={close} />
             )}
           </ToolbarPopover>
         ) : (
