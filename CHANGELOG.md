@@ -15,6 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Layout Editor:** Switch between widget settings and screen settings in the right panel. Screen settings follow the selected widget and include the page picker and background controls. Open the monitor arrangement from the toolbar when needed.
 
+### Fixed
+
+- **Screen Pages:** Reordering pages keeps widgets on their assigned page. Keyboard edits and widget removal leave widgets on other pages alone.
+- **Hotkeys:** Disconnecting a controller releases page holds from its buttons. Adding a binding in the layout editor opens one dialog, and conflict warnings show the target page.
+
 ## [0.31.0] — 2026-12-07
 
 ### Changed

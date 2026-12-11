@@ -804,12 +804,25 @@ export class LayoutsStore {
     }
   }
 
-  moveScreenPage(monitor: LayoutMonitor, pageId: string, direction: 1 | -1) {
+  moveScreenPage(
+    layout: SavedLayout,
+    monitor: LayoutMonitor,
+    pageId: string,
+    direction: 1 | -1
+  ) {
     const pages = [...screenPages(monitor)];
     const index = pages.findIndex((page) => page.id === pageId);
     const next = index + direction;
 
     if (index >= 0 && next >= 0 && next < pages.length) {
+      for (const widget of widgetsOnMonitor(layout.widgets, monitor.name)) {
+        const resolvedPageId = widgetScreenPage(monitor, widget);
+
+        if (widget.pageId !== resolvedPageId) {
+          widget.pageId = resolvedPageId;
+        }
+      }
+
       [pages[index], pages[next]] = [pages[next], pages[index]];
       monitor.pages = pages;
       this.mutations.record();

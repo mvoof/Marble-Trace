@@ -45,6 +45,7 @@ pub struct InputHost {
     pub sink: Arc<dyn EventSink>,
     pub window: WindowHandle,
     pub on_edge: EdgeHandler,
+    pub on_disconnect: Box<dyn Fn(&str) + Send>,
 }
 
 #[cfg(not(windows))]

@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 
 import { useAppSettingsStore } from '@entities/app-settings/app-settings-context';
+import { useLayoutsStore } from '@entities/layout/layouts-context';
 import { useMainLiveWidgetsStore } from '@entities/layout/main-live-widgets-context';
 import { nudgedPosition } from '@features/layout-editor/keyboard-nudge';
 import { useLayoutEditorUiStore } from '@features/layout-editor/layout-editor-ui-context';
@@ -25,6 +26,7 @@ const isTypingInto = (element: Element | null): boolean => {
  */
 export const useCanvasKeyboard = () => {
   const liveWidgets = useMainLiveWidgetsStore();
+  const layouts = useLayoutsStore();
   const appSettings = useAppSettingsStore();
   const editorUi = useLayoutEditorUiStore();
   const selectedWidgetId = editorUi.selectedWidgetId;
@@ -62,16 +64,22 @@ export const useCanvasKeyboard = () => {
         return;
       }
 
-      if (event.key === 'Delete' || event.key === 'Backspace') {
+      if (event.key === 'Escape') {
         event.preventDefault();
-        liveWidgets.setWidgetEnabled(selectedWidgetId, false);
         editorUi.selectWidget(null);
 
         return;
       }
 
-      if (event.key === 'Escape') {
+      const layout = layouts.editingLayout;
+
+      if (layout && !layouts.isWidgetOnScreenPage(layout, widget)) {
+        return;
+      }
+
+      if (event.key === 'Delete' || event.key === 'Backspace') {
         event.preventDefault();
+        liveWidgets.setWidgetEnabled(selectedWidgetId, false);
         editorUi.selectWidget(null);
 
         return;
@@ -98,5 +106,5 @@ export const useCanvasKeyboard = () => {
     document.addEventListener('keydown', handleKeyDown);
 
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [selectedWidgetId, liveWidgets, editorUi, snapToGrid, gridSize]);
+  }, [selectedWidgetId, liveWidgets, layouts, editorUi, snapToGrid, gridSize]);
 };

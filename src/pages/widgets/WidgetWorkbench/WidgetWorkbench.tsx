@@ -10,6 +10,7 @@ import {
 import { WidgetSettings } from '@features/widget-settings/WidgetSettings';
 import { DefaultsEditorProvider } from '@features/widget-settings/WidgetEditorContext';
 import { WidgetBindingsSummary } from '@features/hotkey-bindings/WidgetBindingsSummary';
+import { BindingCaptureModal } from '@features/hotkey-bindings/BindingCaptureModal';
 import { useMainNavigationStore } from '@features/main-navigation/main-navigation-context';
 import type { WidgetPreviewPosition } from '@entities/app-settings/app-settings.store';
 import styles from './WidgetWorkbench.module.scss';
@@ -116,6 +117,7 @@ export const WidgetWorkbench = observer(
                 />
               }
             />
+            <BindingCaptureModal />
           </div>
         </div>
       </DefaultsEditorProvider>

@@ -582,12 +582,21 @@ export class LiveWidgetsStore implements WidgetMap {
    */
   removeTypeFromMonitor(type: string, monitorName: string) {
     const layout = this.widgetOwner;
+
+    if (!layout) {
+      return;
+    }
+
     const [first, ...copies] = widgetsOnMonitor(
       this.allWidgets,
       monitorName
-    ).filter((widget) => widget.type === type);
+    ).filter(
+      (widget) =>
+        widget.type === type &&
+        this.layoutRecords.isWidgetOnScreenPage(layout, widget)
+    );
 
-    if (!layout || !first) {
+    if (!first) {
       return;
     }
 

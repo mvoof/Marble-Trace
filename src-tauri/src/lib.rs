@@ -236,6 +236,7 @@ fn on_window_destroyed(window: &Window) {
 /// and the hotkey dispatcher its edges go to.
 fn input_host(app: &AppHandle, hotkeys: Arc<HotkeyRuntime>) -> InputHost {
     let window_app = app.clone();
+    let edge_hotkeys = hotkeys.clone();
 
     InputHost {
         sink: Arc::new(TauriSink(app.clone())),
@@ -248,6 +249,7 @@ fn input_host(app: &AppHandle, hotkeys: Arc<HotkeyRuntime>) -> InputHost {
                 .inspect_err(|error| tracing::warn!("no window handle for input capture: {error}"))
                 .ok()
         }),
-        on_edge: Box::new(move |event| hotkeys.on_device_edge(event)),
+        on_edge: Box::new(move |event| edge_hotkeys.on_device_edge(event)),
+        on_disconnect: Box::new(move |device_id| hotkeys.on_device_disconnect(device_id)),
     }
 }

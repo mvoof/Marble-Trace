@@ -203,7 +203,7 @@ export const ScreenPageSettings = observer(
                       icon={<ArrowUp size={PAGE_ACTION_ICON_SIZE} />}
                       disabled={activeIndex === 0}
                       onClick={() =>
-                        layouts.moveScreenPage(monitor, activeId, -1)
+                        layouts.moveScreenPage(layout, monitor, activeId, -1)
                       }
                     >
                       {t('layoutEditor.screenPages.moveEarlier')}
@@ -213,7 +213,7 @@ export const ScreenPageSettings = observer(
                       icon={<ArrowDown size={PAGE_ACTION_ICON_SIZE} />}
                       disabled={activeIndex === pages.length - 1}
                       onClick={() =>
-                        layouts.moveScreenPage(monitor, activeId, 1)
+                        layouts.moveScreenPage(layout, monitor, activeId, 1)
                       }
                     >
                       {t('layoutEditor.screenPages.moveLater')}
