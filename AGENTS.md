@@ -47,10 +47,12 @@ Environment variables: `CONTRIBUTING.md` → Environment variables.
   For example, `fix: keep incident outlines visible and match their length to the fill`.
 - **Changelog, once per branch, right before the pull request** — not on every
   commit. `CHANGELOG.md` → `## [Unreleased]`, under Added / Changed / Removed /
-  Fixed, in the user's words. Entry for a new feature, a change users see, or a
-  fix of a bug that shipped earlier — even one met on an unrelated branch. A bug
-  the branch's own unreleased feature brought in gets no Fixed entry; that
-  feature's entry describes the result. A release renames `[Unreleased]` to
+  Fixed, in the user's words. Use one short bullet per user-visible change.
+  Keep the controls and editor changes that belong to a feature in that feature's
+  Added bullet. Describe the final behavior of unreleased features. In Fixed,
+  name the shipped symptom and what now works in one sentence, even for bugs
+  found on an unrelated branch. Include technical details only when they change
+  what the user sees or does. A release renames `[Unreleased]` to
   `## [x.y.z] — YYYY-MM-DD` and opens a new empty `[Unreleased]` above it.
 - Read external library docs through `context7`.
 - Check UI in the real app: follow
