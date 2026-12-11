@@ -1,7 +1,7 @@
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
 import { App } from 'antd';
-import { LayoutDashboard, Monitor, Tablet, X } from 'lucide-react';
+import { LayoutDashboard, Monitor, Plus, Tablet, X } from 'lucide-react';
 
 import { useLayoutsStore } from '@entities/layout/layouts-context';
 import { useMainLiveWidgetsStore } from '@entities/layout/main-live-widgets-context';
@@ -11,8 +11,12 @@ import { removeMonitor } from '@features/layout-editor/layout-gestures';
 import { isRemoteMonitor } from '@shared/lib/remote-screen';
 
 import { ToolbarButton } from '@shared/ui/Toolbar/ToolbarButton';
-import { ToolbarMenuItem } from '@shared/ui/Toolbar/ToolbarMenuItem';
+import {
+  ToolbarMenuItem,
+  ToolbarMenuList,
+} from '@shared/ui/Toolbar/ToolbarMenuItem';
 import { ToolbarPopover } from '@shared/ui/Toolbar/ToolbarPopover';
+import { AddRemoteScreenButton } from './AddRemoteScreenButton';
 import styles from './MonitorPicker.module.scss';
 
 interface MonitorPickerProps {
@@ -123,45 +127,61 @@ export const MonitorPicker = observer(
       >
         {({ close }) => (
           <>
-            <ToolbarMenuItem
-              icon={LayoutDashboard}
-              label={t('layoutEditor.allMonitors')}
-              isChecked={editorUi.focusedMonitorName === null}
-              onClick={() => {
-                editorUi.focusMonitor(null);
-                close();
-              }}
+            <AddRemoteScreenButton
+              dialogContainer={dialogContainer}
+              renderTrigger={(open, isDisabled) => (
+                <ToolbarMenuItem
+                  icon={Plus}
+                  label={t('layoutEditor.addRemoteScreen')}
+                  isDisabled={isDisabled}
+                  onClick={() => {
+                    open();
+                    close();
+                  }}
+                />
+              )}
             />
-
-            {options.map((option) => (
+            <ToolbarMenuList>
               <ToolbarMenuItem
-                key={option.name}
-                icon={option.isRemote ? Tablet : Monitor}
-                label={option.name}
-                note={option.note}
-                isChecked={editorUi.focusedMonitorName === option.name}
+                icon={LayoutDashboard}
+                label={t('layoutEditor.allMonitors')}
+                isChecked={editorUi.focusedMonitorName === null}
                 onClick={() => {
-                  handleSelect(option);
+                  editorUi.focusMonitor(null);
                   close();
                 }}
-                action={
-                  option.isInLayout && (
-                    <button
-                      type="button"
-                      className={styles.remove}
-                      title={t('layoutEditor.removeMonitor')}
-                      aria-label={t('layoutEditor.removeMonitor')}
-                      onClick={() => {
-                        close();
-                        handleRemove(option.name);
-                      }}
-                    >
-                      <X size={12} />
-                    </button>
-                  )
-                }
               />
-            ))}
+
+              {options.map((option) => (
+                <ToolbarMenuItem
+                  key={option.name}
+                  icon={option.isRemote ? Tablet : Monitor}
+                  label={option.name}
+                  note={option.note}
+                  isChecked={editorUi.focusedMonitorName === option.name}
+                  onClick={() => {
+                    handleSelect(option);
+                    close();
+                  }}
+                  action={
+                    option.isInLayout && (
+                      <button
+                        type="button"
+                        className={styles.remove}
+                        title={t('layoutEditor.removeMonitor')}
+                        aria-label={t('layoutEditor.removeMonitor')}
+                        onClick={() => {
+                          close();
+                          handleRemove(option.name);
+                        }}
+                      >
+                        <X size={12} />
+                      </button>
+                    )
+                  }
+                />
+              ))}
+            </ToolbarMenuList>
           </>
         )}
       </ToolbarPopover>

@@ -1,5 +1,6 @@
 ﻿import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
+import { useState } from 'react';
 import { Button, Input, Popconfirm, Select, Space, Switch } from 'antd';
 import { runInAction } from 'mobx';
 import {
@@ -25,13 +26,17 @@ import type { LayoutMonitor } from '@shared/contracts/widget-settings';
 import { isRemoteMonitor } from '@shared/lib/remote-screen';
 import { screenPages, startingScreenPage } from '@shared/lib/screen-pages';
 import { ToolbarButton } from '@shared/ui/Toolbar/ToolbarButton';
-import { ToolbarMenuItem } from '@shared/ui/Toolbar/ToolbarMenuItem';
+import {
+  ToolbarMenuItem,
+  ToolbarMenuList,
+} from '@shared/ui/Toolbar/ToolbarMenuItem';
 import { ToolbarPopover } from '@shared/ui/Toolbar/ToolbarPopover';
 
 import { BackgroundControls } from './BackgroundControls';
 import styles from './ScreenPageControls.module.scss';
 
 const PAGE_ACTION_ICON_SIZE = 14;
+const PAGE_SELECT_LIST_HEIGHT = 224;
 
 const usePageOptions = (monitor: LayoutMonitor | undefined) => {
   const { t } = useTranslation('main-app');
@@ -59,6 +64,7 @@ export const ScreenPageControls = observer(
     const layout = layouts.editingLayout;
     const monitor = layouts.monitorByName(monitorName);
     const options = usePageOptions(monitor);
+    const [selectOpen, setSelectOpen] = useState(false);
 
     if (!layout || !monitor) {
       return null;
@@ -91,20 +97,32 @@ export const ScreenPageControls = observer(
               />
             )}
           >
-            {({ close }) =>
-              options.map((option) => (
+            {({ close }) => (
+              <>
                 <ToolbarMenuItem
-                  key={option.value}
-                  icon={Files}
-                  label={option.label}
-                  isChecked={option.value === activeId}
+                  icon={Plus}
+                  label={t('layoutEditor.screenPages.add')}
                   onClick={() => {
-                    layouts.selectScreenPage(layout, monitor, option.value);
+                    layouts.addScreenPage(layout, monitor);
                     close();
                   }}
                 />
-              ))
-            }
+                <ToolbarMenuList>
+                  {options.map((option) => (
+                    <ToolbarMenuItem
+                      key={option.value}
+                      icon={Files}
+                      label={option.label}
+                      isChecked={option.value === activeId}
+                      onClick={() => {
+                        layouts.selectScreenPage(layout, monitor, option.value);
+                        close();
+                      }}
+                    />
+                  ))}
+                </ToolbarMenuList>
+              </>
+            )}
           </ToolbarPopover>
         ) : (
           <Select
@@ -114,6 +132,30 @@ export const ScreenPageControls = observer(
             value={activeId}
             options={options}
             popupMatchSelectWidth={false}
+            listHeight={PAGE_SELECT_LIST_HEIGHT}
+            open={selectOpen}
+            onOpenChange={setSelectOpen}
+            popupRender={(list) => (
+              <>
+                <div className={styles.selectAction}>
+                  <Button
+                    type="text"
+                    size="small"
+                    block
+                    className={styles.selectActionButton}
+                    icon={<Plus size={PAGE_ACTION_ICON_SIZE} />}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => {
+                      layouts.addScreenPage(layout, monitor);
+                      setSelectOpen(false);
+                    }}
+                  >
+                    {t('layoutEditor.screenPages.add')}
+                  </Button>
+                </div>
+                {list}
+              </>
+            )}
             onChange={(pageId) =>
               layouts.selectScreenPage(layout, monitor, pageId)
             }
@@ -124,11 +166,6 @@ export const ScreenPageControls = observer(
           title={t('layoutEditor.screenPages.next')}
           isDisabled={options.length < 2}
           onClick={() => layouts.cycleScreenPage(layout, monitor, 1)}
-        />
-        <ToolbarButton
-          icon={Plus}
-          title={t('layoutEditor.screenPages.add')}
-          onClick={() => layouts.addScreenPage(layout, monitor)}
         />
       </div>
     );

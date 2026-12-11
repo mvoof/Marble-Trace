@@ -11,6 +11,16 @@
   max-width: rem(180);
 }
 
+.selectAction {
+  margin-bottom: rem(4);
+  padding-bottom: rem(4);
+  border-bottom: 1px solid $sys-border-sub;
+}
+
+.selectActionButton {
+  justify-content: flex-start;
+}
+
 .settings {
   min-height: 0;
   overflow-y: auto;
