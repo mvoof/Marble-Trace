@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.32.0] ? 2026-12-11
+
 ### Added
 
 - **Screen Pages:** Added pages for monitors and browser screens, hotkeys to switch screens or pages, and optional swipe navigation on phones and tablets. In the editor, choose or add pages on the left and configure page hotkeys on the right. Per-screen paging hotkeys work across layouts. Show Page and Hold Page target a specific page in a specific layout.
