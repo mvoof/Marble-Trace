@@ -158,6 +158,8 @@
     "remoteScreenNamePlaceholder": "Screen name, e.g. Wheel tablet",
     "remoteScreenDefaultName": "Browser screen",
     "remoteScreenDuplicateName": "A screen with this name already exists in this layout.",
+    "remoteScreenExistingName": "A screen with this name exists in another layout.",
+    "remoteScreenChooseExisting": "Use existing screen",
     "remoteScreenTag": "browser",
     "arrangeRemoteScreens": "Tidy browser screens",
     "arrangeRemoteScreensTooltip": "Lay the browser screens out in rows under the desktop, widgets included",

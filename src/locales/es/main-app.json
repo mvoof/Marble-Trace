@@ -158,6 +158,8 @@
     "remoteScreenNamePlaceholder": "Nombre de la pantalla, p. ej. Tablet del volante",
     "remoteScreenDefaultName": "Pantalla para navegador",
     "remoteScreenDuplicateName": "Ya existe una pantalla con este nombre en este diseño.",
+    "remoteScreenExistingName": "Ya existe una pantalla con este nombre en otro diseño.",
+    "remoteScreenChooseExisting": "Usar pantalla existente",
     "remoteScreenTag": "navegador",
     "arrangeRemoteScreens": "Ordenar las pantallas para navegador",
     "arrangeRemoteScreensTooltip": "Coloca las pantallas para navegador en filas bajo el escritorio, widgets incluidos",
