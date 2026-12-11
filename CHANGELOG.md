@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Screen Pages:** Put different sets of widgets on pages for each monitor or browser screen. Choose the starting page and assign hotkeys to switch pages or show a page while holding a key. On phones and tablets, browser screens can use navigation buttons and optional horizontal swipes.
+
+### Changed
+
+- **Layout Editor:** Switch between widget settings and screen settings in the right panel. Screen settings follow the selected widget and include the page picker and background controls. Open the monitor arrangement from the toolbar when needed.
+
 ## [0.31.0] — 2026-12-07
 
 ### Changed
