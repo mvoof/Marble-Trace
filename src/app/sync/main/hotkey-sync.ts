@@ -1,6 +1,10 @@
 import { reaction, type IReactionDisposer, compareStructural } from 'mobx';
 
-import { listenTo, type UnlistenFn } from '@shared/api/events.service';
+import {
+  emitPageNavigationUnavailable,
+  listenTo,
+  type UnlistenFn,
+} from '@shared/api/events.service';
 import {
   setHotkeyBindings,
   setHotkeyContext,
@@ -84,6 +88,14 @@ const applyScreenPageAction = (root: MainRoot, actionId: string) => {
   const layout = layouts.liveLayout;
 
   if (!layout || (layoutId && layoutId !== layout.id)) {
+    return;
+  }
+
+  if (!layoutId && !monitorName && !layouts.pagingTargetMonitor) {
+    emitPageNavigationUnavailable().catch(
+      reportFailure('showing page navigation status')
+    );
+
     return;
   }
 

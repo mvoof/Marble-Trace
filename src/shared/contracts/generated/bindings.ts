@@ -2641,6 +2641,10 @@ export type RemoteControlKind =
    */
   | 'layout-activated'
   /**
+   * The current layout has no screen with pages to switch between.
+   */
+  | 'page-navigation-unavailable'
+  /**
    * The current track's recorded shape was deleted; drop the copy drawn.
    */
   | 'track-map-cleared';

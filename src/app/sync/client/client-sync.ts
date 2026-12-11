@@ -159,6 +159,11 @@ export const applyControl = (core: RendererCore, message: ControlMessage) => {
 
         return;
       }
+      case 'page-navigation-unavailable': {
+        core.layoutToast.showPage(null);
+
+        return;
+      }
 
       case 'track-map-cleared': {
         core.trackMapWidget.clearTrackShape();

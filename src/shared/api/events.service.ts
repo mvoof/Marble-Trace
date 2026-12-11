@@ -129,6 +129,9 @@ export const emitTrackRotation = (payload: TrackRotationPayload) =>
 export const emitLayoutActivated = (layoutName: string) =>
   broadcastControl('layout-activated', layoutName);
 
+export const emitPageNavigationUnavailable = () =>
+  broadcastControl('page-navigation-unavailable', null);
+
 const MONITOR_IDENTIFY_EVENT = 'monitor://identify';
 
 /**

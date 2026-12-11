@@ -11,6 +11,7 @@ export class LayoutToastStore {
   /** The layout's name while the toast shows; null once it expires. */
   message: string | null = null;
   pageId: string | null = null;
+  isPageNavigationUnavailable = false;
 
   private layoutTimeout: ReturnType<typeof setTimeout> | null = null;
   private pageTimeout: ReturnType<typeof setTimeout> | undefined;
@@ -36,9 +37,10 @@ export class LayoutToastStore {
     );
   }
 
-  showPage(pageId: string) {
+  showPage(pageId: string | null) {
     clearTimeout(this.pageTimeout);
     this.pageId = pageId;
+    this.isPageNavigationUnavailable = pageId === null;
     this.pageTimeout = setTimeout(
       () => this.clearPage(),
       PAGE_TOAST_DURATION_MS
@@ -49,6 +51,7 @@ export class LayoutToastStore {
     clearTimeout(this.pageTimeout);
     this.pageTimeout = undefined;
     this.pageId = null;
+    this.isPageNavigationUnavailable = false;
   }
 
   private expire() {

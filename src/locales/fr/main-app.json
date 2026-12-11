@@ -642,6 +642,7 @@
       "selected": "Sélectionné",
       "globalHotkeys": "Raccourcis globaux",
       "globalHotkeysHint": "Ces raccourcis sont partagés avec les paramètres de raccourcis de l’application. Les raccourcis de page agissent sur l’écran sélectionné avec les raccourcis d’écran.",
+      "navigationUnavailable": "Aucune page à parcourir dans la disposition actuelle.",
       "screenHotkeys": "Raccourcis des pages de cet écran",
       "holdMode": "Afficher tant que la touche est maintenue",
       "holdDelay": "Maintenez la touche enfoncée pendant {{milliseconds}} ms pour afficher la page jusqu’à son relâchement.",

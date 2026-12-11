@@ -642,6 +642,7 @@
       "selected": "Ausgewählt",
       "globalHotkeys": "Globale Tastenkürzel",
       "globalHotkeysHint": "Diese Belegungen gelten auch in den Tastenkürzel-Einstellungen der App. Die Seitenkürzel wirken auf den Bildschirm, der mit den Bildschirmkürzeln ausgewählt wurde.",
+      "navigationUnavailable": "Im aktuellen Layout gibt es keine Seiten zum Wechseln.",
       "screenHotkeys": "Tastenkürzel für Bildschirmseiten",
       "holdMode": "Beim Gedrückthalten anzeigen",
       "holdDelay": "Halte die Taste {{milliseconds}} ms gedrückt, um die Seite bis zum Loslassen anzuzeigen.",

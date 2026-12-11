@@ -97,6 +97,7 @@
       "selected": "Selected",
       "globalHotkeys": "Global hotkeys",
       "globalHotkeysHint": "These bindings are shared with the app Hotkeys settings. Page keys act on the screen selected by the screen keys.",
+      "navigationUnavailable": "No pages to switch to in the current layout.",
       "screenHotkeys": "Screen page hotkeys",
       "holdMode": "Show while held",
       "holdDelay": "Hold for {{milliseconds}} ms to show the page until release.",

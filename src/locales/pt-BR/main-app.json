@@ -642,6 +642,7 @@
       "selected": "Selecionada",
       "globalHotkeys": "Atalhos globais",
       "globalHotkeysHint": "Esses atalhos são compartilhados com as configurações de atalhos do aplicativo. Os atalhos de página atuam na tela selecionada pelos atalhos de tela.",
+      "navigationUnavailable": "Não há páginas para alternar no layout atual.",
       "screenHotkeys": "Atalhos de páginas da tela",
       "holdMode": "Mostrar enquanto a tecla estiver pressionada",
       "holdDelay": "Mantenha a tecla pressionada por {{milliseconds}} ms para exibir a página até soltá-la.",
