@@ -60,9 +60,14 @@ export class TrackMapWidgetStore {
    * its rotate buttons turn the sample map and never reach main.
    */
   private readonly persists: boolean;
+  private readonly preview: boolean;
 
-  constructor({ persists = true }: { persists?: boolean } = {}) {
+  constructor({
+    persists = true,
+    preview = false,
+  }: { persists?: boolean; preview?: boolean } = {}) {
     this.persists = persists;
+    this.preview = preview;
 
     makeAutoObservable(this, {}, { autoBind: true });
   }
@@ -115,7 +120,7 @@ export class TrackMapWidgetStore {
    */
   async onTrackChanged(trackId: string) {
     // The editor supplies the preview angle from the live track, not the sample.
-    if (!this.persists) {
+    if (this.preview) {
       return;
     }
 
@@ -128,6 +133,10 @@ export class TrackMapWidgetStore {
     if (received != null) {
       runInAction(() => this.setTrackRotation(received));
 
+      return;
+    }
+
+    if (!this.persists) {
       return;
     }
 
