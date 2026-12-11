@@ -247,6 +247,10 @@ export const initMainSync = async (root: MainRoot) => {
         registerSaveReaction(root, onSave),
         registerTelemetrySettingsReaction(root),
         registerLayoutAutoSwitchReaction(root),
+        reaction(
+          () => root.layouts.liveLayoutId,
+          () => root.layouts.resetLiveScreenPages()
+        ),
         ...registerOverlayWindowReactions(root),
         ...registerBindingReactions(root),
         ...registerHotkeyReactions(root),

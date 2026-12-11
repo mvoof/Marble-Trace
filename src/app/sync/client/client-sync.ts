@@ -1,4 +1,5 @@
 import { runInAction } from 'mobx';
+import { startingScreenPage } from '@shared/lib/screen-pages';
 
 import type { TrackRotationPayload } from '@shared/api/events.service';
 import {
@@ -50,10 +51,34 @@ export const applyClientSnapshot = (
     core.appSettings.settingsLocked = snapshot.settingsLocked;
     core.units.setSystem(snapshot.units);
 
+    const previousLayout = core.layouts.editingLayout;
+    const previousMonitor = core.layouts.monitorByName(snapshot.monitor.name);
+
+    const sameScreen =
+      previousLayout?.id === snapshot.layoutId && previousMonitor !== undefined;
+    const wasSelected =
+      sameScreen && core.layouts.selectedPagingScreen === snapshot.monitor.name;
+    const isSelected = snapshot.pagingSelected === true;
+    const pageChanged =
+      sameScreen &&
+      snapshot.activePageId &&
+      core.layouts.screenPageId(previousLayout, previousMonitor) !==
+        snapshot.activePageId;
+
+    if ((isSelected && !wasSelected) || pageChanged) {
+      core.layoutToast.showPage(
+        snapshot.activePageId ?? startingScreenPage(snapshot.monitor)
+      );
+    } else if (!sameScreen || (wasSelected && !isSelected)) {
+      core.layoutToast.clearPage();
+    }
+
     core.liveWidgets.applyClientScreen({
       layoutId: snapshot.layoutId,
       layoutName: snapshot.layoutName,
       monitor: snapshot.monitor,
+      activePageId: snapshot.activePageId,
+      pagingSelected: snapshot.pagingSelected,
       widgets: snapshot.widgets,
     });
   });

@@ -49,6 +49,10 @@
   background-position: center;
 }
 
+.monitorPlatePagingTarget {
+  border-color: $race-yellow;
+}
+
 // Dragged over another screen: the drop will slide out of it, and the tint says
 // so before the mouse is released.
 .monitorPlateBlocked {

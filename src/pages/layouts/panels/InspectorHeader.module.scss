@@ -1,0 +1,20 @@
+.header {
+  display: flex;
+  align-items: center;
+  gap: sp(xs);
+  flex: 0 0 auto;
+  padding-bottom: sp(xs);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.name {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: #e0e0e0;
+  font-family: $font-widget;
+  font-size: fs(sm);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -19,6 +19,11 @@ export class RemoteScreenStore {
   slug = '';
   connection: RemoteConnectionState = 'connecting';
   snapshot: ClientSnapshot | null = null;
+  sendPageStep: ((direction: 1 | -1) => void) | null = null;
+
+  setPageSender(send: (direction: 1 | -1) => void) {
+    this.sendPageStep = send;
+  }
 
   /** Live browser viewport, which is not the device screen: the address bar
    * takes a slice of it and gives it back when the user scrolls. */

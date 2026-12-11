@@ -19,6 +19,8 @@ import {
 import NoSleep from 'nosleep.js';
 
 import { cx } from '@shared/lib/class-names';
+
+import { RemotePageNavigation } from './RemotePageNavigation';
 import styles from './RemoteFullscreenButton.module.scss';
 
 const ICON_SIZE = 20;
@@ -55,6 +57,12 @@ export const RemoteFullscreenButton = observer(() => {
   });
 
   useEffect(() => {
+    const revealOnMouseMove = (event: PointerEvent) => {
+      if (event.pointerType === 'mouse') {
+        revealControls();
+      }
+    };
+
     const updateFullscreen = () => {
       setIsFullscreen(Boolean(document.fullscreenElement));
       setControlsVisible(false);
@@ -72,11 +80,13 @@ export const RemoteFullscreenButton = observer(() => {
     };
 
     document.addEventListener('click', revealControls, true);
+    document.addEventListener('pointermove', revealOnMouseMove);
     document.addEventListener('fullscreenchange', updateFullscreen);
     document.addEventListener('visibilitychange', stopVideoWhenHidden);
 
     return () => {
       document.removeEventListener('click', revealControls, true);
+      document.removeEventListener('pointermove', revealOnMouseMove);
       document.removeEventListener('fullscreenchange', updateFullscreen);
       document.removeEventListener('visibilitychange', stopVideoWhenHidden);
       window.clearTimeout(hideTimer.current);
@@ -248,6 +258,7 @@ export const RemoteFullscreenButton = observer(() => {
 
   return (
     <div className={cx(styles.controls, controlsVisible && styles.visible)}>
+      <RemotePageNavigation iconSize={ICON_SIZE} />
       {hasError && (
         <output className={styles.error}>
           {t('settingsPage.remote.fullscreenFailed')}

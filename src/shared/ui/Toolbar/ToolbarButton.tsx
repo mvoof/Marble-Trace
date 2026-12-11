@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { observer } from 'mobx-react-lite';
-import type { LucideIcon } from 'lucide-react';
+import { ChevronDown, type LucideIcon } from 'lucide-react';
 
 import { cx } from '@shared/lib/class-names';
 
@@ -77,6 +77,13 @@ export const ToolbarButton = observer(
           >
             {label}
           </span>
+        )}
+        {isSelect && (
+          <ChevronDown
+            size={ICON_SIZE}
+            className={styles.chevron}
+            aria-hidden
+          />
         )}
       </button>
     );

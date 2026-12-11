@@ -35,6 +35,12 @@ export const patchFromSync = (
     existing.monitor = incoming.monitor;
   }
 
+  if (incoming.pageId === undefined) {
+    delete existing.pageId;
+  } else {
+    existing.pageId = incoming.pageId;
+  }
+
   if (incoming.hotkeys === undefined) {
     delete existing.hotkeys;
   } else {

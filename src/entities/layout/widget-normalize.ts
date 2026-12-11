@@ -54,6 +54,9 @@ export const normalizeWidgets = (
         ...(savedWidget.monitor === undefined
           ? {}
           : { monitor: savedWidget.monitor }),
+        ...(savedWidget.pageId === undefined
+          ? {}
+          : { pageId: savedWidget.pageId }),
         ...(savedWidget.hotkeys === undefined
           ? {}
           : { hotkeys: savedWidget.hotkeys }),

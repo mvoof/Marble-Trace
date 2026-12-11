@@ -3,6 +3,7 @@ import { observer } from 'mobx-react-lite';
 import { GripHorizontal } from 'lucide-react';
 
 import { resolveBackgroundSrc } from '@entities/layout/layout-background';
+import { cx } from '@shared/lib/class-names';
 import type {
   LayoutMonitor,
   MonitorBounds,
@@ -24,6 +25,7 @@ export const MonitorPlate = observer(
     onDragStart,
     bounds,
     isBlocked = false,
+    isPagingTarget = false,
   }: {
     monitor: LayoutMonitor;
     image?: string;
@@ -37,6 +39,7 @@ export const MonitorPlate = observer(
     bounds?: MonitorBounds;
     /** Drawn as rejected: dropping here would land on another screen. */
     isBlocked?: boolean;
+    isPagingTarget?: boolean;
   }) => {
     const [src, setSrc] = useState<string | undefined>();
 
@@ -66,9 +69,11 @@ export const MonitorPlate = observer(
 
     return (
       <div
-        className={`${styles.monitorPlate} ${
-          isBlocked ? styles.monitorPlateBlocked : ''
-        }`}
+        className={cx(
+          styles.monitorPlate,
+          isPagingTarget && styles.monitorPlatePagingTarget,
+          isBlocked && styles.monitorPlateBlocked
+        )}
         style={{
           left: (drawn.x - view.x) * fit,
           top: (drawn.y - view.y) * fit,

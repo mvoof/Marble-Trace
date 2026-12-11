@@ -7,9 +7,7 @@ import type {
  * WebSocket transport for a remote screen — the browser-side counterpart of the
  * Tauri event bus the overlay windows use.
  *
- * Read-only by construction: the socket is never written to. A remote screen
- * cannot change anything in the app, so a device on the network is not a way
- * into the user's settings.
+ * Browser messages report its viewport or request a page step for this screen.
  */
 
 const RECONNECT_DELAY_MS = 1000;
@@ -22,7 +20,7 @@ const MAX_RECONNECT_DELAY_MS = 15_000;
 const CLOSE_UNAUTHORIZED = 1008;
 
 /**
- * The one thing a remote screen ever sends: what its display looks like.
+ * The browser reports what its display looks like.
  *
  * It changes nothing on the app side — the settings UI shows it so the user can
  * match a screen's size to the device it actually runs on, which is a decision
@@ -55,6 +53,7 @@ interface RemoteSocketOptions {
   token: string;
   onMessage: (message: RemoteMessage) => void;
   onState: (state: RemoteConnectionState) => void;
+  onPageSender?: (send: (direction: 1 | -1) => void) => void;
 }
 
 export const openRemoteSocket = ({
@@ -62,6 +61,7 @@ export const openRemoteSocket = ({
   token,
   onMessage,
   onState,
+  onPageSender,
 }: RemoteSocketOptions) => {
   const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
   const params = new URLSearchParams({ screen });
@@ -148,6 +148,13 @@ export const openRemoteSocket = ({
   };
 
   connect();
+  onPageSender?.((direction) => {
+    if (socket?.readyState === WebSocket.OPEN) {
+      socket.send(
+        JSON.stringify({ type: direction === 1 ? 'pageNext' : 'pagePrevious' })
+      );
+    }
+  });
 
   window.visualViewport?.addEventListener('resize', scheduleReport);
   window.addEventListener('resize', scheduleReport);

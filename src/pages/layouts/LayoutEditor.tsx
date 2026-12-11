@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
-import { ConfigProvider } from 'antd';
+import { ConfigProvider, Segmented } from 'antd';
 
 import { useLayoutEditorStore } from '@features/layout-editor/layout-editor-context';
 import { useLayoutEditorUiStore } from '@features/layout-editor/layout-editor-ui-context';
@@ -14,6 +14,8 @@ import { EditorSidePanel } from './panels/EditorSidePanel';
 import { LayoutWidgetPanel } from './panels/LayoutWidgetPanel';
 import { WidgetInspector } from './panels/WidgetInspector';
 import { EditorToolbar } from './toolbar/EditorToolbar';
+import { ScreenPageSettings } from './toolbar/ScreenPageSettings';
+import { BindingCaptureModal } from '@features/hotkey-bindings/BindingCaptureModal';
 import { useToolbarBottom } from './use-toolbar-bottom';
 import styles from './LayoutEditor.module.scss';
 
@@ -76,6 +78,7 @@ export const LayoutEditor = observer(
         // The next layout opened starts on the overview, not on a screen
         // this one had in focus.
         editorUi.showOverview();
+        editorUi.showScreenSettings(null);
 
         return;
       }
@@ -98,6 +101,7 @@ export const LayoutEditor = observer(
     }, [editorUi]);
 
     const isCanvasOnly = editorUi.isCanvasOnly;
+    const screenSettingsMonitorName = editorUi.screenSettingsMonitorName;
     const dialogContainer = () => rootRef.current ?? document.body;
 
     if (activeMode === 'list') {
@@ -116,6 +120,7 @@ export const LayoutEditor = observer(
             dialogContainer={dialogContainer}
             onBack={() => handleModeChange('list')}
           />
+          <BindingCaptureModal />
 
           <div
             className={cx(
@@ -148,11 +153,41 @@ export const LayoutEditor = observer(
 
               <EditorSidePanel
                 side="right"
-                title={t('layoutEditor.inspectorTitle')}
+                title={screenSettingsMonitorName ?? undefined}
                 isOpen={editorUi.isInspectorOpen}
-                onClose={() => editorUi.setInspectorOpen(false)}
+                headerControl={
+                  <Segmented
+                    block
+                    size="small"
+                    aria-label={t('layoutEditor.inspectorMode')}
+                    value={screenSettingsMonitorName ? 'screen' : 'widget'}
+                    options={[
+                      {
+                        value: 'widget',
+                        label: t('layoutEditor.inspectorTitle'),
+                      },
+                      {
+                        value: 'screen',
+                        label: t('layoutEditor.inspectorScreen'),
+                        disabled:
+                          editorUi.defaultScreenSettingsMonitorName === null,
+                      },
+                    ]}
+                    onChange={(value) =>
+                      editorUi.showScreenSettings(
+                        value === 'screen'
+                          ? editorUi.defaultScreenSettingsMonitorName
+                          : null
+                      )
+                    }
+                  />
+                }
               >
-                <WidgetInspector />
+                {screenSettingsMonitorName ? (
+                  <ScreenPageSettings monitorName={screenSettingsMonitorName} />
+                ) : (
+                  <WidgetInspector />
+                )}
               </EditorSidePanel>
             </div>
           </div>

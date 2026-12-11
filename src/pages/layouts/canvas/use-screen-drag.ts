@@ -6,7 +6,11 @@ import type {
   LayoutMonitor,
   MonitorBounds,
 } from '@shared/contracts/widget-settings';
-import { boundsOverlap, clearOfMonitors } from '@shared/lib/remote-screen';
+import {
+  boundsOverlap,
+  clearOfMonitors,
+  isRemoteMonitor,
+} from '@shared/lib/remote-screen';
 
 export interface DraggedScreen {
   name: string;
@@ -37,7 +41,7 @@ export const useScreenDrag = (
   );
 
   const startScreenDrag = (event: ReactMouseEvent, monitor: LayoutMonitor) => {
-    if (event.button !== 0 || fit <= 0) {
+    if (event.button !== 0 || fit <= 0 || !isRemoteMonitor(monitor)) {
       return;
     }
 

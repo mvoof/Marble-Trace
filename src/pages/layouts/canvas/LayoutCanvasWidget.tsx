@@ -24,6 +24,7 @@ interface LayoutCanvasWidgetProps {
   snap: boolean;
   gridSize: number;
   world: MonitorBounds;
+  previewOffset?: Pick<MonitorBounds, 'x' | 'y'>;
   onSelect: (id: string) => void;
   isRatioLocked?: boolean;
   children: ReactNode;
@@ -42,6 +43,7 @@ export const LayoutCanvasWidget = observer(
     snap,
     gridSize,
     world,
+    previewOffset,
     onSelect,
     isRatioLocked = false,
     children,
@@ -129,8 +131,8 @@ export const LayoutCanvasWidget = observer(
         className={styles.widgetBox}
         data-widget-id={widgetId}
         style={{
-          left: x,
-          top: y,
+          left: x + (previewOffset?.x ?? 0),
+          top: y + (previewOffset?.y ?? 0),
           ...widgetBoxSize({ width, height, autoHeight, contentSized }),
         }}
       >

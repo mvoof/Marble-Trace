@@ -20,7 +20,7 @@ export const BindingRow = observer(({ actionId }: BindingRowProps) => {
   const pitServiceWidget = usePitServiceWidgetStore();
   const { t } = useTranslation('main-app');
 
-  const action = bindings.registry.byId.get(actionId);
+  const action = bindings.actionById(actionId);
 
   if (!action) {
     return null;

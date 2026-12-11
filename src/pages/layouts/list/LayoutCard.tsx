@@ -12,6 +12,7 @@ import { deleteLayoutAndBackgrounds } from '@features/layout-editor/layout-gestu
 import { useLayoutFilesStore } from '@features/layout-files/layout-files-context';
 import type { SavedLayout } from '@shared/contracts/widget-settings';
 import { cx } from '@shared/lib/class-names';
+import { screenPages } from '@shared/lib/screen-pages';
 
 import { LayoutPreview } from './LayoutPreview';
 import { ShowWhenBlock } from './ShowWhenBlock';
@@ -43,6 +44,10 @@ export const LayoutCard = observer(
     const autoSwitchEnabled = appSettings.appSettings.autoSwitchLayouts;
     const isOnScreen = layout.id === layouts.liveLayoutId;
     const monitorCount = layout.monitors.length;
+    const pageCount = layout.monitors.reduce(
+      (total, monitor) => total + screenPages(monitor).length,
+      0
+    );
     const enabledWidgetsCount = layout.widgets.filter(
       (widget) => widget.userSettings.enabled
     ).length;
@@ -110,6 +115,11 @@ export const LayoutCard = observer(
               : t('layoutList.noMonitors')}
             {' · '}
             {t('layoutList.widgetsCount', { count: enabledWidgetsCount })}
+            {' · '}
+            {t('layoutEditor.screenPages.count', {
+              count: pageCount,
+              defaultValue: '{{count}} pages',
+            })}
           </span>
         </button>
 

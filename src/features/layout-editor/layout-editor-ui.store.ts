@@ -5,6 +5,7 @@ import {
   saveBackgroundImage,
 } from '@entities/layout/layout-background';
 import type { LayoutsStore } from '@entities/layout/layouts.store';
+import type { WidgetDefaultConfig } from '@shared/contracts/widget-settings';
 
 const DEFAULT_IMAGE_EXTENSION = 'png';
 
@@ -49,13 +50,63 @@ export class LayoutEditorUiStore {
   isPanelOpen = false;
   /** The inspector's drawer, when the canvas fills the view. */
   isInspectorOpen = false;
+  private lastScreenSettingsMonitorName: string | null = null;
+  private isScreenSettingsShown = false;
+
+  showScreenSettings(monitorName: string | null) {
+    this.isScreenSettingsShown = monitorName !== null;
+
+    if (monitorName !== null) {
+      this.lastScreenSettingsMonitorName = monitorName;
+      this.setInspectorOpen(true);
+    }
+  }
+
+  get defaultScreenSettingsMonitorName(): string | null {
+    const monitors = this.layouts.editingLayout?.monitors ?? [];
+
+    return (
+      this.selectedWidgetMonitorName ??
+      monitors.find((monitor) => monitor.name === this.focusedMonitorName)
+        ?.name ??
+      monitors.find(
+        (monitor) => monitor.name === this.lastScreenSettingsMonitorName
+      )?.name ??
+      monitors[0]?.name ??
+      null
+    );
+  }
+
+  private get selectedWidgetMonitorName(): string | null {
+    const widget = this.selectedWidgetId
+      ? this.liveWidgets.getWidget(this.selectedWidgetId)
+      : undefined;
+
+    return (
+      this.layouts.editingLayout?.monitors.find(
+        (monitor) => monitor.name === widget?.monitor
+      )?.name ?? null
+    );
+  }
+
+  get screenSettingsMonitorName(): string | null {
+    if (!this.isScreenSettingsShown) {
+      return null;
+    }
+
+    return (
+      this.layouts.editingLayout?.monitors.find(
+        (monitor) => monitor.name === this.lastScreenSettingsMonitorName
+      )?.name ?? this.defaultScreenSettingsMonitorName
+    );
+  }
   isUploadingBackground = false;
   /**
    * Whether the monitor arrangement is drawn above the canvas. Hidden, the
    * canvas takes its height. Kept while the app runs, never in the settings
    * file.
    */
-  isArrangementShown = true;
+  isArrangementShown = false;
   /** Widgets whose resize keeps their shape, by id. */
   private lockedRatios = new Set<string>();
   /**
@@ -69,13 +120,19 @@ export class LayoutEditorUiStore {
 
   constructor(
     private readonly layouts: LayoutEditorUiLayouts,
-    defaultScenarioId: string
+    defaultScenarioId: string,
+    private readonly liveWidgets: {
+      getWidget(id: string): Pick<WidgetDefaultConfig, 'monitor'> | undefined;
+    }
   ) {
     this.scenarioId = defaultScenarioId;
 
-    makeAutoObservable<LayoutEditorUiStore, 'stopFollowingLayout' | 'layouts'>(
+    makeAutoObservable<
+      LayoutEditorUiStore,
+      'stopFollowingLayout' | 'layouts' | 'liveWidgets'
+    >(
       this,
-      { stopFollowingLayout: false, layouts: false },
+      { stopFollowingLayout: false, layouts: false, liveWidgets: false },
       { autoBind: true }
     );
 
@@ -84,6 +141,8 @@ export class LayoutEditorUiStore {
       () => layouts.editingLayoutId,
       () => {
         this.selectWidget(null);
+        this.showScreenSettings(null);
+        this.lastScreenSettingsMonitorName = null;
         this.forgetWidgetListKeeps();
       }
     );
@@ -95,6 +154,11 @@ export class LayoutEditorUiStore {
 
   selectWidget(id: string | null) {
     this.selectedWidgetId = id === '' ? null : id;
+    const monitorName = this.selectedWidgetMonitorName;
+
+    if (monitorName !== null) {
+      this.lastScreenSettingsMonitorName = monitorName;
+    }
   }
 
   setScenario(id: string) {

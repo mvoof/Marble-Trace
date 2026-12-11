@@ -1,4 +1,10 @@
 import { makeAutoObservable, runInAction } from 'mobx';
+import {
+  adjacentScreenPage,
+  screenPages,
+  startingScreenPage,
+  widgetScreenPage,
+} from '@shared/lib/screen-pages';
 
 import { cloneBackgroundImage } from '@entities/layout/layout-background';
 import {
@@ -124,6 +130,13 @@ const parkedBounds = (
 export class LayoutsStore {
   layouts: SavedLayout[] = [];
   editingLayoutId: string | null = null;
+  private readonly activeScreenPages = new Map<string, string>();
+  private readonly heldScreenPages = new Map<string, string[]>();
+  selectedPagingScreen: string | null = null;
+  setClientPagingSelection(name: string | null) {
+    this.selectedPagingScreen = name;
+  }
+  screenPageRevision = 0;
 
   /** One per situation: no two name the same session, class and car. */
   autoSwitchRules: AutoSwitchRule[] = [];
@@ -653,6 +666,198 @@ export class LayoutsStore {
     );
   }
 
+  screenPageId(layout: SavedLayout, monitor: LayoutMonitor): string {
+    const key = JSON.stringify([layout.id, monitor.name]);
+    const active =
+      this.heldScreenPages.get(key)?.at(-1) ?? this.activeScreenPages.get(key);
+
+    return (
+      screenPages(monitor).find((page) => page.id === active)?.id ??
+      startingScreenPage(monitor)
+    );
+  }
+
+  holdScreenPage(
+    layout: SavedLayout,
+    monitor: LayoutMonitor,
+    pageId: string,
+    pressed: boolean
+  ) {
+    const key = JSON.stringify([layout.id, monitor.name]);
+    const remaining = (this.heldScreenPages.get(key) ?? []).filter(
+      (page) => page !== pageId
+    );
+
+    if (pressed) {
+      remaining.push(pageId);
+    }
+
+    this.heldScreenPages.set(key, remaining);
+    this.screenPageRevision += 1;
+  }
+
+  cyclePagingScreen(direction: 1 | -1) {
+    const monitors = this.pagingScreens;
+    const index = monitors.findIndex(
+      (monitor) => monitor.name === this.pagingTargetMonitor?.name
+    );
+    const origin = index === -1 && direction === -1 ? 0 : index;
+    this.selectedPagingScreen =
+      monitors[(origin + direction + monitors.length) % monitors.length]
+        ?.name ?? null;
+    this.screenPageRevision += 1;
+  }
+
+  get pagingTargetMonitor() {
+    const monitors = this.pagingScreens;
+
+    return (
+      monitors.find((monitor) => monitor.name === this.selectedPagingScreen) ??
+      monitors[0]
+    );
+  }
+
+  private get pagingScreens() {
+    return (
+      this.liveLayout?.monitors.filter(
+        (monitor) => screenPages(monitor).length > 1
+      ) ?? []
+    );
+  }
+
+  resetLiveScreenPages() {
+    const layout = this.liveLayout;
+
+    if (!layout) {
+      return;
+    }
+
+    for (const monitor of layout.monitors) {
+      const key = JSON.stringify([layout.id, monitor.name]);
+      this.activeScreenPages.delete(key);
+      this.heldScreenPages.delete(key);
+    }
+
+    this.screenPageRevision += 1;
+  }
+
+  selectScreenPage(
+    layout: SavedLayout,
+    monitor: LayoutMonitor,
+    pageId: string
+  ) {
+    if (!screenPages(monitor).some((page) => page.id === pageId)) {
+      return;
+    }
+
+    this.activeScreenPages.set(
+      JSON.stringify([layout.id, monitor.name]),
+      pageId
+    );
+    this.screenPageRevision += 1;
+  }
+
+  cycleScreenPage(
+    layout: SavedLayout,
+    monitor: LayoutMonitor,
+    direction: 1 | -1
+  ) {
+    const currentPage = this.screenPageId(layout, monitor);
+    const nextPage = adjacentScreenPage(monitor, currentPage, direction);
+
+    if (nextPage !== currentPage) {
+      this.selectScreenPage(layout, monitor, nextPage);
+    }
+  }
+
+  addScreenPage(layout: SavedLayout, monitor: LayoutMonitor) {
+    const page = { id: crypto.randomUUID(), name: '' };
+    monitor.pages = [...screenPages(monitor), page];
+    this.selectScreenPage(layout, monitor, page.id);
+    this.mutations.record();
+  }
+
+  renameScreenPage(monitor: LayoutMonitor, pageId: string, name: string) {
+    monitor.pages = screenPages(monitor).map((page) =>
+      page.id === pageId ? { ...page, name: name.trim() } : page
+    );
+    this.mutations.record();
+  }
+
+  setScreenPageHoldMode(
+    layout: SavedLayout,
+    monitor: LayoutMonitor,
+    pageId: string,
+    holdToShow: boolean
+  ) {
+    monitor.pages = screenPages(monitor).map((page) =>
+      page.id === pageId ? { ...page, holdToShow } : page
+    );
+    this.holdScreenPage(layout, monitor, pageId, false);
+    this.mutations.record();
+  }
+
+  setStartingScreenPage(monitor: LayoutMonitor, pageId: string) {
+    if (screenPages(monitor).some((page) => page.id === pageId)) {
+      monitor.startPageId = pageId;
+      this.mutations.record();
+    }
+  }
+
+  moveScreenPage(monitor: LayoutMonitor, pageId: string, direction: 1 | -1) {
+    const pages = [...screenPages(monitor)];
+    const index = pages.findIndex((page) => page.id === pageId);
+    const next = index + direction;
+
+    if (index >= 0 && next >= 0 && next < pages.length) {
+      [pages[index], pages[next]] = [pages[next], pages[index]];
+      monitor.pages = pages;
+      this.mutations.record();
+    }
+  }
+
+  deleteScreenPage(
+    layout: SavedLayout,
+    monitor: LayoutMonitor,
+    pageId: string
+  ) {
+    const pages = screenPages(monitor).filter((page) => page.id !== pageId);
+
+    if (!pages.length || pages.length === screenPages(monitor).length) {
+      return;
+    }
+
+    const remainingWidgets = layout.widgets.filter(
+      (widget) =>
+        widget.monitor !== monitor.name ||
+        widgetScreenPage(monitor, widget) !== pageId
+    );
+    layout.widgets = remainingWidgets;
+    monitor.pages = pages;
+    this.holdScreenPage(layout, monitor, pageId, false);
+
+    if (monitor.startPageId === pageId) {
+      monitor.startPageId = pages[0].id;
+    }
+
+    this.selectScreenPage(layout, monitor, startingScreenPage(monitor));
+    this.mutations.record();
+  }
+
+  isWidgetOnScreenPage(
+    layout: SavedLayout,
+    widget: WidgetDefaultConfig
+  ): boolean {
+    const monitor = layout.monitors.find(
+      (screen) => screen.name === widget.monitor
+    );
+
+    return (
+      !monitor ||
+      widgetScreenPage(monitor, widget) === this.screenPageId(layout, monitor)
+    );
+  }
+
   setMonitors(id: string, monitors: LayoutMonitor[]) {
     const layout = this.byId(id);
 
@@ -839,6 +1044,19 @@ export class LayoutsStore {
     if (!monitor) return;
 
     monitor.background = background;
+    this.mutations.record();
+  }
+
+  setRemotePageNavigation(
+    monitor: LayoutMonitor,
+    setting: 'showPageButtons' | 'swipePages',
+    enabled: boolean
+  ) {
+    if (!isRemoteMonitor(monitor)) {
+      return;
+    }
+
+    monitor[setting] = enabled;
     this.mutations.record();
   }
 

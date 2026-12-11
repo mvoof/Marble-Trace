@@ -54,6 +54,7 @@ export interface StoredDesignSize {
 export interface StoredWidget {
   id: string;
   type: string;
+  pageId?: string;
   enabled: boolean;
   /** Absent unless it departs from the default — see `hotkeysActOn`. */
   hotkeys?: boolean;
@@ -289,6 +290,7 @@ export const encodeWidget = (
   return {
     id: widget.id,
     type: widget.type,
+    ...(widget.pageId ? { pageId: widget.pageId } : {}),
     enabled: userSettings.enabled === true,
     ...(widget.hotkeys === undefined ? {} : { hotkeys: widget.hotkeys }),
     frame: {
@@ -340,6 +342,7 @@ export const decodeWidget = (
     id: String(stored.id),
     type: shipped.id,
     monitor: monitor.name,
+    ...(typeof stored.pageId === 'string' ? { pageId: stored.pageId } : {}),
     ...(typeof stored.hotkeys === 'boolean' ? { hotkeys: stored.hotkeys } : {}),
     ...shape,
   };

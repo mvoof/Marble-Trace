@@ -4,6 +4,7 @@ import type {
   WidgetDefaultConfig,
 } from '@shared/contracts/widget-settings';
 import { isDisplayMonitor } from '@shared/lib/remote-screen';
+import { screenPages } from '@shared/lib/screen-pages';
 
 import { monitorForWidget, widgetsOnMonitor } from './virtual-desktop';
 
@@ -63,7 +64,8 @@ export const pickableWidgetsOf = (
 /**
  * Display monitors that actually have something to draw. A full-screen
  * transparent always-on-top window costs DWM composition over the game and a
- * copy of every telemetry bundle, so empty screens get none.
+ * copy of every telemetry bundle. A paged screen keeps its window while the
+ * current page is empty so it can still show the screen selection indicator.
  */
 export const populatedMonitorNamesOf = (
   monitors: LayoutMonitor[],
@@ -73,7 +75,8 @@ export const populatedMonitorNamesOf = (
     .filter(
       (monitor) =>
         isDisplayMonitor(monitor) &&
-        widgetsOnMonitor(shownWidgets, monitor.name).length > 0
+        (screenPages(monitor).length > 1 ||
+          widgetsOnMonitor(shownWidgets, monitor.name).length > 0)
     )
     .map((monitor) => monitor.name);
 

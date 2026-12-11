@@ -216,6 +216,7 @@ export type WidgetDefaultConfig = WidgetMeta & {
    * the Widgets page edits, and the stand-in map of a window with no layout.
    */
   monitor?: string;
+  pageId?: string;
   /**
    * Whether the widget's hotkeys act on this instance. Absent means the
    * default, which is on — for a browser screen too. Read it through
@@ -243,9 +244,17 @@ export interface MonitorBounds {
  * machine can have screens a layout ignores. Bounds are kept even while the
  * monitor is unplugged, so the editor can still show and edit that area.
  */
+export interface ScreenPage {
+  id: string;
+  name: string;
+  holdToShow?: boolean;
+}
+
 export interface LayoutMonitor {
   name: string;
   bounds: MonitorBounds;
+  pages?: ScreenPage[];
+  startPageId?: string;
   /**
    * A remote screen is a device on the network rendering the layout in a
    * browser. It behaves as a monitor everywhere it matters — it owns its own
@@ -256,6 +265,9 @@ export interface LayoutMonitor {
   kind?: 'display' | 'remote';
   /** Remote screens only: the URL segment the device is opened at. */
   slug?: string;
+  /** Remote screens only. Defaults to visible controls and no touch gestures. */
+  showPageButtons?: boolean;
+  swipePages?: boolean;
   /**
    * Remote screens only: what the page paints behind the widgets — any CSS
    * color, or `'transparent'`.

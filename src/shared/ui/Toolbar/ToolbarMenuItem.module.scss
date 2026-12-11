@@ -95,3 +95,12 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
+
+.list {
+  max-height: min(rem(240), 44vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-top: rem(4);
+  padding-top: rem(4);
+  border-top: 1px solid $sys-border-sub;
+}

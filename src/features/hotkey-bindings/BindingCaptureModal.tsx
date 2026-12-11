@@ -70,7 +70,7 @@ export const BindingCaptureModal = observer(() => {
     );
   }, [actionId, bindings, bindingsUi, deviceInput]);
 
-  const action = actionId ? bindings.registry.byId.get(actionId) : undefined;
+  const action = actionId ? bindings.actionById(actionId) : undefined;
 
   return (
     <Modal

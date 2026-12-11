@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
-import { Layers, MousePointer2 } from 'lucide-react';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { componentForWidget } from '@widgets/registry';
 import { WidgetInstanceScope } from '@widgets/instance-scope/WidgetInstanceScope';
@@ -16,6 +15,8 @@ import { useLayoutsStore } from '@entities/layout/layouts-context';
 import { useLayoutToastStore } from '@entities/layout/layout-toast-context';
 import { useLiveWidgetsStore } from '@entities/layout/live-widgets-context';
 import { useOverlayRoot } from '@app/roots/overlay-root-context';
+import { screenPages } from '@shared/lib/screen-pages';
+import { ScreenToast, ScreenToastStack } from '@app/windows/ScreenToast';
 
 // The editing controls and widget picker stay out of the initial bundle.
 const DragModeBar = lazy(() =>
@@ -76,8 +77,23 @@ export const OverlayCanvas = observer(() => {
   };
 
   const widgetsHidden = hideAllWidgets || simStore.widgetsSuppressed;
+  const layout = layouts.editingLayout;
+  const ownMonitor = liveWidgets.ownMonitorName
+    ? layouts.monitorByName(liveWidgets.ownMonitorName)
+    : undefined;
+  const isPagingTarget = ownMonitor?.name === layouts.selectedPagingScreen;
+  const ownPageIndex =
+    layout && ownMonitor
+      ? screenPages(ownMonitor).findIndex(
+          (page) => page.id === layouts.screenPageId(layout, ownMonitor)
+        )
+      : -1;
+  const showPagingToast =
+    !!ownMonitor &&
+    ownPageIndex >= 0 &&
+    layoutToast.pageId === screenPages(ownMonitor)[ownPageIndex].id;
 
-  if (widgetsHidden && !dragMode) {
+  if (widgetsHidden && !dragMode && !showPagingToast) {
     return null;
   }
 
@@ -148,25 +164,28 @@ export const OverlayCanvas = observer(() => {
           })}
       </div>
 
-      <div className={styles.toastContainer}>
-        {!dragMode && showInteractBanner && (
-          <div className={`${styles.toast} ${styles.toastInteract}`}>
-            <MousePointer2 size={14} className={styles.toastIconInteract} />
-            <span className={styles.toastText}>{interactBannerText}</span>
-          </div>
+      <ScreenToastStack>
+        {showPagingToast && (
+          <ScreenToast variant="page">
+            {isPagingTarget && `${ownMonitor.name} · `}
+            {screenPages(ownMonitor)[ownPageIndex].name ||
+              t('layoutEditor.screenPages.number', {
+                number: ownPageIndex + 1,
+              })}
+          </ScreenToast>
+        )}
+        {!widgetsHidden && !dragMode && showInteractBanner && (
+          <ScreenToast variant="interact">{interactBannerText}</ScreenToast>
         )}
 
-        {!dragMode && layoutToast.message !== null && (
-          <div className={styles.toast}>
-            <Layers size={14} className={styles.toastIcon} />
-            <span className={styles.toastText}>
-              {t('overlayCanvas.layoutSwitched', {
-                layout: layoutToast.message,
-              })}
-            </span>
-          </div>
+        {!widgetsHidden && !dragMode && layoutToast.message !== null && (
+          <ScreenToast>
+            {t('overlayCanvas.layoutSwitched', {
+              layout: layoutToast.message,
+            })}
+          </ScreenToast>
         )}
-      </div>
+      </ScreenToastStack>
     </div>
   );
 });

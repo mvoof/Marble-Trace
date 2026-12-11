@@ -35,7 +35,9 @@ export interface ClientSnapshot {
   /** The client's own screen: its bounds, and for a remote screen its slug
    *  and background. */
   monitor: LayoutMonitor;
-  /** Every widget on that monitor, switched off ones included. */
+  activePageId?: string;
+  pagingSelected?: boolean;
+  /** Every widget on the active page, switched off ones included. */
   widgets: WidgetDefaultConfig[];
   hideAllWidgets: boolean;
   hideWidgetsWhenGameClosed: boolean;

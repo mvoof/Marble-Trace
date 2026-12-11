@@ -61,6 +61,15 @@ coordinates, with its geometry in `frame`, its switch in `enabled`, and in
 manifest already says — label, description, flags, a design size it gives — is
 written at all.
 
+Since v9 a monitor can have ordered `pages` and a `startPageId`. A widget's
+optional `pageId` selects its page. Widgets from earlier files open on the
+first page. Current page selection and pages shown while a hotkey is held
+live in memory. Activating a layout puts its screens on their starting pages.
+A page can store `holdToShow` to choose between a persistent switch and a page
+shown until the assigned key is released.
+Remote screens can store `showPageButtons` (on by default) and `swipePages`
+(off by default) independently.
+
 ```json
 {
   "id": "track-map-2",

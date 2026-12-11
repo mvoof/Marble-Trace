@@ -2,6 +2,9 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 
 import { RemoteRoot } from '@app/roots/remote-root';
 import { OverlayRoot } from '@app/roots/overlay-root';
+import { MainRoot } from '@app/roots/main-root';
+import { clientSnapshotFor } from './client-snapshot';
+import { applyClientSnapshot } from './client-sync';
 import { RemoteScreenStore } from '@features/remote-screens/remote-screen.store';
 import type { RendererCore } from '@app/roots/renderer-core';
 import type { WidgetInstanceContext } from '@entities/widget/widget-instances.store';
@@ -146,6 +149,46 @@ beforeEach(() => {
 });
 
 describe('a signal reaching an overlay', () => {
+  it('shows the paging target and its current page for three seconds per change', () => {
+    const root = new OverlayRoot({ skipInit: true });
+    const main = new MainRoot({ skipInit: true });
+    const monitor = {
+      name: 'DISPLAY1',
+      bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+      pages: [
+        { id: 'first', name: 'Relative' },
+        { id: 'second', name: 'Standings' },
+      ],
+    };
+    const layout = {
+      id: 'race',
+      name: 'Race',
+      createdAt: 0,
+      monitors: [monitor],
+      widgets: [],
+    };
+    const snapshot = clientSnapshotFor(main, layout, monitor);
+    applyClientSnapshot(root, snapshot);
+    expect(root.layoutToast.pageId).toBeNull();
+
+    const selected = { ...snapshot, pagingSelected: true };
+    applyClientSnapshot(root, selected);
+    expect(root.layoutToast.pageId).toBe('first');
+    vi.advanceTimersByTime(2999);
+    applyClientSnapshot(root, selected);
+    expect(root.layoutToast.pageId).toBe('first');
+    vi.advanceTimersByTime(1);
+    expect(root.layoutToast.pageId).toBeNull();
+
+    applyClientSnapshot(root, { ...selected, activePageId: 'second' });
+    expect(root.layoutToast.pageId).toBe('second');
+    applyClientSnapshot(root, {
+      ...snapshot,
+      activePageId: 'second',
+    });
+    expect(root.layoutToast.pageId).toBeNull();
+  });
+
   it.each(KINDS)('%s', async (kind) => {
     const root = new OverlayRoot({ skipInit: true });
     const targets = mountHotkeyTargets(root);

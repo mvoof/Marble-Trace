@@ -83,6 +83,8 @@ struct ServerState {
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 enum ClientMessage {
+    PageNext,
+    PagePrevious,
     // `rename_all` above renames the variants, not their fields — the payload
     // is camelCase on the wire, so the fields need their own rule.
     #[serde(rename_all = "camelCase")]
@@ -432,9 +434,8 @@ async fn websocket(
     upgrade.on_upgrade(move |socket| client_loop(socket, state.host.sink, state.hub, screen))
 }
 
-/// One connected browser. Reads nothing but keepalives: the remote screens are
-/// read-only by protocol, so a compromised client on the network cannot write
-/// into the user's settings.
+/// One connected browser. Receives viewport reports and page steps scoped
+/// to the screen selected during the WebSocket handshake.
 async fn client_loop(
     socket: WebSocket,
     events: Arc<dyn EventSink>,
@@ -518,8 +519,9 @@ async fn client_loop(
 /// What one frame from a browser turns out to be.
 #[derive(Debug, PartialEq)]
 enum ClientFrame {
-    /// A report of the device's own display — the one thing a client may send.
+    /// A report of the device's own display.
     Device,
+    Page(i8),
     /// A settings command of the client protocol (ADR-0007). Overlays send
     /// these to main; a remote screen never may, so it is refused here, before
     /// anything else could read it.
@@ -538,17 +540,25 @@ fn classify_client_frame(text: &str) -> ClientFrame {
 
     match serde_json::from_str::<ClientMessage>(text) {
         Ok(ClientMessage::Hello { .. }) => ClientFrame::Device,
+        Ok(ClientMessage::PageNext) => ClientFrame::Page(1),
+        Ok(ClientMessage::PagePrevious) => ClientFrame::Page(-1),
         Err(_) => ClientFrame::Ignored,
     }
 }
 
-/// Parses the one message a client is allowed to send. Anything else is
-/// dropped: a malformed frame from a device on the network must not be able
-/// to disturb the server, and a settings command from one is refused — remote
-/// screens are read-only by protocol.
+/// Handles viewport reports and page steps without accepting settings commands.
 fn record_client_message(sink: &dyn EventSink, hub: &RemoteHub, screen: &str, text: &str) {
     match classify_client_frame(text) {
         ClientFrame::Device => {}
+        ClientFrame::Page(direction) => {
+            if hub.snapshot_for(screen).is_some() {
+                let payload = serde_json::json!({ "slug": screen, "direction": direction });
+                if let Err(error) = sink.emit("remote://page-step", &payload) {
+                    warn!("remote: failed to emit page step: {}", error);
+                }
+            }
+            return;
+        }
         ClientFrame::Command => {
             warn!(
                 "remote: refused a settings command from screen '{}'",
@@ -628,6 +638,18 @@ fn language_of(hub: &RemoteHub) -> String {
 #[cfg(test)]
 mod tests {
     use super::{classify_client_frame, strip_screen_path, ClientFrame};
+
+    #[test]
+    fn accepts_the_two_page_steps() {
+        assert_eq!(
+            classify_client_frame(r#"{"type":"pageNext"}"#),
+            ClientFrame::Page(1)
+        );
+        assert_eq!(
+            classify_client_frame(r#"{"type":"pagePrevious"}"#),
+            ClientFrame::Page(-1)
+        );
+    }
 
     #[test]
     fn refuses_a_settings_command_from_a_browser() {

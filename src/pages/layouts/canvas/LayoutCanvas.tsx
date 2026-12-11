@@ -1,7 +1,6 @@
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
 import { Spin } from 'antd';
-import { Monitor } from 'lucide-react';
 
 import { useAppSettingsStore } from '@entities/app-settings/app-settings-context';
 import { useLayoutsStore } from '@entities/layout/layouts-context';
@@ -54,6 +53,16 @@ export const LayoutCanvas = observer(() => {
     monitors,
     canvasView
   );
+  const draggedMonitor = draggedScreen
+    ? monitors.find((monitor) => monitor.name === draggedScreen.name)
+    : undefined;
+  const draggedWidgetOffset =
+    draggedScreen && draggedMonitor
+      ? {
+          x: draggedScreen.bounds.x - draggedMonitor.bounds.x,
+          y: draggedScreen.bounds.y - draggedMonitor.bounds.y,
+        }
+      : undefined;
 
   useCanvasKeyboard();
 
@@ -71,12 +80,12 @@ export const LayoutCanvas = observer(() => {
           isCanvasOnly ? styles.paneFullscreen : ''
         } ${draggedScreen ? styles.paneDragging : ''}`}
         ref={paneRef}
+        role="presentation"
+        onMouseDown={() => editorUi.selectWidget(null)}
       >
         {fit > 0 && (
           <div
-            className={`${styles.stage} ${
-              isCanvasOnly ? styles.stageFullscreen : ''
-            } ${draggedScreen ? styles.stageDragging : ''}`}
+            className={`${styles.stage} ${draggedScreen ? styles.stageDragging : ''}`}
             style={{
               width: view.width * fit,
               height: view.height * fit,
@@ -84,23 +93,7 @@ export const LayoutCanvas = observer(() => {
                 ? `url(${backgroundSrc})`
                 : undefined,
             }}
-            role="presentation"
-            onMouseDown={() => editorUi.selectWidget(null)}
           >
-            {/* The canvas shows one monitor at a time; without naming it,
-                switching monitors reads as the widgets disappearing. */}
-            {!editorUi.isFullscreen && (
-              <div className={styles.monitorTag}>
-                <Monitor size={11} />
-                <b>
-                  {focusedMonitor
-                    ? focusedMonitor.name
-                    : t('layoutCanvas.allMonitors')}
-                </b>
-                {` · ${view.width}×${view.height}`}
-              </div>
-            )}
-
             {/* Screen-space, not inside the scaled world: the alignment grid
                 sits between the monitors and the widgets, and a plate drawn
                 in the world would paint over it. */}
@@ -113,6 +106,9 @@ export const LayoutCanvas = observer(() => {
                 view={view}
                 showGrid={showGrid}
                 gridSize={gridSize}
+                isPagingTarget={
+                  layouts.pagingTargetMonitor?.name === monitor.name
+                }
                 onDragStart={
                   !focusedMonitor && isRemoteMonitor(monitor)
                     ? (event) => startScreenDrag(event, monitor)
@@ -150,7 +146,15 @@ export const LayoutCanvas = observer(() => {
                   ? componentForWidget(widget.type)
                   : undefined;
 
-                if (!widget || !Widget) {
+                if (
+                  !widget ||
+                  !Widget ||
+                  (layouts.editingLayout &&
+                    !layouts.isWidgetOnScreenPage(
+                      layouts.editingLayout,
+                      widget
+                    ))
+                ) {
                   return null;
                 }
 
@@ -167,6 +171,11 @@ export const LayoutCanvas = observer(() => {
                     snap={snapToGrid}
                     gridSize={gridSize}
                     world={view}
+                    previewOffset={
+                      widget.monitor === draggedMonitor?.name
+                        ? draggedWidgetOffset
+                        : undefined
+                    }
                     onSelect={(id) => editorUi.selectWidget(id)}
                   >
                     <ErrorBoundary>

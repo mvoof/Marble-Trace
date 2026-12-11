@@ -38,12 +38,15 @@ $labels-collapse-below: 1280px;
   padding: 0 rem(7);
   color: $sys-text-primary;
   font-weight: 500;
+}
 
-  &::after {
-    content: '▾';
-    color: $sys-text-muted;
-    font-size: rem(10);
-  }
+.chevron {
+  flex: none;
+  color: $sys-text-primary;
+}
+
+.select[aria-expanded='true'] .chevron {
+  transform: rotate(180deg);
 }
 
 .iconOnly {
@@ -57,7 +60,6 @@ $labels-collapse-below: 1280px;
     0 1px 3px rgba(0, 0, 0, 0.4),
     inset 0 0 0 1px rgba(255, 255, 255, 0.06);
   color: $sys-text-primary;
-  font-weight: 500;
 
   &:hover {
     background: $sys-bg-raised;
@@ -89,5 +91,11 @@ $labels-collapse-below: 1280px;
   .button:not(.select):has(> .labelCollapsible) {
     width: rem(26);
     padding: 0;
+  }
+}
+
+@media (max-width: 1000px) {
+  .select .label {
+    max-width: rem(110);
   }
 }

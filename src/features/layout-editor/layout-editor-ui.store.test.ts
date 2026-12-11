@@ -41,13 +41,53 @@ const makeStore = () => {
   const layouts = makeLayouts();
   const store = new LayoutEditorUiStore(
     layouts as unknown as LayoutEditorUiLayouts,
-    'baseline'
+    'baseline',
+    {
+      getWidget: (id) => {
+        if (id === 'weather') {
+          return { monitor: 'RIGHT' };
+        }
+
+        return undefined;
+      },
+    }
   );
 
   return { layouts, store };
 };
 
 describe('LayoutEditorUiStore', () => {
+  it('uses the selected widget’s screen when opening or updating screen settings', () => {
+    const { store } = makeStore();
+    store.focusMonitor('LEFT');
+    store.showScreenSettings('LEFT');
+    store.selectWidget('weather');
+
+    expect(store.screenSettingsMonitorName).toBe('RIGHT');
+
+    store.showScreenSettings(null);
+    expect(store.defaultScreenSettingsMonitorName).toBe('RIGHT');
+    store.dispose();
+  });
+
+  it('switches the inspector without losing the selected widget or screen', () => {
+    const { store } = makeStore();
+    store.selectWidget('fuel');
+    expect(store.defaultScreenSettingsMonitorName).toBe('LEFT');
+
+    store.showScreenSettings('RIGHT');
+    expect(store.isInspectorOpen).toBe(true);
+    expect(store.screenSettingsMonitorName).toBe('RIGHT');
+    store.showScreenSettings(null);
+    expect(store.selectedWidgetId).toBe('fuel');
+    expect(store.screenSettingsMonitorName).toBeNull();
+    expect(store.defaultScreenSettingsMonitorName).toBe('RIGHT');
+
+    store.focusMonitor('LEFT');
+    expect(store.defaultScreenSettingsMonitorName).toBe('LEFT');
+    store.dispose();
+  });
+
   it('keeps a hidden widget in the list until forgotten or another layout opens', () => {
     const { layouts, store } = makeStore();
 
@@ -290,27 +330,27 @@ describe('LayoutEditorUiStore backgrounds', () => {
 });
 
 describe('the monitor arrangement above the canvas', () => {
-  it('is shown until the user hides it', () => {
+  it('is hidden until the user shows it', () => {
     const { store } = makeStore();
 
-    expect(store.isArrangementShown).toBe(true);
-
-    store.setArrangementShown(false);
-
     expect(store.isArrangementShown).toBe(false);
+
+    store.setArrangementShown(true);
+
+    expect(store.isArrangementShown).toBe(true);
     store.dispose();
   });
 
-  it('stays hidden when another layout is opened', () => {
+  it('stays shown when another layout is opened', () => {
     const { layouts, store } = makeStore();
 
-    store.setArrangementShown(false);
+    store.setArrangementShown(true);
     store.showOverview();
     runInAction(() => {
       layouts.editingLayoutId = 'practice';
     });
 
-    expect(store.isArrangementShown).toBe(false);
+    expect(store.isArrangementShown).toBe(true);
     store.dispose();
   });
 });

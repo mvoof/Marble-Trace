@@ -19,6 +19,7 @@ pub enum Fired {
     /// A per-widget show/hide action, by id: the frontend generates those from
     /// its catalog, so they carry no declaration here.
     Visibility(String),
+    ScreenPage(String),
 }
 
 /// Every action bound to `binding` that may run on this edge. Conflicts are
@@ -47,6 +48,11 @@ pub fn fired_actions(
                 let edge_counts = pressed || decl.effect.trigger() == HotkeyTrigger::Hold;
 
                 return (edge_counts && is_on_screen(decl.owner)).then_some(Fired::Declared(decl));
+            }
+
+            if action_id.starts_with("screen-pages:") {
+                return (pressed || action_id.starts_with("screen-pages:hold:"))
+                    .then(|| Fired::ScreenPage(action_id.clone()));
             }
 
             visibility_action_owner(action_id)
@@ -107,7 +113,7 @@ mod tests {
             .into_iter()
             .map(|fired| match fired {
                 Fired::Declared(decl) => decl.id.to_string(),
-                Fired::Visibility(id) => id,
+                Fired::Visibility(id) | Fired::ScreenPage(id) => id,
             })
             .collect()
     }
@@ -171,6 +177,22 @@ mod tests {
                 1
             );
         }
+    }
+
+    #[test]
+    fn only_a_held_screen_page_fires_on_release() {
+        let hold = "screen-pages:hold:race:side:relative";
+        let next = "screen-pages:next:race:side:";
+        let bindings = bound(&[(hold, key("F8")), (next, key("F8"))]);
+        let context = on_screen(&[]);
+        assert_eq!(
+            ids(fired_actions(&bindings, &key("F8"), true, &context)),
+            [hold, next]
+        );
+        assert_eq!(
+            ids(fired_actions(&bindings, &key("F8"), false, &context)),
+            [hold]
+        );
     }
 
     #[test]

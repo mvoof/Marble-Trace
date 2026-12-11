@@ -3,12 +3,11 @@ import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowLeft,
-  ChevronDown,
-  ChevronUp,
   GripVertical,
   LayoutDashboard,
   Maximize2,
   Monitor,
+  MonitorSmartphone,
   PanelLeft,
   PanelRight,
   Play,
@@ -24,6 +23,7 @@ import { cx } from '@shared/lib/class-names';
 import { AddWidgetMenu } from './AddWidgetMenu';
 import { HistoryButtons } from './HistoryButtons';
 import { MonitorPicker } from './MonitorPicker';
+import { ScreenPageControls } from './ScreenPageControls';
 import { MoreMenu } from './MoreMenu';
 import { ScenarioPicker } from './ScenarioPicker';
 import { ToolbarButton } from '@shared/ui/Toolbar/ToolbarButton';
@@ -170,18 +170,10 @@ export const EditorToolbar = observer(
 
           <ToolbarCluster>
             <MonitorPicker dialogContainer={dialogContainer} />
-
-            {!isCanvasOnly && (
-              <ToolbarButton
-                icon={editorUi.isArrangementShown ? ChevronUp : ChevronDown}
-                title={
-                  editorUi.isArrangementShown
-                    ? t('layoutEditor.hideArrangement')
-                    : t('layoutEditor.showArrangement')
-                }
-                onClick={() =>
-                  editorUi.setArrangementShown(!editorUi.isArrangementShown)
-                }
+            {isCanvasOnly && editorUi.focusedMonitorName && (
+              <ScreenPageControls
+                monitorName={editorUi.focusedMonitorName}
+                inToolbar
               />
             )}
           </ToolbarCluster>
@@ -207,6 +199,23 @@ export const EditorToolbar = observer(
               />
             ))}
           </ToolbarCluster>
+
+          {!isCanvasOnly && (
+            <ToolbarButton
+              icon={MonitorSmartphone}
+              label={t('layoutEditor.monitorArrangement')}
+              isLabelCollapsible
+              isOn={editorUi.isArrangementShown}
+              title={
+                editorUi.isArrangementShown
+                  ? t('layoutEditor.hideArrangement')
+                  : t('layoutEditor.showArrangement')
+              }
+              onClick={() =>
+                editorUi.setArrangementShown(!editorUi.isArrangementShown)
+              }
+            />
+          )}
 
           <MoreMenu />
 

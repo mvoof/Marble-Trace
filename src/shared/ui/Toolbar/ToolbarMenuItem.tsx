@@ -66,3 +66,9 @@ export const ToolbarMenuSection = observer(
     </div>
   )
 );
+
+export const ToolbarMenuList = observer(
+  ({ children }: { children: ReactNode }) => (
+    <div className={styles.list}>{children}</div>
+  )
+);

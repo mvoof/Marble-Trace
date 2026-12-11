@@ -25,8 +25,31 @@ export const isDisplayMonitor = (monitor: LayoutMonitor): boolean =>
 export const cloneMonitor = (monitor: LayoutMonitor): LayoutMonitor => ({
   name: monitor.name,
   bounds: { ...monitor.bounds },
+  ...(Array.isArray(monitor.pages)
+    ? {
+        pages: monitor.pages
+          .filter(
+            (page) =>
+              typeof page?.id === 'string' && typeof page?.name === 'string'
+          )
+          .map(({ id, name, holdToShow }) => ({
+            id,
+            name,
+            ...(typeof holdToShow === 'boolean' ? { holdToShow } : {}),
+          })),
+      }
+    : {}),
+  ...(typeof monitor.startPageId === 'string'
+    ? { startPageId: monitor.startPageId }
+    : {}),
   ...(monitor.kind ? { kind: monitor.kind } : {}),
   ...(monitor.slug ? { slug: monitor.slug } : {}),
+  ...(typeof monitor.showPageButtons === 'boolean'
+    ? { showPageButtons: monitor.showPageButtons }
+    : {}),
+  ...(typeof monitor.swipePages === 'boolean'
+    ? { swipePages: monitor.swipePages }
+    : {}),
   ...(monitor.fittedToDevice ? { fittedToDevice: true } : {}),
   // Dropped here, a screen built for a browser source would come back painting
   // on black, and the widgets would sit on a black rectangle in the scene.

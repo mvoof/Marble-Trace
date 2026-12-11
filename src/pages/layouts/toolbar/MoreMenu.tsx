@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
-import { Ellipsis, Hash, Plus, RotateCw, Rows3 } from 'lucide-react';
+import { Ellipsis, Hash, Plus, RotateCw, Rows3, Settings } from 'lucide-react';
 
 import { useDisplaysStore } from '@entities/layout/displays-context';
 import { useLayoutsStore } from '@entities/layout/layouts-context';
@@ -10,6 +10,7 @@ import { useLayoutEditorUiStore } from '@features/layout-editor/layout-editor-ui
 import { AddRemoteScreenButton } from './AddRemoteScreenButton';
 import { BackgroundControls } from './BackgroundControls';
 import { GridControls } from './GridControls';
+import { ScreenPageControls } from './ScreenPageControls';
 import { ToolbarButton } from '@shared/ui/Toolbar/ToolbarButton';
 import {
   ToolbarMenuItem,
@@ -87,6 +88,21 @@ export const MoreMenu = observer(() => {
               monitorName={targetMonitor?.name}
               onPicked={close}
             />
+            {targetMonitor && (
+              <ScreenPageControls monitorName={targetMonitor.name} />
+            )}
+            {targetMonitor && (
+              <ToolbarMenuItem
+                icon={Settings}
+                label={t('layoutEditor.screenPages.settings', {
+                  defaultValue: 'Screen settings',
+                })}
+                onClick={() => {
+                  editorUi.showScreenSettings(targetMonitor.name);
+                  close();
+                }}
+              />
+            )}
 
             {selectedScreen && selectedSlug && (
               <ToolbarMenuItem

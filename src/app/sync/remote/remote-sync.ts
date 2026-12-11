@@ -25,10 +25,8 @@ import type {
  * (`client-sync.ts`): one WebSocket, carrying the snapshot, the signals and
  * the mirrored sim streams.
  *
- * Its difference from the overlay is the point: a remote screen sends no
- * `hello` and no command — the hub refuses one — so a browser on the network
- * cannot write into the user's layout. The one thing it reports is its own
- * viewport (`openRemoteSocket`).
+ * A browser reports its viewport and can request a page step for its own
+ * screen. The hub refuses settings commands.
  */
 export const initRemoteSync = (
   root: RendererCore,
@@ -169,5 +167,6 @@ export const initRemoteSync = (
     token,
     onMessage: handle,
     onState: (state) => runInAction(() => screen.setConnection(state)),
+    onPageSender: (send) => screen.setPageSender(send),
   });
 };

@@ -30,6 +30,7 @@ interface AddRemoteScreenButtonProps {
    * editor bar's "…" menu.
    */
   renderTrigger?: (open: () => void, isDisabled: boolean) => ReactNode;
+  dialogContainer?: () => HTMLElement;
 }
 
 /**
@@ -45,7 +46,7 @@ interface AddRemoteScreenButtonProps {
  * the screen needs bounds of its own long before anything opens it.
  */
 export const AddRemoteScreenButton = observer(
-  ({ renderTrigger }: AddRemoteScreenButtonProps) => {
+  ({ renderTrigger, dialogContainer }: AddRemoteScreenButtonProps) => {
     const layouts = useLayoutsStore();
     const { t } = useTranslation('main-app');
     const transparentHintId = useId();
@@ -128,6 +129,7 @@ export const AddRemoteScreenButton = observer(
         )}
 
         <Modal
+          getContainer={dialogContainer}
           open={isOpen}
           title={t('layoutEditor.addRemoteScreen')}
           okText={t('layoutEditor.addRemoteScreenConfirm')}
