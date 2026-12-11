@@ -95,6 +95,8 @@
       "delete": "Eliminar página",
       "settings": "Configuración de pantalla",
       "selected": "Seleccionada",
+      "globalHotkeys": "Atajos globales",
+      "globalHotkeysHint": "Estos atajos se comparten con los ajustes de atajos de la aplicación. Los atajos de página actúan sobre la pantalla seleccionada con los atajos de pantalla.",
       "screenHotkeys": "Atajos de páginas de la pantalla",
       "holdMode": "Mostrar mientras se mantiene pulsado",
       "holdDelay": "Mantén pulsado durante {{milliseconds}} ms para mostrar la página hasta soltar la tecla.",

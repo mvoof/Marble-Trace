@@ -43,3 +43,9 @@
   margin-top: rem(24);
   border-top: 1px solid $sys-border-sub;
 }
+
+.hint {
+  margin: 0;
+  color: $sys-text-secondary;
+  font-size: fs(xs);
+}

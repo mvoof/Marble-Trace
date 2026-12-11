@@ -23,6 +23,11 @@ import { ScreenPageControls, usePageOptions } from './ScreenPageControls';
 import styles from './ScreenPageControls.module.scss';
 
 const PAGE_ACTION_ICON_SIZE = 14;
+const GLOBAL_PAGE_ACTIONS = [
+  'previous-screen',
+  'next-screen',
+  ...SCREEN_PAGE_STEPS,
+];
 
 export const ScreenPageSettings = observer(
   ({ monitorName }: { monitorName: string }) => {
@@ -276,6 +281,18 @@ export const ScreenPageSettings = observer(
               })}
             </Card>
           )}
+          <Card title={t('layoutEditor.screenPages.globalHotkeys')} defaultOpen>
+            <p className={styles.hint}>
+              {t('layoutEditor.screenPages.globalHotkeysHint')}
+            </p>
+            {GLOBAL_PAGE_ACTIONS.map((operation) => {
+              const action = bindings.actionById(screenPageActionId(operation));
+
+              return (
+                action && <BindingSummaryRow key={action.id} action={action} />
+              );
+            })}
+          </Card>
         </PanelWidgetProvider>
       </div>
     );
