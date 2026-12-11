@@ -31,8 +31,9 @@ import { ChatStore } from '@entities/chat/chat.store';
 import { CrewRadioStore } from '@entities/crew-radio/crew-radio.store';
 
 interface RendererCoreOptions {
-  /** A preview: no Tauri channels, nothing persisted, no store started. */
+  /** Skip the Tauri channels and the stores that depend on them. */
   skipInit?: boolean;
+  preview?: boolean;
   /**
    * Starts the widget stores as their widgets mount, even under `skipInit` — a
    * remote screen opens no Tauri channel but derives the flags, the radar and
@@ -144,6 +145,7 @@ export class RendererCore {
     // angle to disk under a track id the user never drove.
     this.trackMapWidget = new TrackMapWidgetStore({
       persists: !options?.skipInit,
+      preview: options?.preview,
     });
     this.sim = new SimStore(this);
     this.widgetAutoHide = new WidgetAutoHideStore(this);
@@ -178,6 +180,6 @@ export class PreviewCore extends RendererCore {
   declare liveWidgets: LiveWidgetsStore;
 
   constructor() {
-    super({ skipInit: true });
+    super({ skipInit: true, preview: true });
   }
 }

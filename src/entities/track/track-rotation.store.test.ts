@@ -95,7 +95,7 @@ describe('TrackRotationStore', () => {
   });
 
   it('keeps the editor angle when the sample map remounts on a page', async () => {
-    const preview = new TrackMapWidgetStore({ persists: false });
+    const preview = new TrackMapWidgetStore({ persists: false, preview: true });
 
     preview.setTrackRotation(270);
     await preview.onTrackChanged('7');

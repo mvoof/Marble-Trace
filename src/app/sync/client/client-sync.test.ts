@@ -207,6 +207,24 @@ describe('a signal reaching an overlay', () => {
 });
 
 describe('the same signal reaching a remote screen', () => {
+  it('clears the old map and restores the received angle for a new track', async () => {
+    const root = new RemoteRoot();
+    initRemoteSync(root, new RemoteScreenStore('stream'), '');
+    inbound.remote!({
+      type: 'track-shape',
+      data: { trackId: 1, svgPath: '', viewBox: '0 0 1 1', points: [] },
+    });
+    inbound.remote!({
+      type: 'track-rotation',
+      data: { trackId: '2', rotation: 90 },
+    });
+
+    await root.trackMapWidget.onTrackChanged('2');
+
+    expect(root.trackMapWidget.trackShape).toBeNull();
+    expect(root.trackMapWidget.trackRotation).toBe(90);
+  });
+
   it.each(KINDS)('%s', (kind) => {
     const root = new RemoteRoot();
     const targets = mountHotkeyTargets(root);
