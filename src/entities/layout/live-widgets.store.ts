@@ -749,20 +749,11 @@ export class LiveWidgetsStore implements WidgetMap {
       this.layoutRecords.installClientLayout(
         screen.layoutId,
         screen.layoutName,
-        screen.monitor
+        { ...screen.monitor, lastPageId: screen.activePageId }
       );
       this.layoutRecords.setClientPagingSelection(
         screen.pagingSelected ? screen.monitor.name : null
       );
-      const layout = this.layoutRecords.editingLayout;
-
-      if (layout && screen.activePageId) {
-        this.layoutRecords.selectScreenPage(
-          layout,
-          screen.monitor,
-          screen.activePageId
-        );
-      }
 
       this.syncWidgetSet(screen.widgets);
     });

@@ -119,7 +119,7 @@ const applyScreenPageAction = (root: MainRoot, actionId: string) => {
   if (operation === 'next' || operation === 'previous') {
     layouts.cycleScreenPage(layout, monitor, operation === 'next' ? 1 : -1);
   } else if (operation === 'show') {
-    layouts.selectScreenPage(layout, monitor, pageId);
+    layouts.selectScreenPage(monitor, pageId);
   } else if (
     operation === 'hold' &&
     root.bindings.actionById(actionId.replace(/:press$/, ''))

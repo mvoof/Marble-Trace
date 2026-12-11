@@ -255,6 +255,7 @@ export interface LayoutMonitor {
   bounds: MonitorBounds;
   pages?: ScreenPage[];
   startPageId?: string;
+  lastPageId?: string;
   /**
    * A remote screen is a device on the network rendering the layout in a
    * browser. It behaves as a monitor everywhere it matters — it owns its own

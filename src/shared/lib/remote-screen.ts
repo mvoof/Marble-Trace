@@ -42,6 +42,9 @@ export const cloneMonitor = (monitor: LayoutMonitor): LayoutMonitor => ({
   ...(typeof monitor.startPageId === 'string'
     ? { startPageId: monitor.startPageId }
     : {}),
+  ...(typeof monitor.lastPageId === 'string'
+    ? { lastPageId: monitor.lastPageId }
+    : {}),
   ...(monitor.kind ? { kind: monitor.kind } : {}),
   ...(monitor.slug ? { slug: monitor.slug } : {}),
   ...(typeof monitor.showPageButtons === 'boolean'

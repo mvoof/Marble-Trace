@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 
 import { MainRoot } from '@app/roots/main-root';
 import { buildSettings } from '@app/sync/main/persistence';
+import { decodeLayout, encodeLayout } from '@app/sync/main/settings-file';
 
 import { LayoutsStore } from './layouts.store';
 import { deleteLayout } from '@features/layout-editor/layout-gestures';
@@ -44,6 +45,55 @@ const layoutNamed = (id: string, monitors: LayoutMonitor[]): SavedLayout => ({
 });
 
 describe('screen pages', () => {
+  it('restores each remote screen page when its layout goes live again', () => {
+    const store = new LayoutsStore(new SettingsMutationLog());
+    const pages = ['first', 'second', 'third'].map((id) => ({ id, name: id }));
+    const remote: LayoutMonitor = {
+      ...DISPLAY,
+      kind: 'remote',
+      slug: 'tablet',
+      name: 'Tablet',
+      pages,
+      startPageId: 'second',
+    };
+    const otherScreen = { ...remote, slug: 'phone', name: 'Phone' };
+    store.setLayouts(
+      [
+        layoutNamed('race', [remote, otherScreen]),
+        layoutNamed('garage', [remote]),
+      ],
+      'race'
+    );
+    const race = store.liveLayout!;
+    const [tablet, phone] = race.monitors;
+
+    expect(store.screenPageId(race, tablet)).toBe('second');
+    store.cycleScreenPage(race, tablet, 1);
+    store.holdScreenPage(race, tablet, 'first', true);
+    expect(store.screenPageId(race, tablet)).toBe('first');
+
+    store.setPinnedLiveLayoutId('garage');
+    store.clearHeldScreenPages();
+    const garage = store.liveLayout!;
+    expect(store.screenPageId(garage, garage.monitors[0])).toBe('second');
+
+    store.setPinnedLiveLayoutId('race');
+    store.clearHeldScreenPages();
+    expect(store.screenPageId(race, tablet)).toBe('third');
+    expect(store.screenPageId(race, phone)).toBe('second');
+
+    store.holdScreenPage(race, tablet, 'first', true);
+    const restarted = new LayoutsStore(new SettingsMutationLog());
+    restarted.setLayouts(
+      store.layouts.map((layout) => decodeLayout(encodeLayout(layout))),
+      race.id
+    );
+    const restored = restarted.liveLayout!;
+    expect(restarted.screenPageId(restored, restored.monitors[0])).toBe(
+      'third'
+    );
+  });
+
   it('skips screens with one page when cycling the paging target', () => {
     const store = new LayoutsStore(new SettingsMutationLog());
     const thirdDisplay = { ...SECOND_DISPLAY, name: 'DISPLAY3' };
@@ -53,8 +103,8 @@ describe('screen pages', () => {
     );
     const layout = store.editingLayout!;
     expect(store.pagingTargetMonitor).toBeUndefined();
-    store.addScreenPage(layout, layout.monitors[0]);
-    store.addScreenPage(layout, layout.monitors[2]);
+    store.addScreenPage(layout.monitors[0]);
+    store.addScreenPage(layout.monitors[2]);
 
     expect(store.pagingTargetMonitor?.name).toBe(DISPLAY.name);
     store.cyclePagingScreen(1);
@@ -71,7 +121,7 @@ describe('screen pages', () => {
     const layout = store.editingLayout!;
     const [main, side] = layout.monitors;
 
-    store.addScreenPage(layout, main);
+    store.addScreenPage(main);
     const secondPage = store.screenPageId(layout, main);
     expect(store.screenPageId(layout, side)).toBe('first');
     store.cycleScreenPage(layout, main, 1);
