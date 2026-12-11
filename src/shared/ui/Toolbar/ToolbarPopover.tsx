@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -34,6 +35,8 @@ interface ToolbarPopoverProps {
    * trigger in a narrow column that clips what overflows it.
    */
   isDetached?: boolean;
+  /** Focus the first menu item on open and restore the trigger on dismissal. */
+  managesMenuFocus?: boolean;
 }
 
 /**
@@ -89,16 +92,29 @@ export const ToolbarPopover = observer(
     align = 'start',
     isWide = false,
     isDetached = false,
+    managesMenuFocus = false,
   }: ToolbarPopoverProps) => {
     const [isOpen, setIsOpen] = useState(false);
     const rootRef = useRef<HTMLDivElement | null>(null);
     const panelRef = useRef<HTMLDivElement | null>(null);
-    const close = useCallback(() => setIsOpen(false), []);
+    const close = useCallback(() => {
+      if (
+        managesMenuFocus &&
+        panelRef.current?.contains(document.activeElement)
+      ) {
+        rootRef.current
+          ?.querySelector('button')
+          ?.focus({ preventScroll: true });
+      }
+
+      setIsOpen(false);
+    }, [managesMenuFocus]);
     const control: PopoverControl = {
       isOpen,
       toggle: () => setIsOpen(!isOpen),
       close,
     };
+    const dismissOnEscape = useEffectEvent(close);
 
     useLayoutEffect(() => {
       const root = rootRef.current;
@@ -125,6 +141,14 @@ export const ToolbarPopover = observer(
       };
     }, [align, isDetached, isOpen]);
 
+    useLayoutEffect(() => {
+      if (isOpen && managesMenuFocus) {
+        panelRef.current
+          ?.querySelector<HTMLButtonElement>('button:not(:disabled)')
+          ?.focus({ preventScroll: true });
+      }
+    }, [isOpen, managesMenuFocus]);
+
     useEffect(() => {
       if (!isOpen) {
         return;
@@ -132,7 +156,7 @@ export const ToolbarPopover = observer(
 
       const handleKeyDown = (event: KeyboardEvent) => {
         if (event.key === 'Escape') {
-          close();
+          dismissOnEscape();
         }
       };
 
@@ -145,7 +169,7 @@ export const ToolbarPopover = observer(
           panelRef.current?.contains(target);
 
         if (!isInside) {
-          close();
+          setIsOpen(false);
         }
       };
 
@@ -156,7 +180,7 @@ export const ToolbarPopover = observer(
         document.removeEventListener('keydown', handleKeyDown);
         document.removeEventListener('mousedown', handleMouseDown);
       };
-    }, [isOpen, close]);
+    }, [isOpen]);
 
     const panel = (
       <div

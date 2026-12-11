@@ -356,6 +356,7 @@ const ScreenPagePicker = observer(({ monitor }: { monitor: LayoutMonitor }) => {
       <div className={styles.pageValue}>
         <ToolbarPopover
           isDetached
+          managesMenuFocus
           trigger={({ isOpen, toggle }) => (
             <button
               type="button"
