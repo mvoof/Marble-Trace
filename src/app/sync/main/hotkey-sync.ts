@@ -1,6 +1,10 @@
 import { reaction, type IReactionDisposer, compareStructural } from 'mobx';
 
-import { listenTo, type UnlistenFn } from '@shared/api/events.service';
+import {
+  emitPageNavigationUnavailable,
+  listenTo,
+  type UnlistenFn,
+} from '@shared/api/events.service';
 import {
   setHotkeyBindings,
   setHotkeyContext,
@@ -10,6 +14,7 @@ import {
   SCREEN_PAGE_ACTION_PREFIX,
   SCREEN_PAGE_HOLD_MS,
   screenPageHotkeyActions,
+  screenPagingKey,
 } from '@features/hotkey-bindings/screen-page-actions';
 import type { MainRoot } from '@app/roots/main-root';
 import type { HotkeySettingsAction } from '@shared/contracts/generated/bindings';
@@ -86,6 +91,14 @@ const applyScreenPageAction = (root: MainRoot, actionId: string) => {
     return;
   }
 
+  if (!layoutId && !monitorName && !layouts.pagingTargetMonitor) {
+    emitPageNavigationUnavailable().catch(
+      reportFailure('showing page navigation status')
+    );
+
+    return;
+  }
+
   if (operation === 'next-screen' || operation === 'previous-screen') {
     layouts.cyclePagingScreen(operation === 'next-screen' ? 1 : -1);
 
@@ -93,7 +106,10 @@ const applyScreenPageAction = (root: MainRoot, actionId: string) => {
   }
 
   const monitor = monitorName
-    ? layout.monitors.find((screen) => screen.name === monitorName)
+    ? layout.monitors.find(
+        (screen) =>
+          (layoutId ? screen.name : screenPagingKey(screen)) === monitorName
+      )
     : layouts.pagingTargetMonitor;
 
   if (!monitor) {

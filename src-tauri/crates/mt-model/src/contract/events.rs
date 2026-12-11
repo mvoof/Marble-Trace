@@ -159,6 +159,8 @@ pub enum RemoteControlKind {
     StreamChatCleared,
     /// The session switched the layout in; show its name for a moment.
     LayoutActivated,
+    /// The current layout has no screen with pages to switch between.
+    PageNavigationUnavailable,
     /// The current track's recorded shape was deleted; drop the copy drawn.
     TrackMapCleared,
 }
@@ -205,6 +207,7 @@ impl Replayed for RemoteControlKind {
             | Self::PitServiceToggle
             | Self::StreamChatCleared
             | Self::LayoutActivated
+            | Self::PageNavigationUnavailable
             | Self::TrackMapCleared => false,
         }
     }
@@ -249,6 +252,7 @@ impl WireName for RemoteControlKind {
             Self::PitServiceToggle => "pit-service-toggle",
             Self::StreamChatCleared => "stream-chat-cleared",
             Self::LayoutActivated => "layout-activated",
+            Self::PageNavigationUnavailable => "page-navigation-unavailable",
             Self::TrackMapCleared => "track-map-cleared",
         }
     }
@@ -274,7 +278,7 @@ impl WireName for RemoteStreamKind {
 }
 
 impl RemoteControlKind {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::StandingsClassStep,
         Self::StandingsScroll,
         Self::StreamChatScroll,
@@ -282,6 +286,7 @@ impl RemoteControlKind {
         Self::PitServiceToggle,
         Self::StreamChatCleared,
         Self::LayoutActivated,
+        Self::PageNavigationUnavailable,
         Self::TrackMapCleared,
     ];
 

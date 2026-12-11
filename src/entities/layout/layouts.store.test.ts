@@ -85,6 +85,32 @@ describe('screen pages', () => {
   });
 });
 
+it('offers the same remote screen occurrence that reuse will insert', () => {
+  const store = new LayoutsStore(new SettingsMutationLog());
+  const first: LayoutMonitor = {
+    ...DISPLAY,
+    kind: 'remote',
+    slug: 'tablet',
+    name: 'First tablet',
+  };
+  const live = { ...first, name: 'Live tablet' };
+  store.setLayouts(
+    [
+      layoutNamed('first', [first]),
+      layoutNamed('live', [live]),
+      layoutNamed('editing', [DISPLAY]),
+    ],
+    'editing'
+  );
+  store.setPinnedLiveLayoutId('live');
+
+  expect(store.reusableRemoteScreens.map((screen) => screen.name)).toEqual([
+    'Live tablet',
+  ]);
+  store.addExistingRemoteScreen('tablet');
+  expect(store.monitorByName('Live tablet')?.slug).toBe('tablet');
+});
+
 /**
  * A store and the log its writes mark themselves in — the whole of what a
  * layout record needs. Nothing is stood in for, because the records reach

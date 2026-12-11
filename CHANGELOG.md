@@ -9,19 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Screen Pages:** Put different sets of widgets on pages for each monitor or browser screen. Choose the starting page and assign hotkeys to switch pages or show a page while holding a key. On phones and tablets, browser screens can use navigation buttons and optional horizontal swipes.
-- **Layout Editor:** See the active page under each monitor in the left panel. Use the arrows to step through pages or open the scrollable menu to choose or add a page.
-
-### Changed
-
-- **Layout Editor:** Switch between widget settings and screen settings in the right panel. Screen settings follow the selected widget and include the page picker and background controls. Open the monitor arrangement from the toolbar when needed.
+- **Screen Pages:** Added pages for monitors and browser screens, hotkeys to switch screens or pages, and optional swipe navigation on phones and tablets. In the editor, choose or add pages on the left and configure page hotkeys on the right. Per-screen paging hotkeys work across layouts. Show Page and Hold Page target a specific page in a specific layout.
 
 ### Fixed
 
-- **Screen Pages:** Reordering pages keeps widgets on their assigned page. Keyboard edits and widget removal leave widgets on other pages alone.
-- **Hotkeys:** Disconnecting a controller releases page holds from its buttons. Adding a binding in the layout editor opens one dialog, and conflict warnings show the target page.
-- **Browser Screens:** On HTTP, Keep Awake loops WebM continuously and shows a warning if the video stops unexpectedly.
-- **Browser Screens:** Controls hide again three seconds after a tap, including after enabling Keep Awake in fullscreen.
+- **Browser Screens:** Fixed the add-screen dialog closing when the name was already taken. It now shows an error or offers to reuse a matching screen from another layout.
+- **Browser Screens:** Fixed Keep Awake turning off when video playback ended.
+- **Browser Screens:** Fixed controls sometimes staying visible past three seconds after a tap.
 
 ## [0.31.0] — 2026-12-07
 

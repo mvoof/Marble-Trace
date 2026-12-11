@@ -50,6 +50,8 @@ export const AddRemoteScreenButton = observer(
     const layouts = useLayoutsStore();
     const { t } = useTranslation('main-app');
     const transparentHintId = useId();
+    const nameErrorId = useId();
+    const existingScreenHintId = useId();
 
     const [isOpen, setIsOpen] = useState(false);
     const [name, setName] = useState('');
@@ -59,11 +61,33 @@ export const AddRemoteScreenButton = observer(
     const [mode, setMode] = useState<'reuse' | 'new'>('new');
     const [selectedReusableSlug, setSelectedReusableSlug] =
       useState<string>('');
+    const [didSubmit, setDidSubmit] = useState(false);
 
     const reusableScreens = layouts.reusableRemoteScreens;
     const hasReusable = reusableScreens.length > 0;
+    const isReusing = hasReusable && mode === 'reuse';
+    const reusableSlug = selectedReusableSlug || reusableScreens[0]?.slug;
+    const reusableScreen = reusableScreens.find(
+      (screen) => screen.slug === reusableSlug
+    );
+    const newName = name.trim() || t('layoutEditor.remoteScreenDefaultName');
+    const screenName = isReusing ? reusableScreen?.name : newName;
+    const hasDuplicateName = Boolean(
+      screenName && layouts.monitorByName(screenName)
+    );
+    const showNameError = didSubmit && hasDuplicateName;
+    const matchingScreenSlug =
+      !isReusing && !hasDuplicateName && name.trim()
+        ? reusableScreens.find((screen) => screen.name === newName)?.slug
+        : undefined;
+    const nameError = showNameError && (
+      <Typography.Text id={nameErrorId} type="danger" role="alert">
+        {t('layoutEditor.remoteScreenDuplicateName')}
+      </Typography.Text>
+    );
 
     const handleOpen = () => {
+      setDidSubmit(false);
       setIsOpen(true);
       if (reusableScreens.length > 0) {
         setMode('reuse');
@@ -82,17 +106,21 @@ export const AddRemoteScreenButton = observer(
     }));
 
     const handleConfirm = () => {
-      if (hasReusable && mode === 'reuse') {
-        const slug = selectedReusableSlug || reusableScreens[0]?.slug;
-        if (slug) {
-          layouts.addExistingRemoteScreen(slug);
-        }
-      } else {
-        const trimmed =
-          name.trim() || t('layoutEditor.remoteScreenDefaultName');
+      setDidSubmit(true);
 
+      if (hasDuplicateName) {
+        return;
+      }
+
+      if (isReusing) {
+        if (!reusableSlug || !reusableScreen) {
+          return;
+        }
+
+        layouts.addExistingRemoteScreen(reusableSlug);
+      } else {
         layouts.addRemoteScreen(
-          trimmed,
+          newName,
           width,
           height,
           transparent ? 'transparent' : undefined
@@ -102,6 +130,15 @@ export const AddRemoteScreenButton = observer(
       setIsOpen(false);
       setName('');
       setSelectedReusableSlug('');
+    };
+
+    const handleChooseMatchingScreen = () => {
+      if (!matchingScreenSlug) {
+        return;
+      }
+
+      setSelectedReusableSlug(matchingScreenSlug);
+      setMode('reuse');
     };
 
     const handlePreset = (value: string) => {
@@ -159,17 +196,21 @@ export const AddRemoteScreenButton = observer(
               />
             )}
 
-            {hasReusable && mode === 'reuse' ? (
+            {isReusing ? (
               <>
                 <Select
                   placeholder={t('layoutEditor.remoteScreenSelectExisting')}
-                  value={selectedReusableSlug || reusableScreens[0]?.slug}
+                  value={reusableSlug}
+                  status={showNameError ? 'error' : undefined}
+                  aria-invalid={showNameError}
+                  aria-describedby={showNameError ? nameErrorId : undefined}
                   onChange={setSelectedReusableSlug}
                   options={reusableScreens.map((screen) => ({
                     value: screen.slug ?? '',
-                    label: `${screen.name} · ${screen.bounds.width}×${screen.bounds.height}${screen.background === 'transparent' ? ` · ${t('layoutEditor.remoteScreenTransparentSuffix')}` : ''}`,
+                    label: `${screen.name} · ${screen.bounds.width}×${screen.bounds.height}${reusableScreens.some((other) => other.name === screen.name && other.slug !== screen.slug) ? ` · ${screen.slug}` : ''}${screen.background === 'transparent' ? ` · ${t('layoutEditor.remoteScreenTransparentSuffix')}` : ''}`,
                   }))}
                 />
+                {nameError}
 
                 <Typography.Text type="secondary">
                   {t('layoutEditor.remoteScreenReuseHint')}
@@ -180,8 +221,28 @@ export const AddRemoteScreenButton = observer(
                 <Input
                   placeholder={t('layoutEditor.remoteScreenNamePlaceholder')}
                   value={name}
+                  status={showNameError ? 'error' : undefined}
+                  aria-invalid={showNameError}
+                  aria-describedby={
+                    showNameError
+                      ? nameErrorId
+                      : matchingScreenSlug && existingScreenHintId
+                  }
                   onChange={(event) => setName(event.target.value)}
                 />
+                {nameError}
+                {matchingScreenSlug && (
+                  <Flex align="center" gap="small" wrap>
+                    <output id={existingScreenHintId}>
+                      <Typography.Text type="secondary">
+                        {t('layoutEditor.remoteScreenExistingName')}
+                      </Typography.Text>
+                    </output>
+                    <Button size="small" onClick={handleChooseMatchingScreen}>
+                      {t('layoutEditor.remoteScreenChooseExisting')}
+                    </Button>
+                  </Flex>
+                )}
 
                 <Select
                   options={presetOptions}

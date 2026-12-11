@@ -133,6 +133,11 @@ const CASES: Record<
     data: 'Race',
     expect: (core) => expect(core.layoutToast.message).toBe('Race'),
   },
+  'page-navigation-unavailable': {
+    data: null,
+    expect: (core) =>
+      expect(core.layoutToast.isPageNavigationUnavailable).toBe(true),
+  },
   'track-map-cleared': {
     data: null,
     prepare: (core) => core.trackMapWidget.applyTrackRotation('spa', 90),

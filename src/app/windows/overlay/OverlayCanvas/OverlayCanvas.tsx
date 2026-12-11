@@ -93,7 +93,12 @@ export const OverlayCanvas = observer(() => {
     ownPageIndex >= 0 &&
     layoutToast.pageId === screenPages(ownMonitor)[ownPageIndex].id;
 
-  if (widgetsHidden && !dragMode && !showPagingToast) {
+  if (
+    widgetsHidden &&
+    !dragMode &&
+    !showPagingToast &&
+    !layoutToast.isPageNavigationUnavailable
+  ) {
     return null;
   }
 
@@ -165,6 +170,11 @@ export const OverlayCanvas = observer(() => {
       </div>
 
       <ScreenToastStack>
+        {layoutToast.isPageNavigationUnavailable && (
+          <ScreenToast variant="page">
+            {t('layoutEditor.screenPages.navigationUnavailable')}
+          </ScreenToast>
+        )}
         {showPagingToast && (
           <ScreenToast variant="page">
             {isPagingTarget && `${ownMonitor.name} · `}

@@ -606,25 +606,9 @@ export class LayoutsStore {
         .filter((s): s is string => Boolean(s))
     );
 
-    const seen = new Set<string>();
-    const reusable: LayoutMonitor[] = [];
-
-    for (const layout of this.layouts) {
-      if (layout.id === currentLayout.id) continue;
-      for (const monitor of layout.monitors) {
-        if (
-          isRemoteMonitor(monitor) &&
-          monitor.slug &&
-          !currentSlugs.has(monitor.slug) &&
-          !seen.has(monitor.slug)
-        ) {
-          seen.add(monitor.slug);
-          reusable.push(cloneMonitor(monitor));
-        }
-      }
-    }
-
-    return reusable;
+    return this.groupedRemoteScreens
+      .filter(({ slug }) => !currentSlugs.has(slug))
+      .map(({ screen }) => cloneMonitor(screen));
   }
 
   /**
@@ -1127,11 +1111,9 @@ export class LayoutsStore {
 
     if (!layout) return;
 
-    if (layout.monitors.some((m) => isRemoteMonitor(m) && m.slug === slug)) {
-      return;
-    }
-
-    const template = this.remoteScreenBySlug(slug)?.screen;
+    const template = this.reusableRemoteScreens.find(
+      (screen) => screen.slug === slug
+    );
     if (!template) return;
 
     this.addMonitor({

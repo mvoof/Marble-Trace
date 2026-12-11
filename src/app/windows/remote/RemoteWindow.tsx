@@ -45,6 +45,9 @@ export const RemoteWindow = observer(() => {
     t('layoutEditor.screenPages.number', {
       number: Math.max(0, activeIndex) + 1,
     });
+  const activePageLabel = screen.snapshot?.pagingSelected
+    ? `${screen.snapshot.monitor.name} · ${activePageName}`
+    : activePageName;
 
   const startSwipe = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerType !== 'touch') {
@@ -131,15 +134,18 @@ export const RemoteWindow = observer(() => {
       <RemoteStatusOverlay />
 
       {screen.isReady && <RemoteFullscreenButton />}
-      {screen.isReady && screen.snapshot && layoutToast.pageId !== null && (
-        <ScreenToastStack>
-          <ScreenToast variant="page">
-            {screen.snapshot.pagingSelected &&
-              `${screen.snapshot.monitor.name} · `}
-            {activePageName}
-          </ScreenToast>
-        </ScreenToastStack>
-      )}
+      {screen.isReady &&
+        screen.snapshot &&
+        (layoutToast.isPageNavigationUnavailable ||
+          layoutToast.pageId !== null) && (
+          <ScreenToastStack>
+            <ScreenToast variant="page">
+              {layoutToast.isPageNavigationUnavailable
+                ? t('layoutEditor.screenPages.navigationUnavailable')
+                : activePageLabel}
+            </ScreenToast>
+          </ScreenToastStack>
+        )}
     </div>
   );
 });
