@@ -48,10 +48,62 @@
   top: 0;
   z-index: 1;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: rem(4);
   padding: rem(8) rem(2) rem(5) rem(6);
   background: $sys-bg-sidebar;
+}
+
+.pagePicker {
+  display: flex;
+  flex: 0 0 100%;
+  align-items: center;
+  gap: rem(4);
+  color-scheme: dark;
+
+  button:disabled {
+    opacity: 0.4;
+  }
+}
+
+.pageValue {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.pageSelect {
+  appearance: none;
+  width: 100%;
+  padding: rem(2) rem(24) rem(2) rem(8);
+  overflow: hidden;
+  border: 1px solid $sys-border-sub;
+  border-radius: rem(4);
+  background: $sys-bg-sunken;
+  color: $sys-text-secondary;
+  font: inherit;
+  font-size: rem(11);
+  text-overflow: ellipsis;
+  cursor: pointer;
+
+  &:enabled:hover {
+    color: $sys-text-primary;
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 1;
+  }
+}
+
+.pageCaret {
+  position: absolute;
+  top: 50%;
+  right: rem(8);
+  color: $sys-text-muted;
+  pointer-events: none;
+  transform: translateY(-50%);
 }
 
 .screenToggle {
