@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Copy,
   Eye,
@@ -28,6 +29,7 @@ import { useMainLiveWidgetsStore } from '@entities/layout/main-live-widgets-cont
 import { useLayoutEditorUiStore } from '@features/layout-editor/layout-editor-ui-context';
 
 import { AddWidgetPanel } from '../toolbar/AddWidgetMenu';
+import { ScreenPageMenu, usePageOptions } from '../toolbar/ScreenPageControls';
 import { ToolbarPopover } from '@shared/ui/Toolbar/ToolbarPopover';
 import {
   isPanelSearchShown,
@@ -327,6 +329,66 @@ const AddToMonitor = observer(
   }
 );
 
+const ScreenPagePicker = observer(({ monitor }: { monitor: LayoutMonitor }) => {
+  const layouts = useLayoutsStore();
+  const { t } = useTranslation('main-app');
+  const options = usePageOptions(monitor);
+  const layout = layouts.editingLayout;
+
+  if (!layout) {
+    return null;
+  }
+
+  const activeId = layouts.screenPageId(layout, monitor);
+  const pageTitle = t('layoutEditor.screenPages.active');
+  const activeLabel =
+    options.find((option) => option.value === activeId)?.label ?? pageTitle;
+  const hasMultiplePages = options.length > 1;
+
+  return (
+    <div className={styles.pagePicker}>
+      <RowIconButton
+        icon={ChevronLeft}
+        title={t('layoutEditor.screenPages.previous')}
+        isDisabled={!hasMultiplePages}
+        onClick={() => layouts.cycleScreenPage(layout, monitor, -1)}
+      />
+      <div className={styles.pageValue}>
+        <ToolbarPopover
+          isDetached
+          managesMenuFocus
+          trigger={({ isOpen, toggle }) => (
+            <button
+              type="button"
+              className={styles.pageSelect}
+              aria-label={`${monitor.name} · ${pageTitle} · ${activeLabel}`}
+              aria-expanded={isOpen}
+              title={activeLabel}
+              onClick={toggle}
+            >
+              <span className={styles.pageLabel}>{activeLabel}</span>
+              <ChevronDown
+                size={HEADING_ICON_SIZE}
+                className={styles.pageCaret}
+              />
+            </button>
+          )}
+        >
+          {({ close }) => (
+            <ScreenPageMenu layout={layout} monitor={monitor} close={close} />
+          )}
+        </ToolbarPopover>
+      </div>
+      <RowIconButton
+        icon={ChevronRight}
+        title={t('layoutEditor.screenPages.next')}
+        isDisabled={!hasMultiplePages}
+        onClick={() => layouts.cycleScreenPage(layout, monitor, 1)}
+      />
+    </div>
+  );
+});
+
 const ScreenGroup = observer(
   ({
     monitor,
@@ -375,6 +437,7 @@ const ScreenGroup = observer(
             })}
             onClick={() => editorUi.showScreenSettings(monitor.name)}
           />
+          <ScreenPagePicker monitor={monitor} />
         </div>
 
         {!isCollapsed && rows.length === 0 && (
