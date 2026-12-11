@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **App Updates:** Fixed installer links that pointed to the release draft and broke after publication.
+
 ## [0.32.0] — 2026-12-11
 
 ### Added

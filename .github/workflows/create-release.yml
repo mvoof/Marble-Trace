@@ -147,6 +147,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_ID: ${{ steps.tauri.outputs.releaseId }}
+          RELEASE_TAG: ${{ github.event.inputs.tag_name || github.ref_name }}
         run: |
           node <<'NODE'
           const { execFileSync } = require('node:child_process');
@@ -154,7 +155,9 @@ jobs:
           const { join } = require('node:path');
 
           const github = (...args) => execFileSync('gh', args, { encoding: 'utf8' });
-          const { GITHUB_REPOSITORY, RELEASE_ID, RUNNER_TEMP } = process.env;
+          const { GITHUB_REPOSITORY, GITHUB_SERVER_URL, RELEASE_ID, RELEASE_TAG, RUNNER_TEMP } = process.env;
+          const downloadBase = `${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/${encodeURIComponent(RELEASE_TAG)}`;
+          const downloadUrl = (asset) => `${downloadBase}/${encodeURIComponent(asset.name)}`;
           const release = JSON.parse(github('api', `repos/${GITHUB_REPOSITORY}/releases/${RELEASE_ID}`));
           if (!release.draft) {
             throw new Error('The updater manifest can only be rewritten on a draft release.');
@@ -174,13 +177,13 @@ jobs:
 
             const installer = release.assets.find(asset =>
               asset.name.endsWith('-setup.exe') &&
-              (asset.url === entry.url || asset.browser_download_url === entry.url)
+              (asset.url === entry.url || asset.browser_download_url === entry.url || downloadUrl(asset) === entry.url)
             );
-            if (!installer?.browser_download_url) {
+            if (!installer) {
               throw new Error(`No NSIS installer asset matches the updater entry for ${platform}.`);
             }
 
-            entry.url = installer.browser_download_url;
+            entry.url = downloadUrl(installer);
           }
 
           const manifestPath = join(RUNNER_TEMP, 'latest.json');
