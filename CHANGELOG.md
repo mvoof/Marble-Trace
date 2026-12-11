@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Track Map:** Fixed the layout editor applying the sample map’s saved angle to the current track. The editor now keeps the current track’s rotation.
 - **Browser Screens:** Fixed the add-screen dialog closing when the name was already taken. It now shows an error or offers to reuse a matching screen from another layout.
 - **Browser Screens:** Fixed Keep Awake turning off when video playback ended.
 - **Browser Screens:** Fixed controls sometimes staying visible past three seconds after a tap.
