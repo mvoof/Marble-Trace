@@ -141,3 +141,49 @@ jobs:
           releaseBody: ${{ steps.notes.outputs.release_body }}
           releaseDraft: true
           prerelease: ${{ steps.check-pre.outputs.is_prerelease == 'true' }}
+
+      - name: Use direct downloads in updater manifest
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_ID: ${{ steps.tauri.outputs.releaseId }}
+        run: |
+          node <<'NODE'
+          const { execFileSync } = require('node:child_process');
+          const { writeFileSync } = require('node:fs');
+          const { join } = require('node:path');
+
+          const github = (...args) => execFileSync('gh', args, { encoding: 'utf8' });
+          const { GITHUB_REPOSITORY, RELEASE_ID, RUNNER_TEMP } = process.env;
+          const release = JSON.parse(github('api', `repos/${GITHUB_REPOSITORY}/releases/${RELEASE_ID}`));
+          if (!release.draft) {
+            throw new Error('The updater manifest can only be rewritten on a draft release.');
+          }
+
+          const manifestAsset = release.assets.find(asset => asset.name === 'latest.json');
+          if (!manifestAsset) {
+            throw new Error('The draft release is missing latest.json.');
+          }
+
+          const manifest = JSON.parse(github('api', manifestAsset.url, '-H', 'Accept: application/octet-stream'));
+          for (const platform of ['windows-x86_64', 'windows-x86_64-nsis']) {
+            const entry = manifest.platforms?.[platform];
+            if (!entry?.url || !entry.signature) {
+              throw new Error(`The updater manifest is missing a signed entry for ${platform}.`);
+            }
+
+            const installer = release.assets.find(asset =>
+              asset.name.endsWith('-setup.exe') &&
+              (asset.url === entry.url || asset.browser_download_url === entry.url)
+            );
+            if (!installer?.browser_download_url) {
+              throw new Error(`No NSIS installer asset matches the updater entry for ${platform}.`);
+            }
+
+            entry.url = installer.browser_download_url;
+          }
+
+          const manifestPath = join(RUNNER_TEMP, 'latest.json');
+          writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+          github('release', 'upload', release.tag_name, manifestPath, '--clobber');
+          NODE
