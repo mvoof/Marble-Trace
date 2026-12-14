@@ -9,6 +9,7 @@ import {
 export const FUEL_SETTINGS = defineSettings('fuel', {
   showChart: bool(false),
   showNextStopForecast: bool(true),
+  showFuelSaving: bool(true),
   chartType: choice(['line', 'bar'], 'bar'),
   /** Width of one lap on the chart, in px. */
   barWidth: num(5, { min: 5, max: 20 }),

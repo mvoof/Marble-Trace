@@ -5,12 +5,14 @@ import { formatFuel, EMPTY_VALUE } from '@shared/lib/telemetry-format';
 import { useBackendComputedStore } from '@entities/cars/computed-context';
 import { useAppSettingsStore } from '@entities/app-settings/app-settings-context';
 import { useUnitsStore } from '@entities/app-settings/units-context';
+import { useWidgetSettings } from '@entities/layout/useWidgetSettings';
 import {
   type FuelLapsStatus,
   fuelUnitShort,
   getSummaryAvgLabel,
 } from '../fuel-utils';
 import { useFuelLapsStatus } from '../use-fuel-status';
+import type { FuelWidgetSettings } from '../settings-schema';
 import styles from './FuelSummaryRow.module.scss';
 
 const LAPS_STATUS_CLASSES: Record<FuelLapsStatus, string> = {
@@ -38,19 +40,35 @@ const resolveShortageClass = (
   return lapsStatus === 'danger' ? styles.sideValueDanger : '';
 };
 
-/**
- * The three figures the strategy stands on: the average behind it, the laps it
- * gives, and what the tank holds against the finish.
- */
+const resolveAverageClass = (
+  average: string | null,
+  limit: string | null
+): string => {
+  if (average === null || limit === null) {
+    return '';
+  }
+
+  return Number(average) <= Number(limit)
+    ? styles.sideValueSafe
+    : styles.sideValueWarning;
+};
+
 export const FuelSummaryRow = observer(() => {
   const { fuel } = useBackendComputedStore();
   const { unitSystem } = useUnitsStore();
   const lapsStatus = useFuelLapsStatus();
   const { appSettings } = useAppSettingsStore();
+  const { showFuelSaving } = useWidgetSettings<FuelWidgetSettings>('fuel');
 
   const lapsRemaining = fuel?.lapsRemaining ?? null;
   const shortage = fuel?.shortage ?? null;
   const avgPerLap = fuel?.avgPerLap ?? null;
+  const fuelLimit = showFuelSaving ? (fuel?.stintFuelLimit ?? null) : null;
+  const averageText =
+    avgPerLap !== null ? formatFuel(avgPerLap, unitSystem) : null;
+  const limitText =
+    fuelLimit !== null ? formatFuel(fuelLimit, unitSystem) : null;
+  const averageClass = resolveAverageClass(averageText, limitText);
   const unit = fuelUnitShort(unitSystem);
 
   const lapsClass = lapsStatus !== null ? LAPS_STATUS_CLASSES[lapsStatus] : '';
@@ -72,10 +90,8 @@ export const FuelSummaryRow = observer(() => {
         </span>
 
         <FixedDigits
-          className={styles.sideValue}
-          text={
-            avgPerLap !== null ? formatFuel(avgPerLap, unitSystem) : EMPTY_VALUE
-          }
+          className={`${styles.sideValue} ${averageClass}`}
+          text={averageText ?? EMPTY_VALUE}
         />
 
         <span className={styles.sideUnit}>{unit}/lap</span>

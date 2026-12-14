@@ -64,6 +64,7 @@ interface StoryArgs {
   barWidth: number;
   pitWarningLaps: number;
   showNextStopForecast: boolean;
+  showFuelSaving: boolean;
 }
 
 // Only the knobs a story actually turned reach the frame; everything else is
@@ -135,6 +136,7 @@ const meta: Meta<StoryArgs> = {
         chartType: args.chartType,
         barWidth: args.barWidth,
         showNextStopForecast: args.showNextStopForecast,
+        showFuelSaving: args.showFuelSaving,
       });
 
       store.appSettings.update({ fuelPitWarningLaps: args.pitWarningLaps });
@@ -148,6 +150,7 @@ const meta: Meta<StoryArgs> = {
       barWidth: 5,
       pitWarningLaps: 3,
       showNextStopForecast: true,
+      showFuelSaving: true,
     },
     argTypes: {
       barWidth: { control: { type: 'range', min: 5, max: 20, step: 1 } },

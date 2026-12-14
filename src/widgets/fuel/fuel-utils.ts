@@ -60,8 +60,8 @@ const FUEL_STAT_SETTING_KEYS: Record<FuelStatKey, keyof FuelWidgetSettings> = {
  * With the averaging window on every lap, the summary's average is the very
  * figure the AVG ALL column holds — the column steps aside rather than repeat it.
  */
-const repeatsSummaryAverage = (key: FuelStatKey, avgWindow: number): boolean =>
-  key === 'avg' && avgWindow === FUEL_AVG_WINDOW_ALL_LAPS;
+export const showsSeparateFuelAverage = (avgWindow: number): boolean =>
+  avgWindow !== FUEL_AVG_WINDOW_ALL_LAPS;
 
 export const getVisibleFuelStatKeys = (
   settings: FuelWidgetSettings,
@@ -70,7 +70,7 @@ export const getVisibleFuelStatKeys = (
   FUEL_STAT_ORDER.filter(
     (key) =>
       settings[FUEL_STAT_SETTING_KEYS[key]] &&
-      !repeatsSummaryAverage(key, avgWindow)
+      (key !== 'avg' || showsSeparateFuelAverage(avgWindow))
   );
 
 /** The fuel unit as the widget writes it after a figure. */

@@ -94,6 +94,7 @@ export const sampleFuel: FuelComputedFrame = {
   fuelToAdd: 12,
   fuelToAddWithBuffer: 14,
   fuelSavePerLap: 0.15,
+  stintFuelLimit: null,
   pitWarning: true,
   pitWindowStart: 12,
   pitWindowEnd: 16,

@@ -279,12 +279,18 @@
       "chartType_line": "Linha",
       "barWidth": "Largura do intervalo do gráfico (px)",
       "statColumns": "Colunas de consumo",
-      "showStatLast": "LAST — última volta",
-      "showStatAvg10": "AVG ALL — média de todas as voltas",
-      "showStatMin": "MIN — melhor volta",
-      "showStatMax": "MAX — pior volta",
+      "showStatLast": "Última volta",
+      "showStatLastDesc": "LAST — consumo da última volta válida.",
+      "showStatAvg10": "Consumo médio",
+      "showStatAvg10Desc": "AVG ALL — média de todas as voltas válidas.",
+      "showStatMin": "Consumo mínimo",
+      "showStatMinDesc": "MIN — menor consumo em uma volta válida.",
+      "showStatMax": "Consumo máximo",
+      "showStatMaxDesc": "MAX — maior consumo em uma volta válida.",
       "showNextStopForecast": "Previsão da próxima parada",
-      "showNextStopForecastDesc": "Volta e tempo estimados até a abertura da janela de pit."
+      "showNextStopForecastDesc": "Volta e tempo estimados até a abertura da janela de pit.",
+      "showFuelSaving": "Limite de consumo",
+      "showFuelSavingDesc": "Consumo máximo por volta para adiar a parada em uma volta."
     },
     "enginePanel": {
       "showOilTemp": "Temperatura do óleo",

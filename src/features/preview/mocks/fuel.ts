@@ -36,6 +36,7 @@ export const mockFuel = (
   fuelToAdd: 12.4,
   fuelToAddWithBuffer: 14.1,
   fuelSavePerLap: 0.15,
+  stintFuelLimit: null,
   pitWarning: false,
   pitWindowStart: 12,
   pitWindowEnd: 16,

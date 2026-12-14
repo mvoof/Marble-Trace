@@ -1401,6 +1401,7 @@ export type FuelComputedFrame = {
   fuelToAdd: number | null;
   fuelToAddWithBuffer: number | null;
   fuelSavePerLap: number | null;
+  stintFuelLimit: number | null;
   pitWarning: boolean;
   pitWindowStart: number | null;
   pitWindowEnd: number | null;

@@ -256,12 +256,18 @@
       "chartType_line": "Линия",
       "barWidth": "Ширина шага графика (px)",
       "statColumns": "Колонки расхода",
-      "showStatLast": "LAST — последний круг",
-      "showStatAvg10": "AVG ALL — среднее за все круги",
-      "showStatMin": "MIN — лучший круг",
-      "showStatMax": "MAX — худший круг",
+      "showStatLast": "Последний круг",
+      "showStatLastDesc": "LAST — расход на последнем зачтённом круге.",
+      "showStatAvg10": "Средний расход",
+      "showStatAvg10Desc": "AVG ALL — среднее по всем зачтённым кругам.",
+      "showStatMin": "Минимальный расход",
+      "showStatMinDesc": "MIN — наименьший расход за зачтённый круг.",
+      "showStatMax": "Максимальный расход",
+      "showStatMaxDesc": "MAX — наибольший расход за зачтённый круг.",
       "showNextStopForecast": "Прогноз следующего пит-стопа",
-      "showNextStopForecastDesc": "Ожидаемый круг и время до открытия пит-окна."
+      "showNextStopForecastDesc": "Ожидаемый круг и время до открытия пит-окна.",
+      "showFuelSaving": "Лимит расхода топлива",
+      "showFuelSavingDesc": "Максимальный расход на круг, чтобы отложить пит-стоп на один круг."
     },
     "enginePanel": {
       "showOilTemp": "Температура масла",

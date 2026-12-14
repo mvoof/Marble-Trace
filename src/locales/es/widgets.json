@@ -256,12 +256,18 @@
       "chartType_line": "Línea",
       "barWidth": "Ancho de paso del gráfico (px)",
       "statColumns": "Columnas de consumo",
-      "showStatLast": "LAST — última vuelta",
-      "showStatAvg10": "AVG ALL — media de todas las vueltas",
-      "showStatMin": "MIN — mejor vuelta",
-      "showStatMax": "MAX — peor vuelta",
+      "showStatLast": "Última vuelta",
+      "showStatLastDesc": "LAST — consumo de la última vuelta válida.",
+      "showStatAvg10": "Consumo medio",
+      "showStatAvg10Desc": "AVG ALL — media de todas las vueltas válidas.",
+      "showStatMin": "Consumo mínimo",
+      "showStatMinDesc": "MIN — menor consumo en una vuelta válida.",
+      "showStatMax": "Consumo máximo",
+      "showStatMaxDesc": "MAX — mayor consumo en una vuelta válida.",
       "showNextStopForecast": "Previsión de la próxima parada",
-      "showNextStopForecastDesc": "Vuelta y tiempo estimados hasta que se abra la ventana de boxes."
+      "showNextStopForecastDesc": "Vuelta y tiempo estimados hasta que se abra la ventana de boxes.",
+      "showFuelSaving": "Límite de consumo",
+      "showFuelSavingDesc": "Consumo máximo por vuelta para retrasar la parada una vuelta."
     },
     "enginePanel": {
       "showOilTemp": "Temperatura del aceite",

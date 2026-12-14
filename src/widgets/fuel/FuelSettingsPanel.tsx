@@ -1,11 +1,13 @@
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
 import { Segmented, Slider } from 'antd';
+import { useAppSettingsStore } from '@entities/app-settings/app-settings-context';
 import styles from '@features/widget-settings/WidgetSettings.module.scss';
 import { Card } from '@features/widget-settings/Card';
 import { usePanelSettings } from '@features/widget-settings/use-panel-settings';
 import { panelRows } from '@features/widget-settings/setting-rows';
 import { schemaRows } from '@features/widget-settings/schema-rows';
+import { showsSeparateFuelAverage } from './fuel-utils';
 import { FUEL_SETTINGS, type FuelWidgetSettings } from './settings-schema';
 
 // Widget ids this panel configures — read by the panel registry.
@@ -17,6 +19,7 @@ const { barWidth } = FUEL_SETTINGS.shape;
 
 export const FuelSettingsPanel = observer(() => {
   const [settings, update] = usePanelSettings<FuelWidgetSettings>('fuel');
+  const { appSettings } = useAppSettingsStore();
   const { t } = useTranslation('widgets');
   const barWidthLabels = useLabels('barWidth');
 
@@ -59,9 +62,12 @@ export const FuelSettingsPanel = observer(() => {
         children, so the switches no longer read as one stacked lump. */}
       <Card title={t('settingsPanels.fuel.statColumns')}>
         <Row setting="showStatLast" />
-        <Row setting="showStatAvg10" />
+        {showsSeparateFuelAverage(appSettings.fuelAvgWindow) && (
+          <Row setting="showStatAvg10" />
+        )}
         <Row setting="showStatMin" />
         <Row setting="showStatMax" />
+        <Row setting="showFuelSaving" />
       </Card>
     </>
   );
