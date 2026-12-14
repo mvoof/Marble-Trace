@@ -372,6 +372,48 @@ impl StatsService {
         db.ignore_files(&kept)
     }
 
+    pub fn database_size(&self) -> Result<i64, String> {
+        lock_or_recover(&self.db).database_size()
+    }
+
+    pub fn clear_analysis_before(&self, before: i64) -> Result<i64, String> {
+        let mut db = lock_or_recover(&self.db);
+        db.clear_analysis_before(before)?;
+        db.database_size()
+    }
+
+    pub fn delete_files_before(&self, before: i64) -> Result<u32, String> {
+        let folder = self
+            .folder()
+            .path
+            .ok_or("Telemetry folder is unavailable")?;
+        let db = lock_or_recover(&self.db);
+        let imported = db.imported_files_before(before)?;
+        let mut deleted = 0;
+        let mut errors = Vec::new();
+
+        for stamp in list_session_files(Path::new(&folder))? {
+            if imported.get(&stamp.path) != Some(&stamp) {
+                continue;
+            }
+
+            match fs::remove_file(&stamp.path) {
+                Ok(()) => deleted += 1,
+                Err(error) if error.kind() == ErrorKind::NotFound => {}
+                Err(error) => errors.push(format!("{}: {error}", stamp.path)),
+            }
+        }
+
+        if errors.is_empty() {
+            Ok(deleted)
+        } else {
+            Err(errors.join(
+                "
+",
+            ))
+        }
+    }
+
     pub fn home_stats(&self, with_bots: bool) -> Result<HomeStats, String> {
         lock_or_recover(&self.db).home_stats(now(), with_bots)
     }

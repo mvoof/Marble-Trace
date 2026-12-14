@@ -8,6 +8,7 @@ import { HomeBotsSwitch } from '@features/statistics/HomeBotsSwitch/HomeBotsSwit
 import { ImportNote } from '@features/statistics/ImportNote/ImportNote';
 import { useStatisticsStore } from '@features/statistics/statistics-context';
 import { SettingsCard } from '@shared/ui/SettingsCard/SettingsCard';
+import { TelemetryStorageCard } from './TelemetryStorageCard';
 import { SkippedFilesCard } from './SkippedFilesCard';
 import dataStyles from './DataPage.module.scss';
 import styles from './StatisticsSection.module.scss';
@@ -123,6 +124,9 @@ export const StatisticsSection = observer(() => {
               <div className={dataStyles.fieldDesc}>
                 {t('dataPage.statistics.reimportDesc')}
               </div>
+              <div className={dataStyles.fieldDesc}>
+                {t('dataPage.telemetryStorage.reimportNote')}
+              </div>
             </div>
 
             <Flex gap={8} align="center">
@@ -155,6 +159,7 @@ export const StatisticsSection = observer(() => {
         </div>
       </SettingsCard>
 
+      <TelemetryStorageCard />
       <SkippedFilesCard />
     </>
   );

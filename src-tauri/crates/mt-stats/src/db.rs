@@ -220,6 +220,54 @@ impl StatsDb {
     }
 
     /// Every file seen, read or broken, with the stamp it had then.
+    pub fn database_size(&self) -> Result<i64, String> {
+        self.connection
+            .query_row(
+                "SELECT page_count * page_size FROM pragma_page_count(), pragma_page_size()",
+                [],
+                |row| row.get(0),
+            )
+            .map_err(to_message)
+    }
+
+    pub fn clear_analysis_before(&mut self, before: i64) -> Result<(), String> {
+        let transaction = self.connection.transaction().map_err(to_message)?;
+
+        for table in ["analysis_lap", "lap_telemetry", "session_setup"] {
+            transaction
+                .execute(
+                    &format!(
+                        "DELETE FROM {table} WHERE path IN (
+                    SELECT path FROM ibt_file WHERE status = 'read' AND ended_at < ?1
+                )"
+                    ),
+                    params![before],
+                )
+                .map_err(to_message)?;
+        }
+
+        transaction.commit().map_err(to_message)?;
+        self.connection.execute_batch("VACUUM").map_err(to_message)
+    }
+
+    pub fn imported_files_before(&self, before: i64) -> Result<HashMap<String, FileStamp>, String> {
+        let mut statement = self.connection.prepare(
+            "SELECT path, size, modified_at FROM ibt_file WHERE status = 'read' AND ended_at < ?1"
+        ).map_err(to_message)?;
+        let rows = statement
+            .query_map(params![before], |row| {
+                let stamp = FileStamp {
+                    path: row.get(0)?,
+                    size: row.get(1)?,
+                    modified_at: row.get(2)?,
+                };
+                Ok((stamp.path.clone(), stamp))
+            })
+            .map_err(to_message)?;
+
+        rows.collect::<Result<_, _>>().map_err(to_message)
+    }
+
     pub fn known_files(&self) -> Result<HashMap<String, FileStamp>, String> {
         let mut statement = self
             .connection
@@ -1378,6 +1426,40 @@ mod tests {
         db.lap_telemetry(lap)
             .unwrap()
             .map(|stored| unpack_values(&stored).unwrap().remove(0))
+    }
+
+    #[test]
+    fn clearing_analysis_preserves_import_stamps_and_lap_statistics() {
+        let mut db = StatsDb::open_in_memory().unwrap();
+        let mut file = race_file(1_000);
+        file.runs = vec![race_run(0, vec![lap(2, Some(490.0))])];
+        let stamp = stamp("a.ibt");
+        let analysis = telemetry_of(2, &[2], 50.0);
+        db.record_read_with(&stamp, &file, &analysis, 5).unwrap();
+        let lap = lap_ref("a.ibt", 2);
+        let before = db
+            .connection
+            .query_row("SELECT ended_at FROM ibt_file", [], |row| {
+                row.get::<_, i64>(0)
+            })
+            .unwrap();
+
+        db.clear_analysis_before(before).unwrap();
+        assert!(db.lap_telemetry(&lap).unwrap().is_some());
+
+        db.clear_analysis_before(before + 1).unwrap();
+        assert!(db.lap_telemetry(&lap).unwrap().is_none());
+        assert!(db.has_read_file(&stamp).unwrap());
+        assert_eq!(
+            db.connection
+                .query_row("SELECT COUNT(*) FROM lap", [], |row| row.get::<_, i64>(0))
+                .unwrap(),
+            1
+        );
+        assert!(db.database_size().unwrap() > 0);
+
+        db.record_read_with(&stamp, &file, &analysis, 6).unwrap();
+        assert!(db.lap_telemetry(&lap).unwrap().is_some());
     }
 
     #[test]

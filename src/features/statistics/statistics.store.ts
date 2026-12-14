@@ -16,6 +16,9 @@ import {
   pickSessionsCsvTarget,
   pickStatsFolder,
   reimportStats,
+  getStatsDatabaseSize,
+  clearStatsAnalysis,
+  deleteStatsFiles,
 } from '@shared/api/stats.service';
 import type {
   AutologState,
@@ -245,6 +248,18 @@ export class StatisticsStore {
   }
 
   /** Reads every file in the folder again, the skipped ones too. */
+  async databaseSize() {
+    return getStatsDatabaseSize();
+  }
+
+  async clearAnalysisBefore(before: number) {
+    return clearStatsAnalysis(before);
+  }
+
+  async deleteFilesBefore(before: number) {
+    return deleteStatsFiles(before);
+  }
+
   async reimport() {
     await reimportStats();
   }
