@@ -37,5 +37,7 @@
 .predChip {
   --chip-lead-size: #{wfs(9)};
   --chip-lead-padding: #{sp(xxxs) sp(xs)};
-  --chip-value-text: #{$chip-accent};
+  &[data-presentation='semantic'] {
+    --chip-value-text: #{$chip-accent};
+  }
 }

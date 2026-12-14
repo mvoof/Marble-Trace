@@ -16,7 +16,9 @@
 
 // Alone in the bar, BEST keeps its place on the right.
 .bestChip {
-  --chip-value-text: #{$chip-special};
+  &[data-presentation='semantic'] {
+    --chip-value-text: #{$chip-special};
+  }
 
   margin-left: auto;
 }

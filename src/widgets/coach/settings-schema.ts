@@ -1,3 +1,4 @@
+import { STAT_CHIP_PRESENTATIONS } from '@shared/contracts/widget-choices';
 import {
   bool,
   choice,
@@ -12,6 +13,9 @@ export const COACH_TRACE_CHANNEL = ['speed', 'brake'] as const;
 export type CoachTraceChannel = (typeof COACH_TRACE_CHANNEL)[number];
 
 export const COACH_SETTINGS = defineSettings('coach', {
+  chipStyle: choice(STAT_CHIP_PRESENTATIONS, 'semantic', {
+    label: 'common.barChipStyle',
+  }),
   /** The advisory call row on top. Off leaves the trace and the readouts alone. */
   showCallRow: bool(true),
   /** Draw the speed trace under the call row. Off leaves just the call row, and the plate shrinks to it. */

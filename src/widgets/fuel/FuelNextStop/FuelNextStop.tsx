@@ -51,6 +51,7 @@ export const FuelNextStop = observer(() => {
       <div className={styles.chips}>
         <StatChip
           lead="LAP"
+          presentation={settings.chipStyle}
           look="reading"
           tone="positive"
           className={styles.chip}
@@ -64,6 +65,7 @@ export const FuelNextStop = observer(() => {
 
         <StatChip
           lead="EST"
+          presentation={settings.chipStyle}
           look="reading"
           tone="accent"
           className={`${styles.chip} ${hasCountdown ? styles.countdown : styles.countdownEmpty}`}

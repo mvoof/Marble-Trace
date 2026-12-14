@@ -69,6 +69,9 @@ export const FuelSettingsPanel = observer(() => {
         <Row setting="showStatMax" />
         <Row setting="showFuelSaving" />
       </Card>
+      <Card group="display">
+        <Row setting="chipStyle" stacked wrapOptions />
+      </Card>
     </>
   );
 });

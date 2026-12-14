@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Fuel:** Added an optional per-lap fuel limit to the consumption row so you can stretch a stint by one lap. The summary average shows whether your current pace fits the limit.
+- **Widget chips:** Choose colored, neutral, or frameless chips for Sector Matrix lap times, the Fuel pit forecast, Lap Log's best lap, and Coach's reference lap.
+
+### Changed
+
+- **Frameless chips:** Bold, muted labels and a wider gap make the values easier to distinguish.
 
 ### Fixed
 

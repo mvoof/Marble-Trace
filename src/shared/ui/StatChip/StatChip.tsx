@@ -249,6 +249,7 @@ export const StatChip = observer(
           semantic ? LOOK_CLASS[look] : '',
           className ?? ''
         )}
+        data-presentation={presentation}
         style={toneStyle}
       >
         {hasLead && (

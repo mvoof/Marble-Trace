@@ -22,7 +22,7 @@ const isShown = (visibility: TimeVisibility, timed: boolean): boolean =>
  */
 export const SectorFooter = observer(() => {
   const { lapTiming } = usePlayerStore();
-  const { lastLapChip, bestLapChip } =
+  const { lastLapChip, bestLapChip, chipStyle } =
     useWidgetSettings<SectorMatrixWidgetSettings>('sector-matrix');
 
   const lastLapTime = lapTiming?.lap_last_lap_time ?? null;
@@ -38,7 +38,12 @@ export const SectorFooter = observer(() => {
   return (
     <div className={styles.footer}>
       {showsLast && (
-        <StatChip lead="LAST" look="reading" className={styles.chip}>
+        <StatChip
+          lead="LAST"
+          presentation={chipStyle}
+          look="reading"
+          className={styles.chip}
+        >
           <FixedDigits text={formatLapTimeOrDash(lastLapTime)} />
         </StatChip>
       )}
@@ -46,6 +51,7 @@ export const SectorFooter = observer(() => {
       {showsBest && (
         <StatChip
           lead="BEST"
+          presentation={chipStyle}
           look="reading"
           tone="special"
           className={`${styles.chip} ${styles.bestChip}`}

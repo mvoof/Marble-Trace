@@ -35,7 +35,9 @@
 }
 
 .countdown {
-  --chip-value-text: #{$chip-accent};
+  &[data-presentation='semantic'] {
+    --chip-value-text: #{$chip-accent};
+  }
 }
 
 // A placeholder is not a reading — it must not read as a live countdown.
