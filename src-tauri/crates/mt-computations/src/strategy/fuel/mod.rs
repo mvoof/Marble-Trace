@@ -96,6 +96,7 @@ pub struct FuelMemory {
     pub session_num: i32,
     pub laps: Vec<FuelLapRecord>,
     pub saving_target_lap: Option<i32>,
+    pub saving_target_sample: Option<(i32, f32)>,
 }
 
 pub struct FuelState {
@@ -111,6 +112,7 @@ pub struct FuelState {
     lap_started_at: Option<Instant>,
     /// History came back from a restart and no lap has been seen to judge it by.
     resuming: bool,
+    saving_target_sample: Option<(i32, f32)>,
     saving_target_lap: Option<i32>,
 }
 
@@ -127,6 +129,7 @@ impl Default for FuelState {
             lap_under_caution: false,
             lap_started_at: None,
             resuming: false,
+            saving_target_sample: None,
             saving_target_lap: None,
         }
     }
@@ -169,6 +172,7 @@ impl FuelState {
             lap_fuel_history: memory.laps.clone(),
             tracked_session_num: memory.session_num,
             resuming: !memory.laps.is_empty(),
+            saving_target_sample: memory.saving_target_sample,
             saving_target_lap: memory.saving_target_lap,
             ..Self::default()
         };
@@ -177,9 +181,19 @@ impl FuelState {
     /// Judges resumed history by the first real lap number, and takes that lap
     /// as the one in progress. A lap counter already past the history's last
     /// lap carries on; one that is not means the session restarted meanwhile.
-    fn settle_resume(&mut self, lap: i32) {
+    fn settle_resume(&mut self, lap: i32, fuel_level: f32) {
         self.resuming = false;
         self.last_lap = lap;
+
+        if !self
+            .saving_target_sample
+            .take()
+            .is_some_and(|(saved_lap, saved_fuel)| {
+                saved_lap == lap && fuel_level - saved_fuel <= MIN_REFUEL_STEP
+            })
+        {
+            self.saving_target_lap = None;
+        }
 
         if self
             .lap_fuel_history
@@ -202,7 +216,7 @@ impl FuelState {
                 return;
             }
 
-            self.settle_resume(sample.lap);
+            self.settle_resume(sample.lap, sample.fuel_level);
         }
 
         self.track_refuel(sample.fuel_level);
@@ -428,7 +442,7 @@ impl FuelState {
             .filter(|progress| (0.0..1.0).contains(progress))?;
         let average = frame.avg_per_lap.filter(|&average| average > 0.0)?;
 
-        if self.refuelled_this_lap > 0.0 {
+        if self.resuming || self.refuelled_this_lap > 0.0 {
             return None;
         }
 
@@ -730,6 +744,10 @@ impl Processor for FuelProcessor {
             session_num: self.state.tracked_session_num,
             laps: self.state.lap_fuel_history.clone(),
             saving_target_lap: self.state.saving_target_lap,
+            saving_target_sample: self
+                .state
+                .prev_fuel_level
+                .map(|fuel| (self.state.last_lap, fuel)),
         };
     }
 }

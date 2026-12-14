@@ -158,6 +158,7 @@ fn compute_window(lap_dist_pct: Option<f32>, pit_warning_laps: f32) -> (Option<i
 #[test]
 fn stint_fuel_limit_covers_the_entire_extra_lap_and_holds_the_target() {
     let mut state = FuelState {
+        tracked_session_num: 1,
         lap_fuel_history: counted_history(&[3.0, 3.0, 3.0]),
         ..Default::default()
     };
@@ -173,6 +174,7 @@ fn stint_fuel_limit_covers_the_entire_extra_lap_and_holds_the_target() {
     );
     assert_eq!(frame.pit_window_end, Some(13));
 
+    state.update(green(10, 11.25));
     state.lap_left_track = true;
     let limit = state.stint_fuel_limit(&frame, &timing, 11.25).unwrap();
     assert_eq!(state.saving_target_lap, Some(14));
@@ -182,16 +184,24 @@ fn stint_fuel_limit_covers_the_entire_extra_lap_and_holds_the_target() {
     FuelProcessor { state }.remember(&mut memory);
     let mut state = FuelState::default();
     state.resume(&memory.fuel);
-    state.settle_resume(10);
+    state.update(green(10, 11.25));
 
     frame.pit_window_end = Some(14);
     frame.is_timed_race = false;
     assert_eq!(state.stint_fuel_limit(&frame, &timing, 11.25), Some(limit));
     assert_eq!(state.saving_target_lap, Some(14));
 
+    for (lap, fuel_level) in [(3, 11.25), (11, 9.0), (10, 15.0)] {
+        state.resume(&memory.fuel);
+        state.update(green(lap, fuel_level));
+        assert_eq!(state.saving_target_lap, None);
+    }
+
+    memory.fuel.saving_target_sample = None;
     state.resume(&memory.fuel);
-    state.settle_resume(3);
-    assert_eq!(state.saving_target_lap, None);
+    state.update(green(10, 11.25));
+    assert!(state.stint_fuel_limit(&frame, &timing, 11.25).is_some());
+    assert_eq!(state.saving_target_lap, Some(15));
 }
 
 #[test]
@@ -562,6 +572,7 @@ fn resumed_with_laps(session_num: i32, laps: &[i32]) -> FuelState {
             })
             .collect(),
         saving_target_lap: None,
+        saving_target_sample: None,
     });
 
     state

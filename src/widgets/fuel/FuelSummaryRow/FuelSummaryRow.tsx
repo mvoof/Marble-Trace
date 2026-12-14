@@ -41,14 +41,16 @@ const resolveShortageClass = (
 };
 
 const resolveAverageClass = (
-  average: number | null,
-  limit: number | null
+  average: string | null,
+  limit: string | null
 ): string => {
   if (average === null || limit === null) {
     return '';
   }
 
-  return average <= limit ? styles.sideValueSafe : styles.sideValueWarning;
+  return Number(average) <= Number(limit)
+    ? styles.sideValueSafe
+    : styles.sideValueWarning;
 };
 
 export const FuelSummaryRow = observer(() => {
@@ -62,7 +64,11 @@ export const FuelSummaryRow = observer(() => {
   const shortage = fuel?.shortage ?? null;
   const avgPerLap = fuel?.avgPerLap ?? null;
   const fuelLimit = showFuelSaving ? (fuel?.stintFuelLimit ?? null) : null;
-  const averageClass = resolveAverageClass(avgPerLap, fuelLimit);
+  const averageText =
+    avgPerLap !== null ? formatFuel(avgPerLap, unitSystem) : null;
+  const limitText =
+    fuelLimit !== null ? formatFuel(fuelLimit, unitSystem) : null;
+  const averageClass = resolveAverageClass(averageText, limitText);
   const unit = fuelUnitShort(unitSystem);
 
   const lapsClass = lapsStatus !== null ? LAPS_STATUS_CLASSES[lapsStatus] : '';
@@ -85,9 +91,7 @@ export const FuelSummaryRow = observer(() => {
 
         <FixedDigits
           className={`${styles.sideValue} ${averageClass}`}
-          text={
-            avgPerLap !== null ? formatFuel(avgPerLap, unitSystem) : EMPTY_VALUE
-          }
+          text={averageText ?? EMPTY_VALUE}
         />
 
         <span className={styles.sideUnit}>{unit}/lap</span>
