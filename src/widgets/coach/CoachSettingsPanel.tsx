@@ -54,7 +54,7 @@ export const CoachSettingsPanel = observer(() => {
         <Row setting="lossColor" dependsOn="showTrace" />
       </Card>
       <Card group="display">
-        <Row setting="chipStyle" stacked wrapOptions />
+        <Row setting="chipStyle" stacked />
       </Card>
     </>
   );

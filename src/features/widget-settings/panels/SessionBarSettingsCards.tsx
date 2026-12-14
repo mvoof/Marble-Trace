@@ -22,8 +22,8 @@ export const SessionBarSettingsCards = observer(
           <Row setting="showLapProgress" />
           <Row setting="lapCounter" dependsOn="showLapProgress" />
           <Row setting="showSessionTime" />
-          <Row setting="headerChipStyle" stacked wrapOptions />
-          <Row setting="headerChipLabelMode" stacked wrapOptions />
+          <Row setting="headerChipStyle" stacked />
+          <Row setting="headerChipLabelMode" stacked />
         </Card>
         <Card title={t('settingsPanels.common.footerInfo')}>
           <Row setting="showAirTemp" />
@@ -32,8 +32,8 @@ export const SessionBarSettingsCards = observer(
           <Row setting="showPitStops" />
           <Row setting="showIncidentsBadge" />
           <Row setting="showPenalties" />
-          <Row setting="footerChipStyle" stacked wrapOptions />
-          <Row setting="footerChipLabelMode" stacked wrapOptions />
+          <Row setting="footerChipStyle" stacked />
+          <Row setting="footerChipLabelMode" stacked />
         </Card>
       </>
     );

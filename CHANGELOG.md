@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Input Trace:** Corner speed boxes keep a fixed width as the numbers change, with a small gap between them above or below the speed and gear.
 - **App Updates:** Fixed installer links that pointed to the release draft and broke after publication.
 - **Fuel:** Widget previews now show the configured fuel averaging window.
+- **Widget settings:** Option buttons fill the row and wrap long labels so the text stays readable in narrow panels.
 
 ## [0.32.0] — 2026-12-11
 
