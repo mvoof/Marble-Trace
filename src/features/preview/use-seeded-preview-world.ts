@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo } from 'react';
 
+import { useAppSettingsStore } from '@entities/app-settings/app-settings-context';
 import { useUnitsStore } from '@entities/app-settings/units-context';
 
 import { seedInputHistory } from './preview-animator';
@@ -13,6 +14,7 @@ import { seedScenario } from './scenarios';
  */
 export const useSeededPreviewWorld = (scenarioId: string) => {
   const units = useUnitsStore();
+  const { fuelAvgWindow } = useAppSettingsStore().appSettings;
   const createPreviewWorld = usePreviewWorldFactory();
   const previewWorld = useMemo(
     () => createPreviewWorld(),
@@ -28,6 +30,10 @@ export const useSeededPreviewWorld = (scenarioId: string) => {
   useLayoutEffect(() => {
     previewStore.units.setSystem(units.unitSystem);
   }, [previewStore, units.unitSystem]);
+
+  useLayoutEffect(() => {
+    previewStore.appSettings.update({ fuelAvgWindow });
+  }, [previewStore, fuelAvgWindow]);
 
   useLayoutEffect(() => {
     seedScenario(previewStore, scenarioId);

@@ -256,12 +256,18 @@
       "chartType_line": "Line",
       "barWidth": "Chart Step Width (px)",
       "statColumns": "Consumption Columns",
-      "showStatLast": "LAST — last lap",
-      "showStatAvg10": "AVG ALL — average of every lap",
-      "showStatMin": "MIN — best lap",
-      "showStatMax": "MAX — worst lap",
+      "showStatLast": "Last Lap",
+      "showStatLastDesc": "LAST — fuel used on the latest counted lap.",
+      "showStatAvg10": "Average Consumption",
+      "showStatAvg10Desc": "AVG ALL — average fuel use across all counted laps.",
+      "showStatMin": "Minimum Consumption",
+      "showStatMinDesc": "MIN — lowest fuel use on a counted lap.",
+      "showStatMax": "Maximum Consumption",
+      "showStatMaxDesc": "MAX — highest fuel use on a counted lap.",
       "showNextStopForecast": "Next Stop Forecast",
-      "showNextStopForecastDesc": "Estimated lap and time until the pit window opens."
+      "showNextStopForecastDesc": "Estimated lap and time until the pit window opens.",
+      "showFuelSaving": "Fuel Limit",
+      "showFuelSavingDesc": "Maximum fuel per lap to delay the pit stop by one lap."
     },
     "enginePanel": {
       "showOilTemp": "Oil Temperature",

@@ -7,9 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Fuel:** Added an optional per-lap fuel limit to the consumption row so you can stretch a stint by one lap. The summary average shows whether your current pace fits the limit.
+
 ### Fixed
 
 - **App Updates:** Fixed installer links that pointed to the release draft and broke after publication.
+- **Fuel:** Widget previews now show the configured fuel averaging window.
 
 ## [0.32.0] — 2026-12-11
 

@@ -95,6 +95,7 @@ impl FuelLapRecord {
 pub struct FuelMemory {
     pub session_num: i32,
     pub laps: Vec<FuelLapRecord>,
+    pub saving_target_lap: Option<i32>,
 }
 
 pub struct FuelState {
@@ -110,6 +111,7 @@ pub struct FuelState {
     lap_started_at: Option<Instant>,
     /// History came back from a restart and no lap has been seen to judge it by.
     resuming: bool,
+    saving_target_lap: Option<i32>,
 }
 
 impl Default for FuelState {
@@ -125,6 +127,7 @@ impl Default for FuelState {
             lap_under_caution: false,
             lap_started_at: None,
             resuming: false,
+            saving_target_lap: None,
         }
     }
 }
@@ -166,6 +169,7 @@ impl FuelState {
             lap_fuel_history: memory.laps.clone(),
             tracked_session_num: memory.session_num,
             resuming: !memory.laps.is_empty(),
+            saving_target_lap: memory.saving_target_lap,
             ..Self::default()
         };
     }
@@ -183,6 +187,7 @@ impl FuelState {
             .is_some_and(|record| record.lap >= lap)
         {
             self.lap_fuel_history.clear();
+            self.saving_target_lap = None;
         }
     }
 
@@ -211,6 +216,7 @@ impl FuelState {
         }
 
         if self.last_lap < 0 || sample.lap < self.last_lap {
+            self.saving_target_lap = None;
             if sample.lap < self.last_lap && self.last_lap >= 0 {
                 self.lap_fuel_history.clear();
             }
@@ -235,6 +241,7 @@ impl FuelState {
 
             if added > MIN_REFUEL_STEP {
                 self.refuelled_this_lap += added;
+                self.saving_target_lap = None;
             }
         }
 
@@ -393,6 +400,7 @@ pub struct FuelComputedFrame {
     pub fuel_to_add: Option<f32>,
     pub fuel_to_add_with_buffer: Option<f32>,
     pub fuel_save_per_lap: Option<f32>,
+    pub stint_fuel_limit: Option<f32>,
     pub pit_warning: bool,
     pub pit_window_start: Option<i32>,
     pub pit_window_end: Option<i32>,
@@ -403,6 +411,42 @@ pub struct FuelComputedFrame {
     /// the buffered figure, because that is the one both the widget and the pit
     /// order dial in. `None` when nothing has to be added.
     pub refuel_plan: Option<RefuelPlan>,
+}
+
+const STINT_FUEL_RESERVE_LAPS: f32 = 0.1;
+
+impl FuelState {
+    fn stint_fuel_limit(
+        &mut self,
+        frame: &FuelComputedFrame,
+        lap_timing: &LapTimingFrame,
+        fuel_level: f32,
+    ) -> Option<f32> {
+        let lap = lap_timing.lap.filter(|&lap| lap >= FIRST_LAP)?;
+        let progress = lap_timing
+            .lap_dist_pct
+            .filter(|progress| (0.0..1.0).contains(progress))?;
+        let average = frame.avg_per_lap.filter(|&average| average > 0.0)?;
+
+        if self.refuelled_this_lap > 0.0 {
+            return None;
+        }
+
+        let target_lap = *self
+            .saving_target_lap
+            .get_or_insert(frame.pit_window_end?.checked_add(1)?);
+        let distance = (target_lap - lap) as f32 + 1.0 - progress;
+
+        if distance <= 0.0 {
+            return None;
+        }
+
+        let budget_per_lap = (fuel_level - average * STINT_FUEL_RESERVE_LAPS) / distance;
+
+        budget_per_lap
+            .is_finite()
+            .then_some(budget_per_lap.max(0.0))
+    }
 }
 
 /// Walks the counted laps once for all four figures.
@@ -608,6 +652,7 @@ pub fn compute(
         fuel_to_add,
         fuel_to_add_with_buffer,
         fuel_save_per_lap,
+        stint_fuel_limit: None,
         pit_warning,
         pit_window_start,
         pit_window_end,
@@ -654,7 +699,7 @@ impl Processor for FuelProcessor {
             caution: full_course || (local_yellow && !ctx.fuel_settings.count_local_yellow_laps),
         });
 
-        let frame = compute(
+        let mut frame = compute(
             ctx.car_status,
             ctx.lap_timing,
             ctx.session,
@@ -663,6 +708,9 @@ impl Processor for FuelProcessor {
             ctx.fuel_settings,
             &self.state,
         );
+        frame.stint_fuel_limit =
+            self.state
+                .stint_fuel_limit(&frame, ctx.lap_timing, ctx.car_status.fuel_level);
 
         Some(ComputedOutput::Fuel(frame))
     }
@@ -681,6 +729,7 @@ impl Processor for FuelProcessor {
         memory.fuel = FuelMemory {
             session_num: self.state.tracked_session_num,
             laps: self.state.lap_fuel_history.clone(),
+            saving_target_lap: self.state.saving_target_lap,
         };
     }
 }

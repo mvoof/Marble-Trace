@@ -256,12 +256,18 @@
       "chartType_line": "折线图",
       "barWidth": "图表步长宽度（像素）",
       "statColumns": "油耗列",
-      "showStatLast": "LAST — 上一圈",
-      "showStatAvg10": "AVG ALL — 全部圈平均",
-      "showStatMin": "MIN — 最省油圈",
-      "showStatMax": "MAX — 最费油圈",
+      "showStatLast": "上一圈",
+      "showStatLastDesc": "LAST — 最近一个计入统计的圈的油耗。",
+      "showStatAvg10": "平均油耗",
+      "showStatAvg10Desc": "AVG ALL — 所有计入统计的圈的平均油耗。",
+      "showStatMin": "最低油耗",
+      "showStatMinDesc": "MIN — 计入统计的单圈最低油耗。",
+      "showStatMax": "最高油耗",
+      "showStatMaxDesc": "MAX — 计入统计的单圈最高油耗。",
       "showNextStopForecast": "下一次进站预测",
-      "showNextStopForecastDesc": "预计进站窗口开启的圈数与时间。"
+      "showNextStopForecastDesc": "预计进站窗口开启的圈数与时间。",
+      "showFuelSaving": "燃油消耗上限",
+      "showFuelSavingDesc": "为推迟一圈进站所允许的每圈最大油耗。"
     },
     "enginePanel": {
       "showOilTemp": "机油温度",

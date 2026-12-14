@@ -156,6 +156,45 @@ fn compute_window(lap_dist_pct: Option<f32>, pit_warning_laps: f32) -> (Option<i
 }
 
 #[test]
+fn stint_fuel_limit_covers_the_entire_extra_lap_and_holds_the_target() {
+    let mut state = FuelState {
+        lap_fuel_history: counted_history(&[3.0, 3.0, 3.0]),
+        ..Default::default()
+    };
+    let timing = make_lap_timing(Some(10), Some(0.5));
+    let mut frame = compute(
+        &make_car_status(11.25),
+        &timing,
+        &SessionSnapshot::default(),
+        None,
+        None,
+        FuelSettings::default(),
+        &state,
+    );
+    assert_eq!(frame.pit_window_end, Some(13));
+
+    state.lap_left_track = true;
+    let limit = state.stint_fuel_limit(&frame, &timing, 11.25).unwrap();
+    assert_eq!(state.saving_target_lap, Some(14));
+    assert!((limit - 2.4333).abs() < 0.0001);
+
+    let mut memory = SessionMemory::default();
+    FuelProcessor { state }.remember(&mut memory);
+    let mut state = FuelState::default();
+    state.resume(&memory.fuel);
+    state.settle_resume(10);
+
+    frame.pit_window_end = Some(14);
+    frame.is_timed_race = false;
+    assert_eq!(state.stint_fuel_limit(&frame, &timing, 11.25), Some(limit));
+    assert_eq!(state.saving_target_lap, Some(14));
+
+    state.resume(&memory.fuel);
+    state.settle_resume(3);
+    assert_eq!(state.saving_target_lap, None);
+}
+
+#[test]
 fn test_pit_window_counts_from_the_car_position() {
     // 40% into lap 17 with 1.8 laps of fuel runs the tank dry 20% into
     // lap 19, so the window covers 16 through 18. Reading the lap counter
@@ -522,6 +561,7 @@ fn resumed_with_laps(session_num: i32, laps: &[i32]) -> FuelState {
                 rejected: None,
             })
             .collect(),
+        saving_target_lap: None,
     });
 
     state

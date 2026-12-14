@@ -279,12 +279,18 @@
       "chartType_line": "Courbe",
       "barWidth": "Largeur des intervalles du graphique (px)",
       "statColumns": "Colonnes de consommation",
-      "showStatLast": "LAST — dernier tour",
-      "showStatAvg10": "AVG ALL — moyenne de tous les tours",
-      "showStatMin": "MIN — meilleur tour",
-      "showStatMax": "MAX — pire tour",
+      "showStatLast": "Dernier tour",
+      "showStatLastDesc": "LAST — consommation du dernier tour retenu.",
+      "showStatAvg10": "Consommation moyenne",
+      "showStatAvg10Desc": "AVG ALL — moyenne de tous les tours retenus.",
+      "showStatMin": "Consommation minimale",
+      "showStatMinDesc": "MIN — consommation la plus basse sur un tour retenu.",
+      "showStatMax": "Consommation maximale",
+      "showStatMaxDesc": "MAX — consommation la plus élevée sur un tour retenu.",
       "showNextStopForecast": "Prévision du prochain arrêt",
-      "showNextStopForecastDesc": "Tour et temps estimés avant l’ouverture de la fenêtre d’arrêt."
+      "showNextStopForecastDesc": "Tour et temps estimés avant l’ouverture de la fenêtre d’arrêt.",
+      "showFuelSaving": "Limite de consommation",
+      "showFuelSavingDesc": "Consommation maximale par tour pour retarder l’arrêt d’un tour."
     },
     "enginePanel": {
       "showOilTemp": "Température d’huile",

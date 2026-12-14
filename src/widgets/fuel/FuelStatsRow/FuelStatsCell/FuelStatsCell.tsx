@@ -16,12 +16,13 @@ interface FuelStatsCellProps {
   label: string;
   consumption: string;
   /** Laps the tank covers at this consumption. */
-  laps: string;
+  laps?: string;
+  unit?: string;
   tone: FuelStatTone;
 }
 
 export const FuelStatsCell = observer(
-  ({ label, consumption, laps, tone }: FuelStatsCellProps) => {
+  ({ label, consumption, laps, unit, tone }: FuelStatsCellProps) => {
     return (
       <div className={styles.cell}>
         <span className={styles.label}>{label}</span>
@@ -32,7 +33,13 @@ export const FuelStatsCell = observer(
         />
 
         <StatChip size="sm" className={styles.lapsChip}>
-          <FixedDigits text={laps} /> lap
+          {laps === undefined ? (
+            unit
+          ) : (
+            <>
+              <FixedDigits text={laps} /> lap
+            </>
+          )}
         </StatChip>
       </div>
     );

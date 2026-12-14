@@ -40,4 +40,6 @@
 // Laps to empty at this consumption, as a quiet note under the figure.
 .lapsChip {
   --chip-value-text: #{$chip-text-muted};
+  --chip-value-padding-x: #{sp(xxxs)};
+  --chip-value-size: #{wfs(8)};
 }

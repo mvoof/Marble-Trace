@@ -928,6 +928,8 @@ const WIDGET_SCENARIOS: PreviewScenario[] = [
           lapsToFinish: 28,
           shortage: -18.7,
           fuelSavePerLap: 0.78,
+          isTimedRace: true,
+          stintFuelLimit: 2.29,
           pitWarning: true,
         })
       );

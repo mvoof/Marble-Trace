@@ -279,12 +279,18 @@
       "chartType_line": "Linie",
       "barWidth": "Diagrammschrittbreite (px)",
       "statColumns": "Verbrauchsspalten",
-      "showStatLast": "LAST — letzte Runde",
-      "showStatAvg10": "AVG ALL — Mittelwert aller Runden",
-      "showStatMin": "MIN — beste Runde",
-      "showStatMax": "MAX — schlechteste Runde",
+      "showStatLast": "Letzte Runde",
+      "showStatLastDesc": "LAST — Verbrauch auf der letzten gewerteten Runde.",
+      "showStatAvg10": "Durchschnittsverbrauch",
+      "showStatAvg10Desc": "AVG ALL — Durchschnitt aller gewerteten Runden.",
+      "showStatMin": "Niedrigster Verbrauch",
+      "showStatMinDesc": "MIN — niedrigster Verbrauch auf einer gewerteten Runde.",
+      "showStatMax": "Höchster Verbrauch",
+      "showStatMaxDesc": "MAX — höchster Verbrauch auf einer gewerteten Runde.",
       "showNextStopForecast": "Prognose für nächsten Stopp",
-      "showNextStopForecastDesc": "Geschätzte Runde und Zeit bis zum Öffnen des Boxenfensters."
+      "showNextStopForecastDesc": "Geschätzte Runde und Zeit bis zum Öffnen des Boxenfensters.",
+      "showFuelSaving": "Kraftstofflimit",
+      "showFuelSavingDesc": "Maximaler Verbrauch pro Runde, um den Boxenstopp um eine Runde zu verschieben."
     },
     "enginePanel": {
       "showOilTemp": "Öltemperatur",
