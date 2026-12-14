@@ -82,11 +82,15 @@
   --chip-lead-size: #{wfs(9)};
   --chip-solid-padding-x: #{sp(xs)};
   --chip-value-padding-x: #{sp(xs)};
-  --chip-value-text: #{$chip-special};
+  &[data-presentation='semantic'] {
+    --chip-value-text: #{$chip-special};
+  }
 }
 
 .referenceChipWet {
-  --chip-value-text: #{$chip-info};
+  &[data-presentation='semantic'] {
+    --chip-value-text: #{$chip-info};
+  }
 }
 
 // Quiet, as the speed gap over the chart is, and bold the same way: set past

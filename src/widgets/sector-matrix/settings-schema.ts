@@ -4,9 +4,15 @@ import {
   defineSettings,
   type SettingsOf,
 } from '@shared/lib/widget-settings-dsl';
-import { TIME_VISIBILITY } from '@shared/contracts/widget-choices';
+import {
+  STAT_CHIP_PRESENTATIONS,
+  TIME_VISIBILITY,
+} from '@shared/contracts/widget-choices';
 
 export const SECTOR_MATRIX_SETTINGS = defineSettings('sectorMatrix', {
+  chipStyle: choice(STAT_CHIP_PRESENTATIONS, 'semantic', {
+    label: 'common.barChipStyle',
+  }),
   /** The PRED chip in the header. */
   predictedLap: choice(TIME_VISIBILITY, 'always'),
   /** The band of sector segments, the lap percent and the sector counter. */

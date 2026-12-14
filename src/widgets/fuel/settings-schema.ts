@@ -1,3 +1,4 @@
+import { STAT_CHIP_PRESENTATIONS } from '@shared/contracts/widget-choices';
 import {
   bool,
   choice,
@@ -7,6 +8,9 @@ import {
 } from '@shared/lib/widget-settings-dsl';
 
 export const FUEL_SETTINGS = defineSettings('fuel', {
+  chipStyle: choice(STAT_CHIP_PRESENTATIONS, 'semantic', {
+    label: 'common.barChipStyle',
+  }),
   showChart: bool(false),
   showNextStopForecast: bool(true),
   showFuelSaving: bool(true),

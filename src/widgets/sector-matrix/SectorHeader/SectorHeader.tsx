@@ -14,7 +14,7 @@ import styles from './SectorHeader.module.scss';
 export const SectorHeader = observer(() => {
   const { lapTiming } = usePlayerStore();
 
-  const { predictedLap } =
+  const { predictedLap, chipStyle } =
     useWidgetSettings<SectorMatrixWidgetSettings>('sector-matrix');
 
   const lapNum = lapTiming?.lap ?? null;
@@ -50,6 +50,7 @@ export const SectorHeader = observer(() => {
       {showsPredicted && (
         <StatChip
           lead="PRED"
+          presentation={chipStyle}
           look="reading"
           tone="accent"
           className={styles.predChip}

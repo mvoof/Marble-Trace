@@ -4,9 +4,16 @@ import {
   defineSettings,
   type SettingsOf,
 } from '@shared/lib/widget-settings-dsl';
-import { ROW_PADDING, TIME_VISIBILITY } from '@shared/contracts/widget-choices';
+import {
+  STAT_CHIP_PRESENTATIONS,
+  ROW_PADDING,
+  TIME_VISIBILITY,
+} from '@shared/contracts/widget-choices';
 
 export const LAP_LOG_SETTINGS = defineSettings('lapLog', {
+  chipStyle: choice(STAT_CHIP_PRESENTATIONS, 'semantic', {
+    label: 'common.barChipStyle',
+  }),
   /**
    * The delta column drawn as a bar of the time lost to the best lap, the
    * delta written over it, instead of a chip.

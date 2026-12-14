@@ -24,7 +24,9 @@
 // under the chip's own.
 .bestChip {
   --chip-lead-size: #{wfs(9)};
-  --chip-value-text: #{$chip-special};
+  &[data-presentation='semantic'] {
+    --chip-value-text: #{$chip-special};
+  }
 }
 
 .footer {

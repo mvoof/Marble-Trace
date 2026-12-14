@@ -11,22 +11,27 @@ const { Row } = schemaRows(SECTOR_MATRIX_SETTINGS);
 
 export const SectorMatrixSettingsPanel = observer(() => {
   return (
-    <Card group="content">
-      <div className={styles.fieldGroup}>
-        <Row setting="showProgress" />
-        <Row setting="showSectors" />
-      </div>
+    <>
+      <Card group="content">
+        <div className={styles.fieldGroup}>
+          <Row setting="showProgress" />
+          <Row setting="showSectors" />
+        </div>
 
-      {/* Not a dependant of the sector times: the predicted lap is drawn in
+        {/* Not a dependant of the sector times: the predicted lap is drawn in
           the header, which stays when the sector grid is switched off. */}
-      <div className={styles.fieldGroup}>
-        <Row setting="predictedLap" />
-      </div>
+        <div className={styles.fieldGroup}>
+          <Row setting="predictedLap" />
+        </div>
 
-      <div className={styles.fieldGroup}>
-        <Row setting="lastLapChip" />
-        <Row setting="bestLapChip" />
-      </div>
-    </Card>
+        <div className={styles.fieldGroup}>
+          <Row setting="lastLapChip" />
+          <Row setting="bestLapChip" />
+        </div>
+      </Card>
+      <Card group="display">
+        <Row setting="chipStyle" stacked wrapOptions />
+      </Card>
+    </>
   );
 });

@@ -110,6 +110,7 @@ export const InfoRow = observer(() => {
                 : styles.referenceChip
             }
             lead={referenceLead}
+            presentation={settings.chipStyle}
             look="reading"
             tone={isWet ? 'info' : 'special'}
           >

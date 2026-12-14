@@ -64,8 +64,14 @@ const isShown = (visibility: TimeVisibility, hasTime: boolean): boolean =>
  * only as tall as the laps it has, so the frame is a ceiling, not a size.
  */
 export const LapLogWidget = observer(() => {
-  const { showDelta, paceLossBars, rowPadding, bestLapChip, averageFooter } =
-    useWidgetSettings<LapLogWidgetSettings>('lap-log');
+  const {
+    showDelta,
+    paceLossBars,
+    rowPadding,
+    bestLapChip,
+    averageFooter,
+    chipStyle,
+  } = useWidgetSettings<LapLogWidgetSettings>('lap-log');
   const { lapHistory } = useBackendComputedStore();
   const { lapTiming } = usePlayerStore();
   const sim = useSimStore();
@@ -126,6 +132,7 @@ export const LapLogWidget = observer(() => {
                 lead={showDelta ? 'BEST' : '★'}
                 look="reading"
                 tone="special"
+                presentation={chipStyle}
                 className={styles.bestChip}
               >
                 <FixedDigits text={formatLapTimeOrDash(bestLapTime)} />

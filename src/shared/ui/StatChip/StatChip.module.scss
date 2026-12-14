@@ -174,30 +174,29 @@ $pad-y: var(--chip-pad-y, #{sp(xxxs)});
   }
 }
 
-.neutral,
-.text {
-  .lead {
-    color: $chip-text;
-    font-weight: 500;
-  }
-}
-
 .neutral {
   background: $chip-bg;
   border-color: $chip-neutral-border;
 
   .lead {
     background: $chip-neutral-bg;
+    color: $chip-text;
+    font-weight: 500;
   }
 }
 
 .text {
-  gap: sp(xxs);
+  gap: sp(xs);
   border: 0;
   background: transparent;
   text-shadow:
     0 0 2px $chip-bg,
     0 1px 2px $chip-bg;
+
+  .lead {
+    color: $chip-text-muted;
+    font-weight: 700;
+  }
 
   .lead,
   .value {
