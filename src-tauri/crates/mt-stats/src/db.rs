@@ -532,21 +532,24 @@ impl StatsDb {
         transaction.commit().map_err(to_message)
     }
 
+    pub fn session_file_paths(&self, key: &str) -> Result<Vec<String>, String> {
+        let mut statement = self
+            .connection
+            .prepare("SELECT path FROM ibt_file WHERE session_key = ?1 ORDER BY path")
+            .map_err(to_message)?;
+        let rows = statement
+            .query_map(params![key], |row| row.get(0))
+            .map_err(to_message)?;
+
+        rows.collect::<Result<_, _>>().map_err(to_message)
+    }
+
     /// Drops everything stored of a session, its analysis laps too. Returns
     /// the paths of its files; with `ignore_files` the import never reads
     /// them again.
     pub fn delete_session(&mut self, key: &str, ignore_files: bool) -> Result<Vec<String>, String> {
+        let paths = self.session_file_paths(key)?;
         let transaction = self.connection.transaction().map_err(to_message)?;
-        let paths: Vec<String> = {
-            let mut statement = transaction
-                .prepare("SELECT path FROM ibt_file WHERE session_key = ?1 ORDER BY path")
-                .map_err(to_message)?;
-            let rows = statement
-                .query_map(params![key], |row| row.get(0))
-                .map_err(to_message)?;
-
-            rows.collect::<Result<_, _>>().map_err(to_message)?
-        };
 
         for table in [
             "analysis_lap",
@@ -577,16 +580,6 @@ impl StatsDb {
         Ok(paths)
     }
 
-    /// The import never reads `paths` again.
-    pub fn ignore_files(&mut self, paths: &[String]) -> Result<(), String> {
-        let transaction = self.connection.transaction().map_err(to_message)?;
-
-        insert_ignored(&transaction, paths)?;
-
-        transaction.commit().map_err(to_message)
-    }
-
-    /// The files of deleted sessions the import leaves alone.
     pub fn ignored_files(&self) -> Result<HashSet<String>, String> {
         let mut statement = self
             .connection

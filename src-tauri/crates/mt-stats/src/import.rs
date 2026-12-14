@@ -347,29 +347,26 @@ impl StatsService {
         self.analysis_set()
     }
 
-    /// Drops a session from the database. Its files are kept and ignored, or
-    /// with `delete_files` deleted from disk; one that will not go is ignored.
+    /// Drops a session after any requested file deletion succeeds.
     pub fn delete_session(&self, key: &str, delete_files: bool) -> Result<(), String> {
         let mut db = lock_or_recover(&self.db);
-        let paths = db.delete_session(key, !delete_files)?;
 
-        if !delete_files {
-            return Ok(());
+        if delete_files {
+            for path in db.session_file_paths(key)? {
+                match fs::remove_file(&path) {
+                    Ok(()) => {}
+                    Err(error) if error.kind() == ErrorKind::NotFound => {}
+                    Err(error) => {
+                        tracing::warn!(%error, %path, "session file not deleted");
+                        return Err(format!("{path}: {error}"));
+                    }
+                }
+            }
         }
 
-        let kept: Vec<String> = paths
-            .into_iter()
-            .filter(|path| match fs::remove_file(path) {
-                Ok(()) => false,
-                Err(error) if error.kind() == ErrorKind::NotFound => false,
-                Err(error) => {
-                    tracing::warn!(%error, %path, "session file not deleted");
-                    true
-                }
-            })
-            .collect();
+        db.delete_session(key, !delete_files)?;
 
-        db.ignore_files(&kept)
+        Ok(())
     }
 
     pub fn database_size(&self) -> Result<i64, String> {
@@ -1003,6 +1000,27 @@ mod tests {
         assert_eq!(service.recent_sessions(10).unwrap().len(), 1);
 
         fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_failed_file_deletion_leaves_the_session_available_for_retry() {
+        let folder = folder_with(&["a.ibt"]);
+        let host = host(Arc::new(RecordingSink::default()));
+        let service = service(Some(folder.clone()));
+        run_pass(&service, &host, PassScope::Unread);
+
+        let file = folder.join("a.ibt");
+        fs::remove_file(&file).unwrap();
+        fs::create_dir(&file).unwrap();
+
+        assert!(service.delete_session("sub:1", true).is_err());
+        assert_eq!(service.recent_sessions(10).unwrap().len(), 1);
+
+        fs::remove_dir(&file).unwrap();
+        service.delete_session("sub:1", true).unwrap();
+        assert!(service.recent_sessions(10).unwrap().is_empty());
+
+        fs::remove_dir(&folder).unwrap();
     }
 
     #[test]
