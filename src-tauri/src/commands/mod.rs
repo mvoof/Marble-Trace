@@ -141,6 +141,7 @@ pub fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static 
         stats::take_legacy_stats_folder,
         stats::reimport_stats,
         stats::stats_database_size,
+        stats::stats_storage_date_bounds,
         stats::clear_stats_analysis,
         stats::delete_stats_files,
         stats::get_skipped_files,

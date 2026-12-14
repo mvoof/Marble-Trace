@@ -17,6 +17,7 @@ import {
   pickStatsFolder,
   reimportStats,
   getStatsDatabaseSize,
+  getStatsStorageDateBounds,
   clearStatsAnalysis,
   deleteStatsFiles,
 } from '@shared/api/stats.service';
@@ -250,6 +251,10 @@ export class StatisticsStore {
   /** Reads every file in the folder again, the skipped ones too. */
   async databaseSize() {
     return getStatsDatabaseSize();
+  }
+
+  async storageDateBounds() {
+    return getStatsStorageDateBounds();
   }
 
   async clearAnalysisBefore(before: number) {

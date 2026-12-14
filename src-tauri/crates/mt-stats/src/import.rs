@@ -373,6 +373,23 @@ impl StatsService {
         lock_or_recover(&self.db).database_size()
     }
 
+    pub fn storage_date_bounds(&self) -> Result<(Option<i64>, Option<i64>), String> {
+        let folder = self.folder().path;
+        let db = lock_or_recover(&self.db);
+        let oldest_analysis = db.oldest_analysis_end()?;
+        let oldest_file = match folder {
+            Some(folder) if Path::new(&folder).is_dir() => {
+                matching_imported_files(&db, &folder, i64::MAX)?
+                    .into_iter()
+                    .map(|(_, ended_at)| ended_at)
+                    .min()
+            }
+            _ => None,
+        };
+
+        Ok((oldest_analysis, oldest_file))
+    }
+
     pub fn clear_analysis_before(&self, before: i64) -> Result<i64, String> {
         let mut db = lock_or_recover(&self.db);
         db.clear_analysis_before(before)?;
@@ -385,15 +402,10 @@ impl StatsService {
             .path
             .ok_or("Telemetry folder is unavailable")?;
         let db = lock_or_recover(&self.db);
-        let imported = db.imported_files_before(before)?;
         let mut deleted = 0;
         let mut errors = Vec::new();
 
-        for stamp in list_session_files(Path::new(&folder))? {
-            if imported.get(&stamp.path) != Some(&stamp) {
-                continue;
-            }
-
+        for (stamp, _) in matching_imported_files(&db, &folder, before)? {
             match fs::remove_file(&stamp.path) {
                 Ok(()) => deleted += 1,
                 Err(error) if error.kind() == ErrorKind::NotFound => {}
@@ -404,10 +416,7 @@ impl StatsService {
         if errors.is_empty() {
             Ok(deleted)
         } else {
-            Err(errors.join(
-                "
-",
-            ))
+            Err(errors.join("\n"))
         }
     }
 
@@ -422,6 +431,23 @@ impl StatsService {
             tracing::warn!(%error, "stats import status not sent");
         }
     }
+}
+
+fn matching_imported_files(
+    db: &StatsDb,
+    folder: &str,
+    before: i64,
+) -> Result<Vec<(FileStamp, i64)>, String> {
+    let imported = db.imported_files_before(before)?;
+
+    Ok(list_session_files(Path::new(folder))?
+        .into_iter()
+        .filter_map(|stamp| {
+            let (stored, ended_at) = imported.get(&stamp.path)?;
+
+            (stored == &stamp).then_some((stamp, *ended_at))
+        })
+        .collect())
 }
 
 /// Starts the import thread.

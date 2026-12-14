@@ -170,6 +170,17 @@ pub async fn stats_database_size(state: State<'_, Arc<StatsService>>) -> Result<
 }
 
 #[tauri::command]
+pub async fn stats_storage_date_bounds(
+    state: State<'_, Arc<StatsService>>,
+) -> Result<(Option<i64>, Option<i64>), String> {
+    let service = Arc::clone(&state);
+
+    tauri::async_runtime::spawn_blocking(move || service.storage_date_bounds())
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
 pub async fn clear_stats_analysis(
     state: State<'_, Arc<StatsService>>,
     cache: State<'_, Arc<LapCache>>,

@@ -230,6 +230,19 @@ impl StatsDb {
             .map_err(to_message)
     }
 
+    pub fn oldest_analysis_end(&self) -> Result<Option<i64>, String> {
+        self.connection
+            .query_row(
+                "SELECT MIN(ended_at) FROM ibt_file AS file WHERE status = ?1
+                 AND (EXISTS (SELECT 1 FROM lap_telemetry WHERE path = file.path)
+                   OR EXISTS (SELECT 1 FROM session_setup WHERE path = file.path)
+                   OR EXISTS (SELECT 1 FROM analysis_lap WHERE path = file.path))",
+                params![STATUS_READ],
+                |row| row.get(0),
+            )
+            .map_err(to_message)
+    }
+
     pub fn clear_analysis_before(&mut self, before: i64) -> Result<(), String> {
         let transaction = self.connection.transaction().map_err(to_message)?;
 
@@ -250,18 +263,21 @@ impl StatsDb {
         self.connection.execute_batch("VACUUM").map_err(to_message)
     }
 
-    pub fn imported_files_before(&self, before: i64) -> Result<HashMap<String, FileStamp>, String> {
+    pub fn imported_files_before(
+        &self,
+        before: i64,
+    ) -> Result<HashMap<String, (FileStamp, i64)>, String> {
         let mut statement = self.connection.prepare(
-            "SELECT path, size, modified_at FROM ibt_file WHERE status = 'read' AND ended_at < ?1"
+            "SELECT path, size, modified_at, ended_at FROM ibt_file WHERE status = ?2 AND ended_at < ?1"
         ).map_err(to_message)?;
         let rows = statement
-            .query_map(params![before], |row| {
+            .query_map(params![before, STATUS_READ], |row| {
                 let stamp = FileStamp {
                     path: row.get(0)?,
                     size: row.get(1)?,
                     modified_at: row.get(2)?,
                 };
-                Ok((stamp.path.clone(), stamp))
+                Ok((stamp.path.clone(), (stamp, row.get(3)?)))
             })
             .map_err(to_message)?;
 
@@ -1437,10 +1453,12 @@ mod tests {
             })
             .unwrap();
 
+        assert_eq!(db.oldest_analysis_end().unwrap(), Some(before));
         db.clear_analysis_before(before).unwrap();
         assert!(db.lap_telemetry(&lap).unwrap().is_some());
 
         db.clear_analysis_before(before + 1).unwrap();
+        assert_eq!(db.oldest_analysis_end().unwrap(), None);
         assert!(db.lap_telemetry(&lap).unwrap().is_none());
         assert!(db.has_read_file(&stamp).unwrap());
         assert_eq!(
