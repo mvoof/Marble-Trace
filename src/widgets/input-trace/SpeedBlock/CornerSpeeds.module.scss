@@ -1,12 +1,10 @@
-// Entry, apex and exit side by side under the speed and gear, as wide as that
-// block and off the same right edge, with air between them so they read as
-// three figures, not one strip. Each chip sits in a cell of its own width, so
-// a two-digit speed does not move its neighbours.
+// Entry, apex and exit share the speed and gear block's right edge.
 .corners {
   display: flex;
   justify-content: flex-end;
-  gap: ws(8);
+  gap: sp(xxs);
   width: ws(116);
+  min-width: max-content;
   box-sizing: border-box;
   padding-right: sp(sm);
 }
@@ -22,9 +20,21 @@
 }
 
 .cell {
+  --corner-chip-padding: #{sp(xxs)};
+  --chip-lead-padding: var(--chip-pad-y, #{sp(xxxs)}) var(--corner-chip-padding);
+  --chip-solid-padding-x: var(--corner-chip-padding);
+
+  // Keep the chip the same width when the speed gains or loses a digit.
   display: flex;
-  justify-content: center;
-  width: ws(30);
+  flex-shrink: 0;
+  width: max(#{ws(30)}, calc(3ch + 2 * var(--corner-chip-padding) + 2px));
+  font-family: $font-mono;
+  font-size: fs(xxs);
+  font-weight: 700;
+
+  > span {
+    width: 100%;
+  }
 }
 
 // Every figure but the one to read now, dimmed as a whole — the quiet chip's
