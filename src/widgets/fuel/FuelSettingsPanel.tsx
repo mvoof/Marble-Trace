@@ -70,7 +70,7 @@ export const FuelSettingsPanel = observer(() => {
         <Row setting="showFuelSaving" />
       </Card>
       <Card group="display">
-        <Row setting="chipStyle" stacked wrapOptions />
+        <Row setting="chipStyle" stacked />
       </Card>
     </>
   );

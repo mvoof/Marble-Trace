@@ -30,7 +30,7 @@ export const SectorMatrixSettingsPanel = observer(() => {
         </div>
       </Card>
       <Card group="display">
-        <Row setting="chipStyle" stacked wrapOptions />
+        <Row setting="chipStyle" stacked />
       </Card>
     </>
   );

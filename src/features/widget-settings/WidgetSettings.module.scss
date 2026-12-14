@@ -187,7 +187,8 @@
   padding-right: rem(24);
 }
 
-.fieldRowStacked {
+.fieldRowStacked,
+.fieldRow:has(> :global(.ant-segmented)) {
   flex-direction: column;
   align-items: flex-start;
   gap: rem(8);
@@ -197,19 +198,22 @@
   }
 }
 
-.wrapSegmentedOptions {
+.settingsRoot :global(.ant-segmented) {
+  display: flex;
   width: 100%;
+  min-width: 0;
 
-  :global(.ant-segmented-item) {
+  :global(.ant-segmented-group > .ant-segmented-item) {
     flex: 1 1 auto;
+    min-width: 0;
   }
 
-  :global(.ant-segmented-item-label) {
+  :global(.ant-segmented-item > .ant-segmented-item-label) {
     display: grid;
     place-items: center;
-    min-height: rem(32);
+    min-height: rem(26);
     height: 100%;
-    padding: rem(4) rem(6);
+    padding: rem(4) rem(8);
     line-height: 1.25;
     white-space: normal;
     overflow-wrap: anywhere;
@@ -272,7 +276,7 @@
   margin: rem(16) rem(16) 0;
 }
 
-// Narrow container: label above its control (Segmented/slider/select) so wide
+// Narrow container: label above its control so wide
 // controls get the full panel width instead of squeezing fieldTexts down to a
 // wrapped, off-balance column, plus tighter chrome to match. Fires from the
 // panel's own measured width, so it applies equally to the layout-editor
@@ -320,15 +324,8 @@
     max-width: 100%;
   }
 
-  // Only the dropdown benefits from full width; Segmented/Switch/Slider stay
-  // their natural size.
   :global(.ant-select) {
     width: 100%;
-  }
-
-  // Segmented with many options: wrap instead of overflowing the panel edge.
-  :global(.ant-segmented-group) {
-    flex-wrap: wrap;
   }
 
   // RPM color swatches (Low/Mid/High/Shift/Blink) overflow the narrow panel in

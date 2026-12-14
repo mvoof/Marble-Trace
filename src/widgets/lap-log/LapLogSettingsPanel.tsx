@@ -21,7 +21,7 @@ export const LapLogSettingsPanel = observer(() => {
 
       <Card group="display">
         <Row setting="rowPadding" />
-        <Row setting="chipStyle" stacked wrapOptions />
+        <Row setting="chipStyle" stacked />
       </Card>
     </>
   );

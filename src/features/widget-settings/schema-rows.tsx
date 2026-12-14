@@ -10,7 +10,6 @@ import type {
 } from '@shared/lib/widget-settings-dsl';
 import { columnRows } from './column-rows';
 import { SettingRow } from './SettingRow';
-import styles from './WidgetSettings.module.scss';
 import { untypedRows, useBoundSetting } from './setting-rows';
 
 /**
@@ -46,10 +45,8 @@ interface RowProps<Shape extends SettingsShape> {
   /** The setting this row qualifies — see `panelRows` in `setting-rows.tsx`. */
   dependsOn?: Dependency<SettingsOf<Shape>>;
   disabled?: boolean;
-  /** A choice or a number: the control below the texts, full width. */
+  /** Place a numeric control below its texts. */
   stacked?: boolean;
-  /** Give segmented labels room to wrap on narrow panels. */
-  wrapOptions?: boolean;
   /** A number typed in rather than slid — for a wide range or exact values. */
   input?: boolean;
 }
@@ -122,7 +119,6 @@ export const schemaRows = <Shape extends SettingsShape>(
       setting,
       disabled,
       stacked,
-      wrapOptions,
       input,
     }: Omit<RowProps<Shape>, 'dependsOn'>) => {
       const { t, i18n } = useTranslation('widgets');
@@ -132,10 +128,8 @@ export const schemaRows = <Shape extends SettingsShape>(
 
       if (field.kind === 'choice') {
         return (
-          <SettingRow title={title} desc={desc} stacked={stacked}>
+          <SettingRow title={title} desc={desc}>
             <Segmented<string | number>
-              block={stacked}
-              className={wrapOptions ? styles.wrapSegmentedOptions : undefined}
               value={current as string | number}
               disabled={disabled}
               onChange={write}
@@ -187,14 +181,7 @@ export const schemaRows = <Shape extends SettingsShape>(
   );
 
   const Row = observer(
-    ({
-      setting,
-      dependsOn,
-      disabled,
-      stacked,
-      wrapOptions,
-      input,
-    }: RowProps<Shape>) => {
+    ({ setting, dependsOn, disabled, stacked, input }: RowProps<Shape>) => {
       const labels = useLabels(setting);
       const field = schema.shape[setting];
       const dependency = dependsOn as string | ((settings: never) => boolean);
@@ -230,7 +217,6 @@ export const schemaRows = <Shape extends SettingsShape>(
             setting={setting}
             disabled={disabled}
             stacked={stacked}
-            wrapOptions={wrapOptions}
             input={input}
           />
         );
@@ -242,7 +228,6 @@ export const schemaRows = <Shape extends SettingsShape>(
             setting={setting}
             disabled={disabled}
             stacked={stacked}
-            wrapOptions={wrapOptions}
             input={input}
           />
         </DependentBlock>
