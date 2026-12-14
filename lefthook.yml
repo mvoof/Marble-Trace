@@ -1,27 +1,31 @@
 pre-commit:
-  parallel: true # run all commands concurrently
-  commands:
-    lint:
+  piped: true
+  jobs:
+    - name: lint
       glob: "*.{ts,tsx,js,mjs}"
       exclude: "src/shared/contracts/generated/*"
       run: npx oxlint --type-aware --fix --deny-warnings {staged_files}
       stage_fixed: true
-    format:
+    - name: format
       glob: "*.{ts,tsx,js,mjs,json,scss,md}"
       run: npx oxfmt --write {staged_files}
       stage_fixed: true
-    rust-fmt:
+    - name: rust-fmt
       glob: "*.rs"
       root: "src-tauri/"
       run: cargo fmt
       stage_fixed: true
-    typecheck:
-      glob: "*.{ts,tsx}"
-      run: npm run typecheck
-    test:
-      glob: "*.{ts,tsx,js,mjs}"
-      run: npx vitest related --run {staged_files}
-    rust-clippy:
-      glob: "*.rs"
-      root: "src-tauri/"
-      run: cargo clippy --all-targets -- -D warnings && cargo test
+    - name: checks
+      group:
+        parallel: true
+        jobs:
+          - name: typecheck
+            glob: "*.{ts,tsx}"
+            run: npm run typecheck
+          - name: test
+            glob: "*.{ts,tsx,js,mjs}"
+            run: npx vitest related --run {staged_files}
+          - name: rust-clippy
+            glob: "*.rs"
+            root: "src-tauri/"
+            run: cargo clippy --all-targets -- -D warnings && cargo test
