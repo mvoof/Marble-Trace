@@ -5,6 +5,8 @@ mod commands;
 mod display_names;
 mod hotkeys;
 mod logging;
+#[cfg(windows)]
+mod overlay_recovery;
 #[cfg(feature = "dev")]
 mod perf_run;
 mod process_priority;
@@ -48,7 +50,11 @@ pub fn run() {
     // Fails only when a provider is already installed, which is the goal.
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
 
-    let result = with_plugins(Builder::default())
+    let builder = with_plugins(Builder::default());
+    #[cfg(windows)]
+    let builder = builder.plugin(overlay_recovery::plugin());
+
+    let result = builder
         .setup(setup)
         .invoke_handler(commands::invoke_handler())
         .manage(CompanionsState::default())
