@@ -759,6 +759,21 @@
     }
   },
   "dataPage": {
+    "telemetryStorage": {
+      "title": "Telemetry storage",
+      "databaseSize": "Database size: about {{size}} MiB",
+      "beforeDate": "Before date (exclusive)",
+      "clearDatabase": "Clear database",
+      "clearDatabaseDesc": "Removes stored lap analysis and setups before the selected date. Session statistics and .ibt files are kept.",
+      "clearDatabaseConfirm": "Remove lap analysis and setups before {{date}}? Charts and setups will require the original .ibt files.",
+      "databaseCleared": "Telemetry database cleared",
+      "filesTitle": "Telemetry files on disk",
+      "deleteFiles": "Delete .ibt files",
+      "deleteFilesDesc": "Deletes previously imported .ibt files in the current folder before the selected date. The database is kept.",
+      "deleteFilesConfirm": "Permanently delete imported .ibt files before {{date}} from the current folder?",
+      "filesDeleted": "Files deleted: {{count}}",
+      "reimportNote": "Re-importing restores lap analysis and setups cleared from the database for .ibt files still in the folder."
+    },
     "statistics": {
       "subtitle": "read from the game's telemetry files",
       "folderTitle": "Telemetry folder",

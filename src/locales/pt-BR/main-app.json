@@ -759,6 +759,21 @@
     "dragToolbar": "Arraste a barra de ferramentas"
   },
   "dataPage": {
+    "telemetryStorage": {
+      "title": "Armazenamento de telemetria",
+      "databaseSize": "Tamanho do banco de dados: cerca de {{size}} MiB",
+      "beforeDate": "Antes da data (sem incluir o dia selecionado)",
+      "clearDatabase": "Limpar banco de dados",
+      "clearDatabaseDesc": "Remove as análises de voltas e os acertos salvos anteriores à data selecionada. As estatísticas das sessões e os arquivos .ibt são mantidos.",
+      "clearDatabaseConfirm": "Remover as análises de voltas e os acertos anteriores a {{date}}? Os arquivos .ibt originais serão necessários para consultar os gráficos e os acertos.",
+      "databaseCleared": "Banco de dados de telemetria limpo",
+      "filesTitle": "Arquivos de telemetria no disco",
+      "deleteFiles": "Excluir arquivos .ibt",
+      "deleteFilesDesc": "Exclui da pasta atual os arquivos .ibt já importados anteriores à data selecionada. O banco de dados é mantido.",
+      "deleteFilesConfirm": "Excluir permanentemente da pasta atual os arquivos .ibt importados anteriores a {{date}}?",
+      "filesDeleted": "Arquivos excluídos: {{count}}",
+      "reimportNote": "A reimportação dos arquivos .ibt que ainda estão na pasta restaura as análises de voltas e os acertos removidos do banco de dados."
+    },
     "statistics": {
       "subtitle": "lidas dos arquivos de telemetria do jogo",
       "folderTitle": "Pasta de telemetria",

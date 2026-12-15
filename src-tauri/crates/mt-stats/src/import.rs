@@ -347,29 +347,77 @@ impl StatsService {
         self.analysis_set()
     }
 
-    /// Drops a session from the database. Its files are kept and ignored, or
-    /// with `delete_files` deleted from disk; one that will not go is ignored.
+    /// Drops a session after any requested file deletion succeeds.
     pub fn delete_session(&self, key: &str, delete_files: bool) -> Result<(), String> {
         let mut db = lock_or_recover(&self.db);
-        let paths = db.delete_session(key, !delete_files)?;
 
-        if !delete_files {
-            return Ok(());
+        if delete_files {
+            for path in db.session_file_paths(key)? {
+                match fs::remove_file(&path) {
+                    Ok(()) => {}
+                    Err(error) if error.kind() == ErrorKind::NotFound => {}
+                    Err(error) => {
+                        tracing::warn!(%error, %path, "session file not deleted");
+                        return Err(format!("{path}: {error}"));
+                    }
+                }
+            }
         }
 
-        let kept: Vec<String> = paths
-            .into_iter()
-            .filter(|path| match fs::remove_file(path) {
-                Ok(()) => false,
-                Err(error) if error.kind() == ErrorKind::NotFound => false,
-                Err(error) => {
-                    tracing::warn!(%error, %path, "session file not deleted");
-                    true
-                }
-            })
-            .collect();
+        db.delete_session(key, !delete_files)?;
 
-        db.ignore_files(&kept)
+        Ok(())
+    }
+
+    pub fn database_size(&self) -> Result<i64, String> {
+        lock_or_recover(&self.db).database_size()
+    }
+
+    pub fn storage_date_bounds(&self) -> Result<(Option<i64>, Option<i64>), String> {
+        let folder = self.folder().path;
+        let db = lock_or_recover(&self.db);
+        let oldest_analysis = db.oldest_analysis_end()?;
+        let oldest_file = match folder {
+            Some(folder) if Path::new(&folder).is_dir() => {
+                matching_imported_files(&db, &folder, i64::MAX)?
+                    .into_iter()
+                    .map(|(_, ended_at)| ended_at)
+                    .min()
+            }
+            _ => None,
+        };
+
+        Ok((oldest_analysis, oldest_file))
+    }
+
+    pub fn clear_analysis_before(&self, before: i64) -> Result<i64, String> {
+        let mut db = lock_or_recover(&self.db);
+        db.clear_analysis_before(before)?;
+        db.database_size()
+    }
+
+    pub fn delete_files_before(&self, before: i64) -> Result<u32, String> {
+        let folder = self
+            .folder()
+            .path
+            .ok_or("Telemetry folder is unavailable")?;
+        let db = lock_or_recover(&self.db);
+        let mut deleted = 0;
+        let mut errors = Vec::new();
+
+        for (stamp, _) in matching_imported_files(&db, &folder, before)? {
+            match fs::remove_file(&stamp.path) {
+                Ok(()) => deleted += 1,
+                Err(error) if error.kind() == ErrorKind::NotFound => {}
+                Err(error) => errors.push(format!("{}: {error}", stamp.path)),
+            }
+        }
+
+        if errors.is_empty() {
+            Ok(deleted)
+        } else {
+            Err(errors.join("\n"))
+        }
     }
 
     pub fn home_stats(&self, with_bots: bool) -> Result<HomeStats, String> {
@@ -383,6 +431,23 @@ impl StatsService {
             tracing::warn!(%error, "stats import status not sent");
         }
     }
+}
+
+fn matching_imported_files(
+    db: &StatsDb,
+    folder: &str,
+    before: i64,
+) -> Result<Vec<(FileStamp, i64)>, String> {
+    let imported = db.imported_files_before(before)?;
+
+    Ok(list_session_files(Path::new(folder))?
+        .into_iter()
+        .filter_map(|stamp| {
+            let (stored, ended_at) = imported.get(&stamp.path)?;
+
+            (stored == &stamp).then_some((stamp, *ended_at))
+        })
+        .collect())
 }
 
 /// Starts the import thread.
@@ -507,6 +572,13 @@ fn import_one(service: &StatsService, host: &StatsHost, stamp: &FileStamp) -> u3
         (file, analysis)
     });
     let mut db = lock_or_recover(&service.db);
+
+    // Cleanup can delete a file after a pass lists it or while it is being read.
+    // Check under the same lock as cleanup before replacing any stored data.
+    if matches!(fs::metadata(path), Err(error) if error.kind() == ErrorKind::NotFound) {
+        return db.broken_count().unwrap_or_default();
+    }
+
     let stored = match read {
         Ok((file, analysis)) => db.record_read_with(stamp, &file, &analysis, now()),
         Err(error) => {
@@ -883,6 +955,45 @@ mod tests {
     }
 
     #[test]
+    fn cleanup_preserves_statistics_when_a_paused_full_pass_resumes() {
+        let folder = folder_with(&["a.ibt"]);
+        let sink = Arc::new(RecordingSink::default());
+        let service = Arc::new(service(Some(folder.clone())));
+        run_pass(&service, &host(Arc::clone(&sink)), PassScope::Unread);
+
+        let cleanup = Arc::clone(&service);
+        let checks = AtomicUsize::new(0);
+        let readers = SessionFileReaders {
+            read_file: |path| {
+                fs::metadata(path).map_err(|error| error.to_string())?;
+                fake_reader(path)
+            },
+            ..READERS
+        };
+        let paused_host = StatsHost::new(
+            sink,
+            readers,
+            Box::new(move || {
+                if checks.fetch_add(1, Ordering::Relaxed) == 0 {
+                    return true;
+                }
+
+                assert_eq!(cleanup.status().phase, StatsImportPhase::Paused);
+                assert_eq!(cleanup.delete_files_before(i64::MAX).unwrap(), 1);
+                false
+            }),
+            || {},
+        );
+
+        assert!(run_pass(&service, &paused_host, PassScope::All));
+        assert!(!folder.join("a.ibt").exists());
+        assert_eq!(service.recent_sessions(10).unwrap().len(), 1);
+        assert_eq!(service.status().broken, 0);
+
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
     fn a_chosen_folder_is_read_instead_of_the_sims_own() {
         let own = folder_with(&["a.ibt"]);
         let chosen = folder_with(&["bb.ibt", "ccc.ibt"]);
@@ -961,6 +1072,27 @@ mod tests {
         assert_eq!(service.recent_sessions(10).unwrap().len(), 1);
 
         fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_failed_file_deletion_leaves_the_session_available_for_retry() {
+        let folder = folder_with(&["a.ibt"]);
+        let host = host(Arc::new(RecordingSink::default()));
+        let service = service(Some(folder.clone()));
+        run_pass(&service, &host, PassScope::Unread);
+
+        let file = folder.join("a.ibt");
+        fs::remove_file(&file).unwrap();
+        fs::create_dir(&file).unwrap();
+
+        assert!(service.delete_session("sub:1", true).is_err());
+        assert_eq!(service.recent_sessions(10).unwrap().len(), 1);
+
+        fs::remove_dir(&file).unwrap();
+        service.delete_session("sub:1", true).unwrap();
+        assert!(service.recent_sessions(10).unwrap().is_empty());
+
+        fs::remove_dir(&folder).unwrap();
     }
 
     #[test]

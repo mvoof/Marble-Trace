@@ -43,6 +43,19 @@ export const takeLegacyStatsFolder = () =>
   invoke<string | null>('take_legacy_stats_folder');
 
 /** Reads every file in the folder again, the skipped ones too. */
+export const getStatsDatabaseSize = () => invoke<number>('stats_database_size');
+
+export const getStatsStorageDateBounds = () =>
+  invoke<[oldestAnalysis: number | null, oldestFile: number | null]>(
+    'stats_storage_date_bounds'
+  );
+
+export const clearStatsAnalysis = (before: number) =>
+  invoke<number>('clear_stats_analysis', { before });
+
+export const deleteStatsFiles = (before: number) =>
+  invoke<number>('delete_stats_files', { before });
+
 export const reimportStats = () => invoke<void>('reimport_stats');
 
 export const getSkippedFiles = () => invoke<SkippedFile[]>('get_skipped_files');

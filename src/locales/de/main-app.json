@@ -759,6 +759,21 @@
     "dragToolbar": "Symbolleiste ziehen"
   },
   "dataPage": {
+    "telemetryStorage": {
+      "title": "Telemetriespeicher",
+      "databaseSize": "Datenbankgröße: ca. {{size}} MiB",
+      "beforeDate": "Vor dem Datum (exklusiv)",
+      "clearDatabase": "Datenbank bereinigen",
+      "clearDatabaseDesc": "Entfernt gespeicherte Rundenanalysen und Setups aus der Zeit vor dem gewählten Datum. Sitzungsstatistiken und .ibt-Dateien bleiben erhalten.",
+      "clearDatabaseConfirm": "Rundenanalysen und Setups vor dem {{date}} entfernen? Für Diagramme und Setups werden anschließend die ursprünglichen .ibt-Dateien benötigt.",
+      "databaseCleared": "Telemetriedatenbank bereinigt",
+      "filesTitle": "Telemetriedateien auf dem Datenträger",
+      "deleteFiles": ".ibt-Dateien löschen",
+      "deleteFilesDesc": "Löscht bereits importierte .ibt-Dateien aus der Zeit vor dem gewählten Datum im aktuellen Ordner. Die Datenbank bleibt erhalten.",
+      "deleteFilesConfirm": "Importierte .ibt-Dateien vor dem {{date}} im aktuellen Ordner endgültig löschen?",
+      "filesDeleted": "Gelöschte Dateien: {{count}}",
+      "reimportNote": "Ein erneuter Import stellt die aus der Datenbank entfernten Rundenanalysen und Setups wieder her, sofern die .ibt-Dateien noch im Ordner liegen."
+    },
     "statistics": {
       "subtitle": "aus den Telemetriedateien des Spiels gelesen",
       "folderTitle": "Telemetrieordner",

@@ -161,6 +161,56 @@ pub async fn reimport_stats(state: State<'_, Arc<StatsService>>) -> Result<(), S
 }
 
 #[tauri::command]
+pub async fn stats_database_size(state: State<'_, Arc<StatsService>>) -> Result<i64, String> {
+    let service = Arc::clone(&state);
+
+    tauri::async_runtime::spawn_blocking(move || service.database_size())
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn stats_storage_date_bounds(
+    state: State<'_, Arc<StatsService>>,
+) -> Result<(Option<i64>, Option<i64>), String> {
+    let service = Arc::clone(&state);
+
+    tauri::async_runtime::spawn_blocking(move || service.storage_date_bounds())
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn clear_stats_analysis(
+    state: State<'_, Arc<StatsService>>,
+    cache: State<'_, Arc<LapCache>>,
+    before: i64,
+) -> Result<i64, String> {
+    let service = Arc::clone(&state);
+    let cache = Arc::clone(&cache);
+
+    tauri::async_runtime::spawn_blocking(move || {
+        let result = service.clear_analysis_before(before);
+        cache.unload();
+        result
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn delete_stats_files(
+    state: State<'_, Arc<StatsService>>,
+    before: i64,
+) -> Result<u32, String> {
+    let service = Arc::clone(&state);
+
+    tauri::async_runtime::spawn_blocking(move || service.delete_files_before(before))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
 pub async fn get_skipped_files(
     state: State<'_, Arc<StatsService>>,
 ) -> Result<Vec<SkippedFile>, String> {
