@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Overlays:** If the WebView2 renderer crashes, the affected overlay now reloads automatically instead of leaving an error page on screen.
 - **Session deletion:** If Windows blocks deletion of a telemetry file, the dialog reports the error and the session stays in the history.
 
 - **Input Trace:** Corner speed boxes keep a fixed width as the numbers change, with a small gap between them above or below the speed and gear.
