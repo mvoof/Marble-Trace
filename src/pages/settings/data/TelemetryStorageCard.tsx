@@ -5,6 +5,7 @@ import { CalendarDays } from 'lucide-react';
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
 
+import { useLapAnalysisStore } from '@features/lap-analysis/lap-analysis-context';
 import { useStatisticsStore } from '@features/statistics/statistics-context';
 import { SettingsCard } from '@shared/ui/SettingsCard/SettingsCard';
 import styles from './DataPage.module.scss';
@@ -30,6 +31,7 @@ export const TelemetryStorageCard = observer(() => {
   const { t, i18n } = useTranslation('main-app');
   const { message, modal } = App.useApp();
   const statistics = useStatisticsStore();
+  const analysis = useLapAnalysisStore();
   const [size, setSize] = useState<number>();
   const [databaseDate, setDatabaseDate] = useState<Dayjs | null>();
   const [filesDate, setFilesDate] = useState<Dayjs | null>();
@@ -89,7 +91,13 @@ export const TelemetryStorageCard = observer(() => {
 
         try {
           if (action === 'clearDatabase') {
-            setSize(await statistics.clearAnalysisBefore(before));
+            const bytes = await statistics
+              .clearAnalysisBefore(before)
+              .finally(async () => {
+                await analysis.load();
+                await analysis.syncTelemetry();
+              });
+            setSize(bytes);
             message.success(t('dataPage.telemetryStorage.databaseCleared'));
           } else {
             const count = await statistics.deleteFilesBefore(before);

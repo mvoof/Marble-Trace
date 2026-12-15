@@ -572,6 +572,13 @@ fn import_one(service: &StatsService, host: &StatsHost, stamp: &FileStamp) -> u3
         (file, analysis)
     });
     let mut db = lock_or_recover(&service.db);
+
+    // Cleanup can delete a file after a pass lists it or while it is being read.
+    // Check under the same lock as cleanup before replacing any stored data.
+    if matches!(fs::metadata(path), Err(error) if error.kind() == ErrorKind::NotFound) {
+        return db.broken_count().unwrap_or_default();
+    }
+
     let stored = match read {
         Ok((file, analysis)) => db.record_read_with(stamp, &file, &analysis, now()),
         Err(error) => {
@@ -943,6 +950,45 @@ mod tests {
         assert_eq!(service.status().broken, 1);
         assert_eq!(service.skipped_files().unwrap().len(), 1);
         assert_eq!(service.recent_sessions(10).unwrap().len(), 1);
+
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn cleanup_preserves_statistics_when_a_paused_full_pass_resumes() {
+        let folder = folder_with(&["a.ibt"]);
+        let sink = Arc::new(RecordingSink::default());
+        let service = Arc::new(service(Some(folder.clone())));
+        run_pass(&service, &host(Arc::clone(&sink)), PassScope::Unread);
+
+        let cleanup = Arc::clone(&service);
+        let checks = AtomicUsize::new(0);
+        let readers = SessionFileReaders {
+            read_file: |path| {
+                fs::metadata(path).map_err(|error| error.to_string())?;
+                fake_reader(path)
+            },
+            ..READERS
+        };
+        let paused_host = StatsHost::new(
+            sink,
+            readers,
+            Box::new(move || {
+                if checks.fetch_add(1, Ordering::Relaxed) == 0 {
+                    return true;
+                }
+
+                assert_eq!(cleanup.status().phase, StatsImportPhase::Paused);
+                assert_eq!(cleanup.delete_files_before(i64::MAX).unwrap(), 1);
+                false
+            }),
+            || {},
+        );
+
+        assert!(run_pass(&service, &paused_host, PassScope::All));
+        assert!(!folder.join("a.ibt").exists());
+        assert_eq!(service.recent_sessions(10).unwrap().len(), 1);
+        assert_eq!(service.status().broken, 0);
 
         fs::remove_dir_all(folder).unwrap();
     }
