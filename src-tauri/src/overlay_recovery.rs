@@ -1,11 +1,8 @@
 use mt_model::contract::windows::OVERLAY_LABEL_PREFIX;
 use std::time::{Duration, Instant};
 use tauri::{plugin::TauriPlugin, Wry};
-use webview2_com::{
-    Microsoft::Web::WebView2::Win32::{
-        COREWEBVIEW2_PROCESS_FAILED_KIND, COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED,
-    },
-    ProcessFailedEventHandler,
+use webview2_com::Microsoft::Web::WebView2::Win32::{
+    COREWEBVIEW2_PROCESS_FAILED_KIND, COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED,
 };
 
 const RELOAD_COOLDOWN: Duration = Duration::from_secs(60);
@@ -19,29 +16,15 @@ pub fn plugin() -> TauriPlugin<Wry> {
             }
 
             if let Err(error) = view.with_webview(move |platform| {
-                // SAFETY: with_webview supplies a live controller on its UI thread.
-                let result = unsafe { platform.controller().CoreWebView2() }.and_then(|core| {
-                    let mut last_reload = None;
-                    let name = label.clone();
-                    let handler =
-                        ProcessFailedEventHandler::create(Box::new(move |sender, args| {
-                            let (Some(sender), Some(args)) = (sender, args) else {
-                                return Ok(());
-                            };
-                            let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
-                            // SAFETY: the event args are live and kind is writable for this call.
-                            unsafe { args.ProcessFailedKind(&mut kind)? };
-                            log::warn!("{name}: WebView2 process failure {kind:?}");
-                            if should_reload(kind, &mut last_reload, Instant::now()) {
-                                // SAFETY: WebView2 passes its live sender on the owning thread.
-                                if let Err(error) = unsafe { sender.Reload() } {
-                                    log::error!("{name}: overlay reload failed: {error}");
-                                }
-                            }
-                            Ok(())
-                        }));
-                    // SAFETY: WebView2 retains the handler and writes the token synchronously.
-                    unsafe { core.add_ProcessFailed(&handler, &mut 0) }
+                let mut last_reload = None;
+                let name = label.clone();
+                let result = adapter::WebView::on_process_failed(&platform, move |sender, kind| {
+                    log::warn!("{name}: WebView2 process failure {kind:?}");
+                    if should_reload(kind, &mut last_reload, Instant::now()) {
+                        if let Err(error) = sender.reload() {
+                            log::error!("{name}: overlay reload failed: {error}");
+                        }
+                    }
                 });
                 if let Err(error) = result {
                     log::error!("{label}: cannot register overlay recovery: {error}");
@@ -65,6 +48,43 @@ fn should_reload(
     }
     *last = Some(now);
     true
+}
+
+mod adapter {
+    use tauri::webview::PlatformWebview;
+    use webview2_com::{
+        Microsoft::Web::WebView2::Win32::{ICoreWebView2, COREWEBVIEW2_PROCESS_FAILED_KIND},
+        ProcessFailedEventHandler,
+    };
+    use windows::core::Result;
+
+    pub(super) struct WebView(ICoreWebView2);
+
+    impl WebView {
+        pub(super) fn on_process_failed(
+            platform: &PlatformWebview,
+            mut callback: impl FnMut(&Self, COREWEBVIEW2_PROCESS_FAILED_KIND) + 'static,
+        ) -> Result<()> {
+            // SAFETY: with_webview supplies a live controller on its UI thread.
+            let core = unsafe { platform.controller().CoreWebView2()? };
+            let handler = ProcessFailedEventHandler::create(Box::new(move |sender, args| {
+                if let (Some(sender), Some(args)) = (sender, args) {
+                    let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
+                    // SAFETY: the event args are live and kind is writable for this call.
+                    unsafe { args.ProcessFailedKind(&mut kind)? };
+                    callback(&Self(sender), kind);
+                }
+                Ok(())
+            }));
+            // SAFETY: WebView2 retains the handler and writes the token synchronously.
+            unsafe { core.add_ProcessFailed(&handler, &mut 0) }
+        }
+
+        pub(super) fn reload(&self) -> Result<()> {
+            // SAFETY: the callback borrows the live sender on its owning UI thread.
+            unsafe { self.0.Reload() }
+        }
+    }
 }
 
 #[cfg(test)]
