@@ -759,6 +759,21 @@
     }
   },
   "dataPage": {
+    "telemetryStorage": {
+      "title": "Almacenamiento de telemetría",
+      "databaseSize": "Tamaño de la base de datos: aprox. {{size}} MiB",
+      "beforeDate": "Antes de la fecha (sin incluirla)",
+      "clearDatabase": "Limpiar la base de datos",
+      "clearDatabaseDesc": "Elimina los análisis de vueltas y los reglajes guardados anteriores a la fecha seleccionada. Se conservan las estadísticas de las sesiones y los archivos .ibt.",
+      "clearDatabaseConfirm": "¿Eliminar los análisis de vueltas y los reglajes anteriores al {{date}}? Para consultar los gráficos y los reglajes se necesitarán los archivos .ibt originales.",
+      "databaseCleared": "Base de datos de telemetría limpiada",
+      "filesTitle": "Archivos de telemetría en disco",
+      "deleteFiles": "Eliminar archivos .ibt",
+      "deleteFilesDesc": "Elimina de la carpeta actual los archivos .ibt ya importados anteriores a la fecha seleccionada. Se conserva la base de datos.",
+      "deleteFilesConfirm": "¿Eliminar definitivamente de la carpeta actual los archivos .ibt importados anteriores al {{date}}?",
+      "filesDeleted": "Archivos eliminados: {{count}}",
+      "reimportNote": "Al volver a importar los archivos .ibt que quedan en la carpeta, se recuperan los análisis de vueltas y los reglajes eliminados de la base de datos."
+    },
     "statistics": {
       "subtitle": "leídas de los archivos de telemetría del juego",
       "folderTitle": "Carpeta de telemetría",

@@ -755,6 +755,21 @@
     }
   },
   "dataPage": {
+    "telemetryStorage": {
+      "title": "遥测数据存储",
+      "databaseSize": "数据库大小：约 {{size}} MiB",
+      "beforeDate": "指定日期之前（不含当天）",
+      "clearDatabase": "清理数据库",
+      "clearDatabaseDesc": "移除所选日期之前保存的单圈分析数据和车辆调校设置。保留场次统计数据和 .ibt 文件。",
+      "clearDatabaseConfirm": "要移除 {{date}} 之前的单圈分析数据和车辆调校设置吗？之后需要原始 .ibt 文件才能查看图表和调校设置。",
+      "databaseCleared": "遥测数据库已清理",
+      "filesTitle": "磁盘上的遥测文件",
+      "deleteFiles": "删除 .ibt 文件",
+      "deleteFilesDesc": "删除当前文件夹中所选日期之前已导入的 .ibt 文件。保留数据库。",
+      "deleteFilesConfirm": "要永久删除当前文件夹中 {{date}} 之前已导入的 .ibt 文件吗？",
+      "filesDeleted": "已删除 {{count}} 个文件",
+      "reimportNote": "重新导入文件夹中保留的 .ibt 文件，即可恢复从数据库中移除的单圈分析数据和车辆调校设置。"
+    },
     "statistics": {
       "subtitle": "读取自游戏的遥测文件",
       "folderTitle": "遥测文件夹",

@@ -759,6 +759,21 @@
     "dragToolbar": "Faire glisser la barre d’outils"
   },
   "dataPage": {
+    "telemetryStorage": {
+      "title": "Stockage de la télémétrie",
+      "databaseSize": "Taille de la base de données : environ {{size}} Mio",
+      "beforeDate": "Avant la date (jour indiqué exclu)",
+      "clearDatabase": "Nettoyer la base de données",
+      "clearDatabaseDesc": "Supprime les analyses de tours et les réglages enregistrés antérieurs à la date sélectionnée. Les statistiques des sessions et les fichiers .ibt sont conservés.",
+      "clearDatabaseConfirm": "Supprimer les analyses de tours et les réglages antérieurs au {{date}} ? Les fichiers .ibt d’origine seront nécessaires pour consulter les graphiques et les réglages.",
+      "databaseCleared": "Base de données de télémétrie nettoyée",
+      "filesTitle": "Fichiers de télémétrie sur le disque",
+      "deleteFiles": "Supprimer les fichiers .ibt",
+      "deleteFilesDesc": "Supprime du dossier actuel les fichiers .ibt déjà importés antérieurs à la date sélectionnée. La base de données est conservée.",
+      "deleteFilesConfirm": "Supprimer définitivement du dossier actuel les fichiers .ibt importés antérieurs au {{date}} ?",
+      "filesDeleted": "Fichiers supprimés : {{count}}",
+      "reimportNote": "La réimportation des fichiers .ibt encore présents dans le dossier restaure les analyses de tours et les réglages supprimés de la base de données."
+    },
     "statistics": {
       "subtitle": "lues depuis les fichiers télémétriques du jeu",
       "folderTitle": "Dossier télémétrique",
