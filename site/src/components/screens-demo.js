@@ -31,6 +31,7 @@
     const captions = Array.from(caption.querySelectorAll('[data-caption]'));
     const shot = scene.querySelector('.screens-scene-shot');
     let active = null;
+    let crop;
     let fullShotRequested = false;
 
     const loadFullShot = () => {
@@ -56,8 +57,8 @@
     };
 
     // data-zoom is the screen's box in percent of the picture: x y w h.
-    const frame = (spot) => {
-      const [left, top, width, height] = spot.dataset.zoom
+    const frame = () => {
+      const [left, top, width, height] = crop
         .split(/\s+/)
         .map((value) => Number(value) / 100);
       const sceneWidth = scene.offsetWidth;
@@ -75,10 +76,13 @@
       scene.style.transform = `translate(${shiftX}px, ${shiftY}px) scale(${scale})`;
     };
 
-    const zoomIn = (spot) => {
+    const zoomIn = (spot, region = spot.dataset.zoom) => {
+      crop = region;
+      active?.setAttribute('aria-pressed', 'false');
+      spot.setAttribute('aria-pressed', 'true');
       active = spot;
       loadFullShot();
-      frame(spot);
+      frame();
       scene.classList.add(ZOOMED_CLASS);
       captions.forEach((entry) => {
         entry.hidden = entry.dataset.caption !== spot.dataset.device;
@@ -93,6 +97,7 @@
 
       const spot = active;
 
+      active.setAttribute('aria-pressed', 'false');
       active = null;
       scene.style.transform = '';
       scene.classList.remove(ZOOMED_CLASS);
@@ -100,10 +105,42 @@
       spot.focus({ preventScroll: true });
     };
 
-    scene.querySelectorAll('[data-device]').forEach((spot) => {
+    const addTarget = (spot, bounds, region = spot.dataset.zoom) => {
+      const [left, top, width, height] = bounds.split(' ');
+      const target = document.createElement('button');
+      target.type = 'button';
+      target.className = 'screen-target';
+      target.setAttribute('aria-label', spot.textContent.trim());
+      target.style.left = left + '%';
+      target.style.top = top + '%';
+      target.style.width = width + '%';
+      target.style.height = height + '%';
+      target.addEventListener('click', (event) => {
+        event.stopPropagation();
+        zoomIn(spot, region);
+        caption
+          .querySelector('[data-screens-back]')
+          .focus({ preventScroll: true });
+      });
+      scene.append(target);
+    };
+
+    document.querySelectorAll('[data-device]').forEach((spot) => {
+      if (spot.dataset.device === 'triple') {
+        addTarget(spot, '2 25 33 21', '0 16 36 40');
+        addTarget(spot, spot.dataset.zoom);
+        addTarget(spot, '72 29 26 23', '71 19 29 49');
+      } else {
+        addTarget(spot, spot.dataset.zoom);
+      }
+
       spot.addEventListener('click', (event) => {
         event.stopPropagation();
-        zoomIn(spot);
+        if (active === spot) {
+          zoomOut();
+        } else {
+          zoomIn(spot);
+        }
       });
     });
 
@@ -120,7 +157,7 @@
 
     window.addEventListener('resize', () => {
       if (active) {
-        frame(active);
+        frame();
       }
     });
   };

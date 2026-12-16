@@ -52,3 +52,5 @@ The website is available in English, Russian, Spanish, Chinese (Simplified), Ger
 - [README — full widget reference](https://github.com/mvoof/Marble-Trace/blob/main/README.md)
 - [Releases and changelog](https://github.com/mvoof/Marble-Trace/releases)
 - [Website](https://marbletrace.com/)
+
+- [33 iRacing widgets](https://marbletrace.com/#widgets)

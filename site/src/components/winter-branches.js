@@ -1,4 +1,4 @@
-import { createGarlandRenderer } from '../../../src/app/windows/main/AppHeader/header-garland.js';
+import { createGarlandRenderer } from './header-garland.js';
 
 const MIN_LAYOUT_HEIGHT = 80;
 export const mountWinterBranches = ({ animate, speed, options }) => {

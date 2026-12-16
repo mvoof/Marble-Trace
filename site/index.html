@@ -256,23 +256,6 @@
     />
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
 
-    <!-- Typography: Exo 2 and Barlow Condensed, served with the site
-         (src/styles/fonts.css). The two faces the first screen paints with
-         are fetched straight away rather than after the stylesheet. -->
-    <link
-      rel="preload"
-      href="assets/fonts/exo-2-normal-400-900-latin.woff2"
-      as="font"
-      type="font/woff2"
-      crossorigin
-    />
-    <link
-      rel="preload"
-      href="assets/fonts/barlow-condensed-italic-900-latin.woff2"
-      as="font"
-      type="font/woff2"
-      crossorigin
-    />
     <link rel="stylesheet" href="src/styles/fonts.css" />
 
     <!-- Stylesheets -->
@@ -282,6 +265,7 @@
     <link rel="stylesheet" href="src/styles/main.css" />
     <link rel="stylesheet" href="src/styles/widget-gallery.css" />
     <link rel="stylesheet" href="src/styles/hotspots.css" />
+    <link rel="stylesheet" href="src/styles/showcase.css" />
   </head>
   <body
     data-edit-note="Edit mode · drag any framed block · "
@@ -307,6 +291,7 @@
           <a href="#widgets" class="nav-link">Widgets</a>
           <a href="#screens" class="nav-link">Screens</a>
           <a href="#layouts" class="nav-link">Layouts</a>
+          <a href="#analysis" class="nav-link">Lap analysis</a>
           <a href="#crew" class="nav-link">Crew</a>
           <a href="#performance" class="nav-link">Performance</a>
           <a href="#faq" class="nav-link">FAQ</a>
@@ -494,6 +479,10 @@
             <use href="assets/icons/sprite.svg#icon-chevron-right" />
           </svg>
         </a>
+        <a href="#analysis" class="drawer-nav-link">
+          <span>Lap analysis</span>
+          <svg aria-hidden="true"><use href="assets/icons/sprite.svg#icon-chevron-right" /></svg>
+        </a>
         <a href="#crew" class="drawer-nav-link">
           <span>Crew</span>
           <svg aria-hidden="true">
@@ -636,11 +625,7 @@
       <!-- Hero Section (Matches Screenshot 2026-09-11 202506.png and Screenshot 195640.png) -->
       <section class="hero-block" id="hero" aria-labelledby="hero-heading">
         <div class="hero-stage">
-          <!-- Hero Visual — one uncut photograph, held inside the container so it
-           never runs past the page gutters while still filling the block height.
-           The "cuts" are diagonal washes: the picture dissolves into the page
-           ground along a slanted axis on the left, and a second, near-vertical
-           slanted cut peels a light strip off the right edge for the scroll cue. -->
+          <!-- The game and widget remain separate so each can scale independently. -->
 
           <div class="hero-visual">
             <img
@@ -651,13 +636,7 @@
               decoding="async"
             />
 
-            <!-- Widget crops scale and move with the hero frame as its width
-                 changes, keeping their relative layout intact. -->
-            <div
-              class="hero-overlay"
-              role="img"
-              aria-label="Marble Trace widgets over the iRacing cockpit: standings, lap log, relative, track map, fuel, weather, radar and the race dash"
-            >
+            <div class="race-overlay" role="img" aria-label="Full overlay">
               <img
                 class="hero-overlay-widget hero-overlay-standings"
                 src="hero-widgets/standings.png"
@@ -710,32 +689,14 @@
               />
             </div>
 
-            <p class="hero-overlay-toast" aria-hidden="true">
-              <span class="hero-overlay-dot"></span>Overlay on
-            </p>
-
-            <!-- Frosted glass with a windscreen glare: the copy side, where the
-                 picture blurs out under the text instead of washing to white -->
-            <div class="hero-fade-left"></div>
-
-            <!-- Near-vertical slanted cut taking a strip off the right edge -->
-          </div>
-
-          <div class="hero-container">
-            <!-- Content Column (Left) -->
-            <div class="hero-content">
+            <div class="hero-message">
               <h1 id="hero-heading" class="hero-kicker">
                 Free open-source iRacing overlay
               </h1>
 
               <p class="hero-heading">
-                YOUR RACE.<br />
-                YOUR DATA.
-              </p>
-
-              <p class="lede hero-subtitle">
-                A free, transparent overlay for iRacing that never blocks your
-                view. A tiny Rust core reads telemetry straight from the sim.
+                YOUR RACE<br />
+                YOUR DATA
               </p>
 
               <!-- Buttons Group -->
@@ -778,15 +739,9 @@
                   <span class="star-gold" aria-hidden="true">★</span>
                 </a>
               </div>
-
-              <!-- Feature Badges -->
-              <div class="hero-badges">
-                <span class="badge-pill"
-                  >Free forever · GPL-3.0 licensed · Windows · iRacing</span
-                >
-              </div>
             </div>
           </div>
+          <p class="hero-license">Free forever · GPL-3.0 licensed · Windows · iRacing</p>
         </div>
 
         <!-- The four reasons, moved here from section 01: the first screen
@@ -888,7 +843,6 @@
               </h2>
             </div>
 
-            <p class="chapter-kicker gallery-kicker">Widget system</p>
           </div>
         </div>
 
@@ -911,7 +865,66 @@
              copies and its size, and the stage takes both from there. Without
              JavaScript the strip is still every widget, and the catalogue
              below says what each one does. -->
+        <dialog class="cockpit" aria-labelledby="cockpit-heading">
+          <div class="cockpit-toolbar">
+            <h3 id="cockpit-heading">Widgets</h3>
+            <label><span>Scale</span><input type="range" min="50" max="175" value="100" step="5" /><output translate="no">100%</output></label>
+            <button type="button" aria-label="Close the screenshot" data-exit-cockpit>&times;</button>
+          </div>
+          <div class="cockpit-frame">
+            <img class="cockpit-background" src="assets/why/hero-cockpit.webp" alt="" loading="lazy" />
+            <button type="button" class="cockpit-widget" aria-label="Drag to reposition">
+              <img alt="" draggable="false" />
+            </button>
+          </div>
+          <p>Drag to reposition</p>
+        </dialog>
         <div class="wg">
+          <div class="container">
+            <div class="wg-tabs" role="group" aria-label="Widget groups">
+              <button
+                type="button"
+                class="wg-tab is-active"
+                aria-pressed="true"
+                data-group-tab="performance"
+              >
+                Race &amp; Performance
+              </button>
+              <button
+                type="button"
+                class="wg-tab"
+                aria-pressed="false"
+                data-group-tab="timing"
+              >
+                Timing &amp; Standings
+              </button>
+              <button
+                type="button"
+                class="wg-tab"
+                aria-pressed="false"
+                data-group-tab="awareness"
+              >
+                Awareness
+              </button>
+              <button
+                type="button"
+                class="wg-tab"
+                aria-pressed="false"
+                data-group-tab="session"
+              >
+                Car &amp; Session
+              </button>
+              <button
+                type="button"
+                class="wg-tab"
+                aria-pressed="false"
+                data-group-tab="streaming"
+              >
+                Streaming
+              </button>
+            </div>
+
+          </div>
           <div class="wg-stage">
             <div class="wg-scene">
               <figure class="wg-figure">
@@ -2573,6 +2586,7 @@
                 </div>
               </div>
 
+              <button type="button" class="try-widget" data-try-widget hidden>Try in cockpit</button>
               <div class="wg-nav">
                 <button
                   type="button"
@@ -2599,49 +2613,6 @@
           </div>
 
           <div class="container wg-browser">
-            <div class="wg-tabs" role="group" aria-label="Widget groups">
-              <button
-                type="button"
-                class="wg-tab is-active"
-                aria-pressed="true"
-                data-group-tab="performance"
-              >
-                Race &amp; Performance
-              </button>
-              <button
-                type="button"
-                class="wg-tab"
-                aria-pressed="false"
-                data-group-tab="timing"
-              >
-                Timing &amp; Standings
-              </button>
-              <button
-                type="button"
-                class="wg-tab"
-                aria-pressed="false"
-                data-group-tab="awareness"
-              >
-                Awareness
-              </button>
-              <button
-                type="button"
-                class="wg-tab"
-                aria-pressed="false"
-                data-group-tab="session"
-              >
-                Car &amp; Session
-              </button>
-              <button
-                type="button"
-                class="wg-tab"
-                aria-pressed="false"
-                data-group-tab="streaming"
-              >
-                Streaming
-              </button>
-            </div>
-
             <ul class="wg-strip" aria-label="Widgets">
               <li data-wg-group="performance">
                 <button
@@ -3387,84 +3358,84 @@
                 <h4 class="catalog-group-title">Race &amp; Performance</h4>
                 <dl class="catalog-list">
                   <div class="catalog-item">
-                    <dt>Race Dash</dt>
+                    <dt><a href="#widgets/race-dash">Race Dash</a></dt>
                     <dd id="gw-desc-race-dash">
                       Speed, gear, RPM, position and lap in one strip &mdash;
                       the one widget that never leaves the screen.
                     </dd>
                   </div>
                   <div class="catalog-item">
-                    <dt>Pit Line</dt>
+                    <dt><a href="#widgets/pit-line">Pit Line</a></dt>
                     <dd id="gw-desc-pit-line">
                       Pit limiter, pit-lane speed and the metres left to your
                       box, sized to be read while you watch the mirrors.
                     </dd>
                   </div>
                   <div class="catalog-item">
-                    <dt>RPM Lights</dt>
+                    <dt><a href="#widgets/rpm-lights">RPM Lights</a></dt>
                     <dd id="gw-desc-rpm-lights">
                       A shift light bar you read at the edge of vision, with
                       your own colours and shift point.
                     </dd>
                   </div>
                   <div class="catalog-item">
-                    <dt>Engine Panel</dt>
+                    <dt><a href="#widgets/engine">Engine Panel</a></dt>
                     <dd id="gw-desc-engine">
                       Water, oil, fuel pressure and voltage under one glance, so
                       a failing engine is not a surprise.
                     </dd>
                   </div>
                   <div class="catalog-item">
-                    <dt>Battery</dt>
+                    <dt><a href="#widgets/battery">Battery</a></dt>
                     <dd id="gw-desc-battery">
                       Hybrid charge, what the MGU-K is doing with it, and the
                       energy spent on the lap.
                     </dd>
                   </div>
                   <div class="catalog-item">
-                    <dt>DRS</dt>
+                    <dt><a href="#widgets/drs">DRS</a></dt>
                     <dd id="gw-desc-drs">
                       Armed past the detection point, ready inside the zone,
                       open &mdash; the drag reduction system at a glance.
                     </dd>
                   </div>
                   <div class="catalog-item">
-                    <dt>ABS</dt>
+                    <dt><a href="#widgets/abs">ABS</a></dt>
                     <dd id="gw-desc-abs">
                       The in-car ABS setting, with a badge that lights while ABS
                       is working.
                     </dd>
                   </div>
                   <div class="catalog-item">
-                    <dt>Safe Rejoin</dt>
+                    <dt><a href="#widgets/safe-rejoin">Safe Rejoin</a></dt>
                     <dd id="gw-desc-safe-rejoin">
                       HOLD or CLEAR after a spin or off-track, with a timer for
                       the wait or the remaining window to start rejoining.
                     </dd>
                   </div>
                   <div class="catalog-item">
-                    <dt>Input Trace</dt>
+                    <dt><a href="#widgets/input-trace">Input Trace</a></dt>
                     <dd id="gw-desc-input-trace">
                       Throttle, brake and steering as a rolling trace &mdash;
                       see your own hands and feet on the lap.
                     </dd>
                   </div>
                   <div class="catalog-item">
-                    <dt>G-Meter</dt>
+                    <dt><a href="#widgets/g-metr">G-Meter</a></dt>
                     <dd id="gw-desc-g-metr">
                       Lateral and longitudinal load live, with the peaks of the
                       lap held beside them.
                     </dd>
                   </div>
                   <div class="catalog-item">
-                    <dt>Coach</dt>
+                    <dt><a href="#widgets/coach">Coach</a></dt>
                     <dd id="gw-desc-coach">
                       Brake and traction guidance against your reference lap,
                       while you are still in the corner.
                     </dd>
                   </div>
                   <div class="catalog-item">
-                    <dt>Invisible Dash</dt>
+                    <dt><a href="#widgets/invisible-dash">Invisible Dash</a></dt>
                     <dd id="gw-desc-invisible-dash">
                       The numbers with no panel under them at all &mdash; speed,
                       gear and position straight on the track.
@@ -3476,49 +3447,49 @@
                 <h4 class="catalog-group-title">Timing &amp; Standings</h4>
                 <dl class="catalog-list">
                   <div class="catalog-item">
-                    <dt>Standings</dt>
+                    <dt><a href="#widgets/standings">Standings</a></dt>
                     <dd id="gw-desc-standings">
                       The multi-class order with gaps, class badges, pit state,
                       licence and tyre stint age.
                     </dd>
                   </div>
                   <div class="catalog-item">
-                    <dt>Relative</dt>
+                    <dt><a href="#widgets/relative">Relative</a></dt>
                     <dd id="gw-desc-relative">
                       Who is actually near you on track, ahead and behind,
                       whatever lap they are on.
                     </dd>
                   </div>
                   <div class="catalog-item">
-                    <dt>Relative Map</dt>
+                    <dt><a href="#widgets/relative-map">Relative Map</a></dt>
                     <dd id="gw-desc-relative-map">
                       The same field laid out along the track, so you read the
                       gaps as distance.
                     </dd>
                   </div>
                   <div class="catalog-item">
-                    <dt>Delta</dt>
+                    <dt><a href="#widgets/delta">Delta</a></dt>
                     <dd id="gw-desc-delta">
                       Live delta to your best lap or to the session best, with
                       the trace of how you got there.
                     </dd>
                   </div>
                   <div class="catalog-item">
-                    <dt>Sector Matrix</dt>
+                    <dt><a href="#widgets/sector-matrix">Sector Matrix</a></dt>
                     <dd id="gw-desc-sector-matrix">
                       Every sector of every lap side by side &mdash; where the
                       lap was won and where it leaked.
                     </dd>
                   </div>
                   <div class="catalog-item">
-                    <dt>Lap Log</dt>
+                    <dt><a href="#widgets/lap-log">Lap Log</a></dt>
                     <dd id="gw-desc-lap-log">
                       Your stint lap by lap, the best one marked, invalid laps
                       called out.
                     </dd>
                   </div>
                   <div class="catalog-item">
-                    <dt>Timer</dt>
+                    <dt><a href="#widgets/timer">Timer</a></dt>
                     <dd id="gw-desc-timer">
                       Session clock, stint countdown and the time left before
                       you have to box.
@@ -3530,63 +3501,63 @@
                 <h4 class="catalog-group-title">Awareness</h4>
                 <dl class="catalog-list">
                   <div class="catalog-item">
-                    <dt>Track Map</dt>
+                    <dt><a href="#widgets/map">Track Map</a></dt>
                     <dd id="gw-desc-map">
                       Live track position and layout, every car on it, your own
                       class picked out.
                     </dd>
                   </div>
                   <div class="catalog-item">
-                    <dt>Proximity Radar</dt>
+                    <dt><a href="#widgets/proximity-radar">Proximity Radar</a></dt>
                     <dd id="gw-desc-proximity-radar">
                       360&deg; cover for the blind spots, with the real distance
                       to the car beside you.
                     </dd>
                   </div>
                   <div class="catalog-item">
-                    <dt>Radar Bar</dt>
+                    <dt><a href="#widgets/radar-bar">Radar Bar</a></dt>
                     <dd id="gw-desc-radar-bar">
                       The same warning as two flat bars down the edges of the
                       screen, out of the driving view.
                     </dd>
                   </div>
                   <div class="catalog-item">
-                    <dt>Radio</dt>
+                    <dt><a href="#widgets/radio">Radio</a></dt>
                     <dd id="gw-desc-radio">
                       Who is on the radio right now: the car number in its class
                       colour, the driver and the channel they are talking on.
                     </dd>
                   </div>
                   <div class="catalog-item">
-                    <dt>Crew Radio</dt>
+                    <dt><a href="#widgets/crew-radio">Crew Radio</a></dt>
                     <dd id="gw-desc-crew-radio">
                       The voice engineer on the radio: what you asked, the reply,
                       and a ✓ or ✗ beside a pit command.
                     </dd>
                   </div>
                   <div class="catalog-item">
-                    <dt>Close Battle</dt>
+                    <dt><a href="#widgets/close-battle">Close Battle</a></dt>
                     <dd id="gw-desc-close-battle">
                       The cars actually fighting you, on a vertical distance
                       axis: ahead goes up, behind goes down.
                     </dd>
                   </div>
                   <div class="catalog-item">
-                    <dt>Wheel to Wheel</dt>
+                    <dt><a href="#widgets/wheel-to-wheel">Wheel to Wheel</a></dt>
                     <dd id="gw-desc-wheel-to-wheel">
                       You and your nearest rival side by side: number, position,
                       speed and the gap between you.
                     </dd>
                   </div>
                   <div class="catalog-item">
-                    <dt>Flat Flags</dt>
+                    <dt><a href="#widgets/flat-flag">Flat Flags</a></dt>
                     <dd id="gw-desc-flat-flag">
                       Every flag state as an icon row with a colour band &mdash;
                       unmistakable at a glance, in any light.
                     </dd>
                   </div>
                   <div class="catalog-item">
-                    <dt>LED Flags</dt>
+                    <dt><a href="#widgets/led-flag-dual">LED Flags</a></dt>
                     <dd id="gw-desc-led-flag-dual">
                       Flags as light panels either side of the screen, seen
                       without looking at them.
@@ -3598,28 +3569,28 @@
                 <h4 class="catalog-group-title">Car &amp; Session</h4>
                 <dl class="catalog-list">
                   <div class="catalog-item">
-                    <dt>Pit Service</dt>
+                    <dt><a href="#widgets/pit-service">Pit Service</a></dt>
                     <dd id="gw-desc-pit-stop">
                       Fuel, tyre sets, pressures and repairs &mdash; the whole
                       stop laid out before you commit to it.
                     </dd>
                   </div>
                   <div class="catalog-item">
-                    <dt>Fuel</dt>
+                    <dt><a href="#widgets/fuel">Fuel</a></dt>
                     <dd id="gw-desc-fuel">
                       Per-lap burn, laps left in the tank, and exactly what to
                       add to reach the flag.
                     </dd>
                   </div>
                   <div class="catalog-item">
-                    <dt>Weather</dt>
+                    <dt><a href="#widgets/weather">Weather</a></dt>
                     <dd id="gw-desc-weather">
                       Air and track temperature, humidity, wind, and how the
                       session is turning.
                     </dd>
                   </div>
                   <div class="catalog-item">
-                    <dt>Incident Tracker</dt>
+                    <dt><a href="#widgets/incident-tracker">Incident Tracker</a></dt>
                     <dd id="gw-desc-incident-tracker">
                       Incidents against the limit, the next penalty, and an
                       estimate of your Safety Rating at the flag.
@@ -3631,7 +3602,7 @@
                 <h4 class="catalog-group-title">Streaming</h4>
                 <dl class="catalog-list">
                   <div class="catalog-item">
-                    <dt>Stream Chat</dt>
+                    <dt><a href="#widgets/stream-chat">Stream Chat</a></dt>
                     <dd id="gw-desc-stream-chat">
                       Your chat on the overlay instead of on a second screen
                       &mdash; never on the wheel.
@@ -3837,35 +3808,18 @@
               <p class="screens-hint">
                 Pick a screen on the rig to look closer
               </p>
-            </div>
-          </div>
-
-          <!-- The rig as one picture, every screen marked by a pulsing node.
-               The widgets are composed onto the screens in the picture
-               itself. A click dollies the camera into that same picture -
-               the close-up is the preview, only nearer. -->
-          <div class="screens-stage" data-screens-stage>
-            <div class="screens-scene" data-screens-scene>
-              <img
-                class="screens-scene-shot"
-                src="assets/screens/rig.webp"
-                alt="A sim racing rig with iRacing overlay widgets on a triple monitor, a monitor above it, a tablet and a phone"
-                decoding="async"
-              />
-
+              <div class="device-picker">
               <button
                 type="button"
-                class="screens-spot"
-                style="--x: 53%; --y: 30%"
+                class="device-choice" aria-pressed="false"
                 data-device="triple"
-                data-zoom="0 16 100 52"
+                data-zoom="35 16 37 31"
               >
                 <span>Triple monitors</span>
               </button>
               <button
                 type="button"
-                class="screens-spot"
-                style="--x: 53%; --y: 8%"
+                class="device-choice" aria-pressed="false"
                 data-device="top"
                 data-zoom="40 0 26 18"
               >
@@ -3873,8 +3827,7 @@
               </button>
               <button
                 type="button"
-                class="screens-spot"
-                style="--x: 33%; --y: 52%"
+                class="device-choice" aria-pressed="false"
                 data-device="phone"
                 data-zoom="29.5 46 7 13.5"
               >
@@ -3882,15 +3835,13 @@
               </button>
               <button
                 type="button"
-                class="screens-spot"
-                style="--x: 69.5%; --y: 56%"
+                class="device-choice" aria-pressed="false"
                 data-device="tablet"
                 data-zoom="61.5 47.5 16 16"
               >
                 <span>Tablet</span>
               </button>
-            </div>
-
+              </div>
             <div class="screens-caption" data-screens-caption hidden>
               <button type="button" class="screens-back" data-screens-back>
                 <svg aria-hidden="true">
@@ -3928,6 +3879,21 @@
                 </p>
               </div>
             </div>
+            </div>
+          </div>
+
+          <!-- Device buttons move the camera over the rig. -->
+          <div class="screens-stage" data-screens-stage>
+            <div class="screens-scene" data-screens-scene>
+              <img
+                class="screens-scene-shot" loading="lazy"
+                src="assets/screens/rig.webp"
+                alt="A sim racing rig with iRacing overlay widgets on a triple monitor, a monitor above it, a tablet and a phone"
+                decoding="async"
+              />
+
+            </div>
+
           </div>
 
           <!-- How a screen is opened, then where the data goes: three steps,
@@ -4137,9 +4103,9 @@
             </h2>
 
             <p class="feature-desc">
-              Which widgets, where, on which monitor. Give a session, a car
-              class or a single car its own layout and the overlay switches on
-              its own: the most specific one wins.
+              Arrange widgets across all monitors on one canvas with live data.
+              The overlay switches layouts automatically by session, car class
+              or car. The most specific rule wins.
             </p>
 
             <div
@@ -4223,7 +4189,7 @@
                    sit outside it, so their notes can run past the edge. -->
               <div class="layout-frame">
               <img
-                sizes="(max-width: 1024px) 92vw, 56vw"
+                sizes="(max-width: 760px) 100vw, 2560px"
                 class="layout-shot"
                 data-shot="garage"
                 src="assets/layouts/garage.webp"
@@ -4232,7 +4198,7 @@
                 decoding="async"
               />
               <img
-                sizes="(max-width: 1024px) 92vw, 56vw"
+                sizes="(max-width: 760px) 100vw, 2560px"
                 class="layout-shot"
                 data-shot="open-wheel-practice"
                 src="assets/layouts/open-wheel-practice.webp"
@@ -4241,7 +4207,7 @@
                 decoding="async"
               />
               <img
-                sizes="(max-width: 1024px) 92vw, 56vw"
+                sizes="(max-width: 760px) 100vw, 2560px"
                 class="layout-shot"
                 data-shot="open-wheel-qualify"
                 src="assets/layouts/open-wheel-qualify.webp"
@@ -4250,7 +4216,7 @@
                 decoding="async"
               />
               <img
-                sizes="(max-width: 1024px) 92vw, 56vw"
+                sizes="(max-width: 760px) 100vw, 2560px"
                 class="layout-shot is-active"
                 data-shot="open-wheel-race"
                 src="assets/layouts/open-wheel-race.webp"
@@ -4259,7 +4225,7 @@
                 decoding="async"
               />
               <img
-                sizes="(max-width: 1024px) 92vw, 56vw"
+                sizes="(max-width: 760px) 100vw, 2560px"
                 class="layout-shot"
                 data-shot="gt3-practice"
                 src="assets/layouts/gt3-practice.webp"
@@ -4268,7 +4234,7 @@
                 decoding="async"
               />
               <img
-                sizes="(max-width: 1024px) 92vw, 56vw"
+                sizes="(max-width: 760px) 100vw, 2560px"
                 class="layout-shot"
                 data-shot="gt3-qualify"
                 src="assets/layouts/gt3-qualify.webp"
@@ -4277,7 +4243,7 @@
                 decoding="async"
               />
               <img
-                sizes="(max-width: 1024px) 92vw, 56vw"
+                sizes="(max-width: 760px) 100vw, 2560px"
                 class="layout-shot"
                 data-shot="gt3-race"
                 src="assets/layouts/gt3-race.webp"
@@ -4286,7 +4252,7 @@
                 decoding="async"
               />
               <img
-                sizes="(max-width: 1024px) 92vw, 56vw"
+                sizes="(max-width: 760px) 100vw, 2560px"
                 class="layout-shot"
                 data-shot="any-practice"
                 src="assets/layouts/any-practice.webp"
@@ -4295,7 +4261,7 @@
                 decoding="async"
               />
               <img
-                sizes="(max-width: 1024px) 92vw, 56vw"
+                sizes="(max-width: 760px) 100vw, 2560px"
                 class="layout-shot"
                 data-shot="any-qualify"
                 src="assets/layouts/any-qualify.webp"
@@ -4304,7 +4270,7 @@
                 decoding="async"
               />
               <img
-                sizes="(max-width: 1024px) 92vw, 56vw"
+                sizes="(max-width: 760px) 100vw, 2560px"
                 class="layout-shot"
                 data-shot="any-race"
                 src="assets/layouts/any-race.webp"
@@ -4601,6 +4567,7 @@
             </div>
 
             <div class="layout-screen-foot">
+              <label class="widget-switch"><input type="checkbox" data-show-widgets /> Widgets</label>
               <p class="layout-screen-label" aria-hidden="true">
                 <span data-layout-class-part
                   ><span data-layout-class>Open-wheel</span> &middot;
@@ -4619,26 +4586,16 @@
             </div>
           </div>
         </div>
-
-        <ul class="container pill-list">
-          <li class="pill">By session, car class or car</li>
-          <li class="pill">Every monitor on one canvas</li>
-          <li class="pill">Browser screens too</li>
-          <li class="pill">Live data while you place</li>
-          <li class="pill">Snap grid</li>
-          <li class="pill">Undo and redo</li>
-          <li class="pill">Duplicate a layout</li>
-        </ul>
       </section>
 
       <!-- ---- Lap analysis ---------------------------------------------------
            The Analysis tab, as the other main-window blocks show their page:
            a crop of the real capture below the title bar, opening whole on a
-           click, with markers on what the tab does. The capture is the
+           click, with a guide to each area. The capture is the
            README's (docs/assets/screenshots/main/analysis.png). -->
       <section
         id="analysis"
-        class="feature feature-light analysis"
+        class="feature feature-dark analysis"
         aria-labelledby="analysis-heading"
       >
         <div class="container feature-grid">
@@ -4651,25 +4608,18 @@
             </h2>
 
             <p class="feature-desc">
-              Lay laps of a session over each other: the delta to your
-              reference lap, speed, pedals, gear and any channel the sim
-              records, under one cursor that runs on the track map too.
+              Compare laps and setups from the same session. Follow the delta
+              to your reference lap and any recorded channel on the charts and
+              track map with one cursor. Your analysis stays available after
+              you delete the .ibt file.
             </p>
-
-            <ul class="pill-list pill-list-inline">
-              <li class="pill">Delta to the reference</li>
-              <li class="pill">Any channel the sim records</li>
-              <li class="pill">Zoom on charts and map</li>
-              <li class="pill">The setup of each lap</li>
-              <li class="pill pill-lit">Kept after the .ibt is gone</li>
-            </ul>
           </div>
 
           <div class="feature-media analysis-media">
             <button
               class="shot-crop"
               type="button"
-              style="--x: 0; --y: 88; --w: 1600; --h: 882"
+              style="--x: 0; --y: 0; --w: 1600; --h: 970"
               data-zoom
               aria-label="Open the lap analysis screenshot"
             >
@@ -4681,88 +4631,38 @@
                 loading="lazy"
                 decoding="async"
               />
+              <span class="analysis-focus" aria-hidden="true" hidden></span>
             </button>
 
-            <div class="hotspots">
-              <button class="hotspot" type="button" style="--x: 3.5%; --y: 29%">
-                <span class="hotspot-note"><strong>Laps</strong>Any laps of the session, each in its colour. The star sets the reference for the delta.</span>
-              </button>
-              <button class="hotspot" type="button" style="--x: 11%; --y: 50%">
-                <span class="hotspot-note"><strong>Track map</strong>The cursor runs on the map too; zoom and drag it like the charts.</span>
-              </button>
-              <button class="hotspot" type="button" style="--x: 26%; --y: 15%">
-                <span class="hotspot-note"><strong>Any channel</strong>Speed, pedals, gear, steering, RPM, tyres, shocks: whatever the sim records.</span>
-              </button>
-              <button class="hotspot" type="button" style="--x: 58%; --y: 30%">
-                <span class="hotspot-note"><strong>One cursor</strong>Every chart and the map at the same metre of the lap, each lap’s value beside it.</span>
-              </button>
-              <button class="hotspot" type="button" style="--x: 9%; --y: 10%">
-                <span class="hotspot-note"><strong>Setup</strong>The garage setup each lap was driven with.</span>
-              </button>
+            <div class="analysis-guide">
+              <details name="analysis-guide">
+                <summary>Laps</summary>
+                <p>Any laps of the session, each in its colour. The star sets the reference for the delta.</p>
+              </details>
+              <details name="analysis-guide">
+                <summary>Track map</summary>
+                <p>The cursor runs on the map too; zoom and drag it like the charts.</p>
+              </details>
+              <details name="analysis-guide">
+                <summary>Any channel</summary>
+                <p>Speed, pedals, gear, steering, RPM, tyres, shocks: whatever the sim records.</p>
+              </details>
+              <details name="analysis-guide" open>
+                <summary>One cursor</summary>
+                <p>Every chart and the map at the same metre of the lap, each lap’s value beside it.</p>
+              </details>
+              <details name="analysis-guide">
+                <summary>Setup</summary>
+                <p>The garage setup each lap was driven with.</p>
+              </details>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- ---- Widget workbench ---------------------------------------------- -->
+      <!-- Controls -->
       <section
-        class="feature feature-light feature-flip"
-        aria-labelledby="workbench-heading"
-      >
-        <div class="container feature-grid">
-          <div class="feature-copy">
-            <p class="feature-kicker">Widget settings</p>
-
-            <h2 id="workbench-heading" class="feature-title">
-              Every widget,<br />
-              your way.
-            </h2>
-
-            <p class="feature-desc">
-              Each widget opens with a live preview beside its settings, on a scenario you pick. Switch
-              a column off and it is gone from the picture before you are back
-              in the car.
-            </p>
-
-            <ul class="pill-list pill-list-inline">
-              <li class="pill">Columns</li>
-              <li class="pill">Rows</li>
-              <li class="pill">View modes</li>
-              <li class="pill">Scale</li>
-              <li class="pill">Opacity</li>
-              <li class="pill">Background</li>
-              <li class="pill">Colours</li>
-              <li class="pill pill-lit">A copy for your stream</li>
-            </ul>
-          </div>
-
-          <div class="feature-media settings-media">
-            <button
-              class="shot-crop shot-workbench"
-              type="button"
-              style="--x: 260; --y: 145; --w: 1312; --h: 600"
-              data-zoom
-              aria-label="Open the widget settings screenshot"
-            >
-              <img
-                src="assets/control/widget-config.png"
-                alt="Standings open in the widget settings: a live preview of the table beside its column switches"
-                width="1600"
-                height="970"
-                loading="lazy"
-                decoding="async"
-              />
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <!-- ---- Controls ------------------------------------------------------
-           Hotkeys and devices together: one is what is bound, the other what
-           it is bound on. The two crops are the Application group of Input
-           bindings (F9, F8, F10 - the real defaults) and the Devices list. -->
-      <section
-        class="feature feature-dark feature-controls"
+        id="controls" class="feature feature-dark feature-controls"
         aria-labelledby="controls-heading"
       >
         <div class="container feature-grid">
@@ -4775,54 +4675,30 @@
             </h2>
 
             <p class="feature-desc">
-              Hide everything, cycle a view, send the pit order. Every action
-              goes on a key or a wheel button, in every layout, and stays bound
-              after a replug.
+              Bind actions to a keyboard, wheel, button box, joystick or
+              pedals. Hide the overlay, switch views or send a pit order.
+              Bindings work across layouts and survive reconnects.
             </p>
-
-            <ul class="pill-list pill-list-inline">
-              <li class="pill">Keyboard</li>
-              <li class="pill">Wheels</li>
-              <li class="pill">Button boxes</li>
-              <li class="pill">Joysticks</li>
-              <li class="pill">Pedals</li>
-            </ul>
           </div>
 
           <div class="feature-media controls-media">
-            <button
-              class="shot-crop shot-devices"
-              type="button"
-              style="--x: 1092; --y: 143; --w: 480; --h: 452"
-              data-zoom
-              aria-label="Open the devices screenshot"
-            >
-              <img
-                src="assets/control/devices.png"
-                alt="The devices page, listing connected wheels, button boxes, joysticks and pedals"
-                width="1600"
-                height="970"
-                loading="lazy"
-                decoding="async"
-              />
+            <div class="visibility-demo">
+              <img src="assets/why/hero-cockpit.webp" alt="" loading="lazy" />
+              <img src="assets/why/hero-overlay.png" alt="" loading="lazy" />
+            </div>
+            <button type="button" class="visibility-key" aria-pressed="true" hidden>
+              <kbd translate="no">F10</kbd> <span>Widgets</span>
             </button>
-
-            <button
-              class="shot-crop shot-bindings"
-              type="button"
-              style="--x: 261; --y: 255; --w: 800; --h: 205"
-              data-zoom
-              aria-label="Open the input bindings screenshot"
-            >
-              <img
-                src="assets/control/bindings.png"
-                alt="Input bindings: drag mode on F9, interact mode on F8, hide all widgets on F10, push to talk on a wheel button"
-                width="1600"
-                height="970"
-                loading="lazy"
-                decoding="async"
-              />
-            </button>
+            <div class="capture-links">
+              <button class="capture-link" type="button" data-zoom>
+                <img src="assets/control/devices.png" alt="The devices page, listing connected wheels, button boxes, joysticks and pedals" hidden loading="lazy" />
+                <span>Open the devices screenshot</span> &nearr;
+              </button>
+              <button class="capture-link" type="button" data-zoom>
+                <img src="assets/control/bindings.png" alt="Input bindings: drag mode on F9, interact mode on F8, hide all widgets on F10, push to talk on a wheel button" hidden loading="lazy" />
+                <span>Open the input bindings screenshot</span> &nearr;
+              </button>
+            </div>
           </div>
         </div>
       </section>
@@ -4994,22 +4870,10 @@
             </h2>
 
             <p class="feature-desc">
-              Hold push-to-talk and say it: fuel, tyres, a fast repair, or a
-              question about the race. The engineer answers out loud and sets
-              the pit order for you.
+              Hold push-to-talk to ask about gaps or request fuel, tyres or a
+              fast repair. Your engineer runs on your PC, answers out loud and
+              sets your pit order.
             </p>
-
-            <ul class="pill-list pill-list-inline">
-              <li class="pill">Refuelling</li>
-              <li class="pill">Tyres</li>
-              <li class="pill">Fast repair</li>
-              <li class="pill">Gaps</li>
-              <li class="pill">Who is behind</li>
-              <li class="pill">Position</li>
-              <li class="pill">Lap times</li>
-              <li class="pill">Track and weather</li>
-              <li class="pill pill-lit">Runs on your PC</li>
-            </ul>
 
             <p class="crew-note">
               Speech is heard and spoken on your own PC, in English, Russian,
@@ -5025,10 +4889,10 @@
               style="
                 --cap-w: 1600;
                 --cap-h: 970;
-                --x: 250;
-                --y: 90;
-                --w: 1330;
-                --h: 860;
+                --x: 0;
+                --y: 0;
+                --w: 1600;
+                --h: 970;
               "
               data-zoom
               aria-label="Open the crew commands screenshot"
@@ -5516,6 +5380,8 @@
             <a
               href="https://github.com/mvoof/Marble-Trace/releases/latest"
               data-download
+              target="_blank"
+              rel="noopener noreferrer"
               class="download-button"
             >
               <span>Download for Windows</span>
@@ -5618,6 +5484,7 @@
             <a href="#widgets" class="footer-link">Widgets</a>
             <a href="#screens" class="footer-link">Screens</a>
             <a href="#layouts" class="footer-link">Layouts</a>
+          <a href="#analysis" class="footer-link">Lap analysis</a>
             <a href="#crew" class="footer-link">Crew</a>
             <a href="#performance" class="footer-link">Performance</a>
             <a href="#faq" class="footer-link">FAQ</a>
@@ -5841,12 +5708,14 @@
     <!-- Controller Script -->
     <script type="module" src="src/components/navbar.js"></script>
     <script type="module" src="src/components/widget-gallery.js"></script>
+    <script type="module" src="src/components/cockpit.js"></script>
     <script type="module" src="src/components/shot-viewer.js"></script>
     <script type="module" src="src/components/layout-demo.js"></script>
     <script type="module" src="src/components/screens-demo.js"></script>
     <script type="module" src="src/components/interact-demo.js"></script>
     <script type="module" src="src/components/crew-demo.js"></script>
     <script type="module" src="src/components/rate-demo.js"></script>
+    <script type="module" src="src/components/feature-demos.js"></script>
     <script type="module" src="src/components/hotspots.js"></script>
     <script type="module" src="src/components/page-modes.js"></script>
     <script type="module" src="src/components/release.js"></script>

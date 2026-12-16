@@ -188,6 +188,7 @@
 
       if (!animate) {
         putOnStage(img);
+        gallery.classList.remove(SWAPPING_CLASS);
 
         return;
       }
@@ -329,6 +330,10 @@
 
     /* ---- Wiring ----------------------------------------------------------- */
 
+    const updateAddress = () => {
+      history.replaceState(null, '', '#widgets/' + activeItem.dataset.widget);
+    };
+
     tabs.forEach((tab) =>
       tab.addEventListener('click', () => {
         const key = tab.getAttribute('data-group-tab');
@@ -364,6 +369,7 @@
       if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
         event.preventDefault();
         step(event.key === 'ArrowRight' ? 1 : -1);
+        updateAddress();
       }
     });
 
@@ -373,7 +379,35 @@
 
     window.addEventListener('resize', updateScale, { passive: true });
 
+    const selectFromAddress = () => {
+      const match = /^#widgets\/([a-z0-9-]+)$/.exec(location.hash);
+      const target =
+        match && items.find((item) => item.dataset.widget === match[1]);
+
+      if (target) {
+        stopAutoplay();
+        showWidget(target, false);
+        gallery.scrollIntoView({ block: 'start' });
+      }
+    };
+
     showWidget(activeItem, false);
+    selectFromAddress();
+    window.addEventListener('hashchange', selectFromAddress);
+
+    document.querySelectorAll('a[href^="#widgets/"]').forEach((link) => {
+      link.addEventListener('click', () => {
+        if (link.hash === location.hash) {
+          selectFromAddress();
+        }
+      });
+    });
+
+    gallery.addEventListener('click', (event) => {
+      if (event.target.closest('.wg-item, .wg-tab, .wg-step')) {
+        updateAddress();
+      }
+    });
 
     const reducedMotion = window.matchMedia(
       '(prefers-reduced-motion: reduce)'
