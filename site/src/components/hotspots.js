@@ -29,6 +29,7 @@
     const shareX = readShare(marker, '--x');
     const shareY = readShare(marker, '--y');
 
+    marker.style.setProperty('--marker-offset', String(shareX * 100) + 'cqw');
     marker.classList.toggle('is-left', shareX > LEFT_EDGE_SHARE);
     marker.classList.toggle('is-below', shareY < TOP_EDGE_SHARE);
     marker.classList.toggle('is-above', shareY > BOTTOM_EDGE_SHARE);

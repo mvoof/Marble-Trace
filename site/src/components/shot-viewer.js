@@ -17,7 +17,9 @@
     const viewer = document.querySelector('[data-shot-viewer]');
     const viewerShot = document.querySelector('[data-shot-viewer-shot]');
     const viewerCaption = document.querySelector('[data-shot-viewer-caption]');
-    const triggers = Array.from(document.querySelectorAll('[data-zoom]'));
+    const triggers = Array.from(
+      document.querySelectorAll('[data-zoom]:not([data-device])')
+    );
 
     if (!viewer || !viewerShot || triggers.length === 0) {
       return;
@@ -31,6 +33,7 @@
       }
 
       viewer.hidden = true;
+      viewerShot.removeAttribute('src');
       document.body.classList.remove(OPEN_CLASS);
 
       if (returnFocus) {

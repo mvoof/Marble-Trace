@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Website:** Preview widgets in the cockpit, browse the gallery, compare laps and try overlay controls on the redesigned homepage.
 - **Frameless chips:** Bold, muted labels and a wider gap make the values easier to distinguish.
 
 ### Fixed

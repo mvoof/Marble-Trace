@@ -24,7 +24,7 @@
   const LABEL_MAX_CHARS = 26;
 
   const EDITABLE_SELECTOR = [
-    '.hero-content',
+    '.hero-message',
     '.gallery-head-title',
     '.screens-head',
     '.feature-copy',

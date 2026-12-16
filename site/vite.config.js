@@ -8,13 +8,20 @@ import {
   translatePage,
 } from './i18n/translate.mjs';
 
+// Preserve old bookmarks without publishing a second gallery.
+const legacyGallery = `<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex">
+<script>
+  const key = location.hash.slice(1);
+  location.replace('./#widgets' + (/^[a-z0-9-]+$/.test(key) ? '/' + key : ''));
+</script>
+<a href="./#widgets">Marble Trace</a>`;
+
 const ROOT = dirname(fileURLToPath(import.meta.url));
-const HOLIDAY_RENDERER = join(
-  ROOT,
-  '..',
-  'src/app/windows/main/AppHeader/header-garland.js'
+const localeCodes = TRANSLATED_LOCALES.map((locale) => locale.code).join('|');
+const LOCALE_PATH = new RegExp('^/(' + localeCodes + ')(/(?:index[.]html)?)?$');
+const NESTED_LOCALE = new RegExp(
+  '^(?:/(?:' + localeCodes + '))+/(' + localeCodes + ')(?:/(?:index[.]html)?)?$'
 );
-const LOCALE_PATH = /^\/(ru|es|zh|de|fr|pt-BR)(\/(index\.html)?)?(\?.*)?$/;
 
 /**
  * Every language besides English is a copy of index.html translated from
@@ -43,7 +50,24 @@ const localizedPages = () => {
 
     configureServer(server) {
       server.middlewares.use(async (request, response, next) => {
-        const match = LOCALE_PATH.exec(request.url || '');
+        const path = (request.url || '').split('?')[0];
+        const nested = NESTED_LOCALE.exec(path);
+        if (nested) {
+          const query = request.url.slice(path.length);
+          response.writeHead(302, { Location: '/' + nested[1] + '/' + query });
+          response.end();
+
+          return;
+        }
+
+        if (path.endsWith('/widgets.html')) {
+          response.setHeader('Content-Type', 'text/html; charset=utf-8');
+          response.end(legacyGallery);
+
+          return;
+        }
+
+        const match = LOCALE_PATH.exec(path);
         const locale =
           match && TRANSLATED_LOCALES.find((entry) => entry.code === match[1]);
 
@@ -82,6 +106,8 @@ const localizedPages = () => {
     closeBundle() {
       const english = readFileSync(join(outDir, 'index.html'), 'utf8');
 
+      writeFileSync(join(outDir, 'widgets.html'), legacyGallery);
+
       for (const locale of TRANSLATED_LOCALES) {
         const { html, missing } = translatePage(
           english,
@@ -92,6 +118,7 @@ const localizedPages = () => {
 
         mkdirSync(directory, { recursive: true });
         writeFileSync(join(directory, 'index.html'), html);
+        writeFileSync(join(directory, 'widgets.html'), legacyGallery);
         report(locale, missing);
       }
     },
@@ -133,8 +160,18 @@ const responsiveImages = () => {
       return tag;
     }
 
+    // Keep fine HUD lettering intact by serving the original WebP at full size.
+    const original =
+      src.startsWith('assets/layouts/') ||
+      src === 'assets/why/hero-cockpit.webp';
     const widest = entry.variants[entry.variants.length - 1];
-    const srcset = entry.variants
+    const candidates = original
+      ? [
+          ...entry.variants.filter((variant) => variant.width < entry.width),
+          { path: src, width: entry.width },
+        ]
+      : entry.variants;
+    const srcset = candidates
       .map((variant) => `${variant.path} ${variant.width}w`)
       .join(', ');
     const extra = [
@@ -147,7 +184,7 @@ const responsiveImages = () => {
       .join(' ');
 
     return tag
-      .replace(`src="${src}"`, `src="${widest.path}"`)
+      .replace(`src="${src}"`, `src="${original ? src : widest.path}"`)
       .replace(/^<img\b/, `<img ${extra}`);
   };
 
@@ -169,7 +206,10 @@ const APP_VERSION_PLACEHOLDER = '__APP_VERSION__';
  * deploy workflow rebuilds the site when that file changes.
  */
 const appVersion = () => {
-  const { version } = JSON.parse(readFileSync(APP_PACKAGE, 'utf8'));
+  const versionSource = existsSync(APP_PACKAGE)
+    ? APP_PACKAGE
+    : join(ROOT, 'package.json');
+  const { version } = JSON.parse(readFileSync(versionSource, 'utf8'));
 
   return {
     name: 'marble-trace-app-version',
@@ -219,7 +259,7 @@ const sitemapLastmod = () => {
 export default defineConfig({
   base: './',
   server: {
-    fs: { allow: [ROOT, HOLIDAY_RENDERER] },
+    fs: { allow: [ROOT] },
   },
   build: {
     assetsInlineLimit: 0,

@@ -1,4 +1,4 @@
-import { createHolidayDust } from '../../../src/app/windows/main/AppHeader/header-garland.js';
+import { createHolidayDust } from './header-garland.js';
 
 const MOVE_THRESHOLD = 3.5;
 const MAX_FRAME_SECONDS = 0.05;

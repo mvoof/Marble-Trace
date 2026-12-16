@@ -373,7 +373,35 @@
 
     window.addEventListener('resize', updateScale, { passive: true });
 
+    const selectFromAddress = () => {
+      const match = /^#widgets\/([a-z0-9-]+)$/.exec(location.hash);
+      const target =
+        match && items.find((item) => item.dataset.widget === match[1]);
+
+      if (target) {
+        stopAutoplay();
+        showWidget(target, false);
+        gallery.scrollIntoView({ block: 'start' });
+      }
+    };
+
     showWidget(activeItem, false);
+    selectFromAddress();
+    window.addEventListener('hashchange', selectFromAddress);
+
+    document.querySelectorAll('a[href^="#widgets/"]').forEach((link) => {
+      link.addEventListener('click', () => {
+        if (link.hash === location.hash) {
+          selectFromAddress();
+        }
+      });
+    });
+
+    gallery.addEventListener('click', (event) => {
+      if (event.target.closest('.wg-item, .wg-tab, .wg-step')) {
+        history.replaceState(null, '', '#widgets/' + activeItem.dataset.widget);
+      }
+    });
 
     const reducedMotion = window.matchMedia(
       '(prefers-reduced-motion: reduce)'

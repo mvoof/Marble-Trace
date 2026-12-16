@@ -5,9 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "test": "npm run i18n:check && npm run build && node scripts/check.mjs",
     "build": "vite build",
     "preview": "vite preview",
-    "hero-widgets": "node scripts/hero-widget-crops.mjs",
     "i18n:check": "node i18n/check.mjs",
     "i18n:sync": "node i18n/check.mjs --write",
     "images": "node scripts/images.mjs"

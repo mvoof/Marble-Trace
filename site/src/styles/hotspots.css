@@ -167,3 +167,26 @@
     animation: none;
   }
 }
+
+/* Keep each note within the screenshot even at the edges of a phone. */
+@media (max-width: 760px) {
+  .hotspots {
+    container-type: inline-size;
+  }
+
+  #layouts .hotspot .hotspot-note {
+    --note-width: min(15rem, 95cqw);
+    width: var(--note-width);
+    max-width: none;
+    left: calc(50% - var(--marker-offset) + (100cqw - var(--note-width)) / 2);
+    right: auto;
+    top: calc(100% + .5rem);
+    bottom: auto;
+    transform: none;
+  }
+
+  #layouts .hotspot.is-above .hotspot-note {
+    top: auto;
+    bottom: calc(100% + .5rem);
+  }
+}

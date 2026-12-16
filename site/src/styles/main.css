@@ -333,194 +333,6 @@ button:focus-visible {
   color: #a3abb5;
 }
 
-/* ---- The overlay switching on ---------------------------------------------
-
-   The widgets arrive over the bare cockpit with a short power-on flicker,
-   while a toast says what happened and leaves after three seconds. Runs once,
-   on load; with reduced motion the widgets are simply there. */
-.hero-overlay {
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  pointer-events: none;
-  user-select: none;
-  opacity: 0;
-  animation: hero-overlay-on 0.9s steps(1, end) 0.7s forwards;
-}
-
-.hero-overlay-widget {
-  position: absolute;
-  height: auto;
-  max-width: none;
-  display: block;
-}
-
-.hero-overlay-standings {
-  left: 0.5cqw;
-  top: 0.5cqw;
-  width: min(24.9cqw, 856px);
-}
-
-.hero-overlay-lap-log {
-  left: 0.233cqw;
-  top: 32.222cqh;
-  width: min(6.4cqw, 220px);
-}
-
-.hero-overlay-lap-delta {
-  left: 39.725cqw;
-  top: 1cqw;
-  width: min(15.8cqw, 544px);
-}
-
-.hero-overlay-track-map {
-  right: 0.5cqw;
-  top: 1cqw;
-  width: min(13.37cqw, 460px);
-}
-
-.hero-overlay-fuel {
-  right: 0cqw;
-  bottom: 15cqw;
-  width: min(7.9cqw, 272px);
-}
-
-.hero-overlay-proximity {
-  left: 37cqw;
-  bottom: 8cqw;
-  width: min(2.67cqw, 92px);
-}
-
-.hero-overlay-input-trace {
-  left: 41.715cqw;
-  bottom: 10cqw;
-  width: min(13.25cqw, 456px);
-}
-
-.hero-overlay-relative {
-  left: 0cqw;
-  top: 83.889cqh;
-  width: min(11.28cqw, 388px);
-}
-
-.hero-overlay-weather {
-  left: 90.698cqw;
-  top: 88.889cqh;
-  width: min(9.07cqw, 312px);
-}
-
-.hero-overlay-pit-status {
-  left: 20cqw;
-  bottom: 0cqw;
-  width: min(3.84cqw, 132px);
-}
-
-@keyframes hero-overlay-on {
-  0% {
-    opacity: 0.55;
-  }
-
-  12% {
-    opacity: 0.1;
-  }
-
-  24% {
-    opacity: 0.8;
-  }
-
-  36% {
-    opacity: 0.35;
-  }
-
-  100% {
-    opacity: 1;
-  }
-}
-
-.hero-overlay-toast {
-  position: absolute;
-  top: 46%;
-  left: 74%;
-  z-index: 7;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-  margin: 0;
-  padding: 0.7rem 1.15rem;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 6px;
-  background: rgba(13, 16, 20, 0.86);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
-  color: #ffffff;
-  font-family: var(--font-hero-heading);
-  font-size: 0.95rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  opacity: 0;
-  transform: translate(-50%, -50%) scale(0.96);
-  animation: hero-toast 3.6s ease 0.7s forwards;
-}
-
-.hero-overlay-dot {
-  width: 0.55rem;
-  height: 0.55rem;
-  border-radius: 50%;
-  background: #22c55e;
-  box-shadow: 0 0 10px #22c55e;
-}
-
-@keyframes hero-toast {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(0.96);
-  }
-
-  8%,
-  88% {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
-  }
-
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(1);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hero-overlay {
-    opacity: 1;
-    animation: none;
-  }
-
-  .hero-overlay-toast {
-    display: none;
-  }
-}
-
-/* Blur and tint the left side beneath the copy along the hero's diagonal. */
-.hero-fade-left {
-  --glass-mask: linear-gradient(
-    var(--wash-angle),
-    #000 0%,
-    #000 30%,
-    rgba(0, 0, 0, 0.45) 35%,
-    rgba(0, 0, 0, 0.25) 52%,
-    transparent 76%
-  );
-
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  pointer-events: none;
-  background: rgba(10, 13, 17, 0.22);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  -webkit-mask-image: var(--glass-mask);
-  mask-image: var(--glass-mask);
-}
-
 /* ==========================================================================
    Stats Bar
    ========================================================================== */
@@ -917,9 +729,6 @@ button:focus-visible {
     transform: translateY(3.5vw);
   }
 
-  .hero-overlay-standings {
-    width: min(14cqw, 856px);
-  }
 
   /* Narrow screens: the photo drops behind the copy instead of beside it */
   .hero-visual {
@@ -927,9 +736,6 @@ button:focus-visible {
     right: 0;
   }
 
-  .hero-overlay-toast {
-    display: none;
-  }
 }
 
 @media (max-width: 640px) {
@@ -1330,10 +1136,6 @@ button:focus-visible {
   cursor: zoom-out;
 }
 
-.screens-scene.is-zoomed .screens-spot {
-  opacity: 0;
-  pointer-events: none;
-}
 
 .screens-caption {
   position: absolute;
@@ -1390,87 +1192,8 @@ button:focus-visible {
   height: auto;
 }
 
-.screens-spot {
-  position: absolute;
-  left: var(--x);
-  top: var(--y);
-  /* The same marker as the screenshots' hotspots (hotspots.css) */
-  width: 1.6rem;
-  height: 1.6rem;
-  padding: 0;
-  border: 2px solid #0b1015;
-  border-radius: 50%;
-  background-color: #ffffff;
-  color: #0b1015;
-  font: 700 0.9rem/1 var(--font-mono);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
-  transform: translate(-50%, -50%);
-  cursor: pointer;
-}
-
-.screens-spot::before {
-  content: "";
-  position: absolute;
-  inset: -2px;
-  border-radius: 50%;
-  border: 2px solid #ffffff;
-  animation: screens-pulse 1.8s ease-out infinite;
-}
-
-.screens-spot::after {
-  content: "+";
-}
-
-@media (max-width: 640px) {
-  .screens-spot {
-    width: 1.25rem;
-    height: 1.25rem;
-    font-size: 0.75rem;
-  }
-}
-
-@keyframes screens-pulse {
-  to {
-    transform: scale(2.6);
-    opacity: 0;
-  }
-}
-
-.screens-spot span {
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 0.5rem);
-  padding: 0.25rem 0.6rem;
-  border-radius: 999px;
-  background-color: #101317;
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  color: #eef0f2;
-  opacity: 0;
-  transform: translate(-50%, 4px);
-  transition:
-    opacity 0.2s ease,
-    transform 0.2s ease;
-  pointer-events: none;
-}
-
-.screens-spot:hover span,
-.screens-spot:focus-visible span {
-  opacity: 1;
-  transform: translate(-50%, 0);
-}
-
-.screens-spot:focus-visible {
-  outline: 2px solid #101317;
-  outline-offset: 3px;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .screens-scene,
-  .screens-spot::before,
   .screens-caption {
     transition: none;
     animation: none;
@@ -1705,40 +1428,6 @@ button:focus-visible {
   color: var(--feature-muted);
 }
 
-/* ---- Pills ----------------------------------------------------------------- */
-
-.pill-list {
-  list-style: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.feature > .pill-list {
-  margin-top: clamp(2.5rem, 4vw, 3.5rem);
-}
-
-.pill-list-inline {
-  margin-top: 1.75rem;
-}
-
-.pill {
-  font-weight: 600;
-  font-size: 0.84rem;
-  letter-spacing: 0.01em;
-  white-space: nowrap;
-  padding: 0.5rem 0.95rem;
-  border: 1px solid var(--feature-pill-border);
-  border-radius: 999px;
-  color: var(--feature-pill-ink);
-}
-
-.pill-lit {
-  color: var(--color-btn-download-text);
-  background-color: var(--color-btn-download-bg);
-  border-color: var(--color-btn-download-bg);
-}
-
 /* ---- Crops of the real window ------------------------------------------------
 
    A crop is a window onto one box of a 1600x970 capture: the frame takes the
@@ -1782,30 +1471,6 @@ button:focus-visible {
   width: calc(var(--cap-w) / var(--w) * 100%);
   max-width: none;
   height: auto;
-}
-
-/* Controls: the device list, and the bindings laid over its corner */
-.controls-media {
-  position: relative;
-  padding-bottom: 3rem;
-}
-
-/* The Devices card is a narrow column of the capture: kept near its own size */
-.shot-devices {
-  width: 60%;
-  margin-left: auto;
-}
-
-.shot-bindings {
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 62%;
-}
-
-/* Analysis: the markers lie over the crop, on the box it fills */
-.analysis-media {
-  position: relative;
 }
 
 .feature-light .shot-crop {
@@ -2030,23 +1695,6 @@ button:focus-visible {
 
   .feature-flip .feature-copy {
     order: 0;
-  }
-}
-
-@media (max-width: 640px) {
-  .shot-bindings {
-    position: relative;
-    left: auto;
-    width: 100%;
-    margin-top: 1rem;
-  }
-
-  .controls-media {
-    padding-bottom: 0;
-  }
-
-  .shot-devices {
-    width: 100%;
   }
 }
 
@@ -3932,42 +3580,164 @@ body.is-viewer-open {
   border: 0;
 }
 
-/* A telemetry halftone fading out of the bottom left corner behind the
-   settings screenshot. */
-.settings-media {
-  position: relative;
+/* The layout is unobstructed until the driver asks for annotations. */
+#layouts:not(:has([data-show-widgets]:checked)) .hotspots {
+  display: none;
 }
 
-.settings-media::before {
-  content: "";
+.widget-switch, .visibility-key, .capture-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .6rem;
+  min-height: 44px;
+  color: inherit;
+  background: none;
+  border: 0;
+  font: 600 .95rem var(--font-family);
+  cursor: pointer;
+}
+
+.widget-switch input {
+  width: 1.2rem;
+  height: 1.2rem;
+  accent-color: white;
+}
+
+.analysis .feature-grid {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 1280px;
+  gap: 2rem;
+}
+
+.analysis .feature-copy {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 3rem;
+  align-items: center;
+}
+
+.analysis .feature-kicker {
+  grid-column: 1 / -1;
+}
+
+.analysis-media {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(13rem, 26%);
+  gap: 2rem;
+  align-items: center;
+}
+
+.analysis-media .shot-crop:hover {
+  transform: none;
+}
+
+.analysis-guide details {
+  border-top: 1px solid var(--feature-pill-border);
+}
+
+.analysis-guide summary {
+  padding: .9rem 0;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.analysis-guide p {
+  line-height: 1.5;
+  color: var(--feature-muted);
+  padding-bottom: 1rem;
+}
+
+.analysis-focus {
   position: absolute;
-  left: clamp(-6rem, -6vw, -2rem);
-  bottom: clamp(-6rem, -6vw, -2rem);
-  z-index: 0;
-  width: clamp(16rem, 28vw, 26rem);
-  aspect-ratio: 1;
-  background-image: radial-gradient(
-    circle,
-    rgba(47, 111, 208, 0.55) 1.6px,
-    transparent 1.9px
-  );
-  background-size: 14px 14px;
-  -webkit-mask-image: radial-gradient(
-    circle at 0 100%,
-    #000 0%,
-    transparent 70%
-  );
-  mask-image: radial-gradient(circle at 0 100%, #000 0%, transparent 70%);
   pointer-events: none;
+  border: 2px solid #ffdc65;
+  border-radius: 5px;
+  background: #ffdc6512;
+  box-shadow: 0 0 0 200vmax #0006;
 }
 
-.settings-media > * {
+
+.visibility-demo {
   position: relative;
-  z-index: 1;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #101317;
+  box-shadow: 0 1.5rem 3rem -1.6rem #0009;
 }
 
-@media (max-width: 900px) {
-  .settings-media::before {
-    display: none;
+
+.visibility-demo img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.capture-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+  margin-top: 1.5rem;
+}
+
+
+
+
+.capture-link {
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: .25em;
+  color: var(--feature-muted);
+}
+
+.capture-link:hover {
+  color: var(--feature-ink);
+}
+
+.visibility-demo img + img {
+  position: absolute;
+  inset: 0;
+}
+
+.controls-media:has([aria-pressed="false"]) .visibility-demo img + img {
+  opacity: 0;
+}
+
+.visibility-key[hidden] {
+  display: none;
+}
+
+.visibility-key {
+  margin-top: 1.5rem;
+  gap: 1rem;
+}
+
+.visibility-key kbd {
+  background: #fff;
+  color: #14171c;
+  box-shadow: 0 5px #88929d;
+  border-radius: 7px;
+  padding: .65rem 1.4rem;
+  font: 700 1.3rem var(--font-mono);
+}
+
+.visibility-key[aria-pressed="false"] kbd, .visibility-key:active kbd {
+  transform: translateY(4px);
+  box-shadow: 0 1px #88929d;
+  background: #bac2cc;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .visibility-demo img + img, .visibility-key kbd {
+    transition: opacity .22s ease, transform .15s ease;
+  }
+}
+
+@media (max-width: 850px) {
+  .analysis .feature-copy, .analysis-media {
+    display: block;
+  }
+
+  .analysis-guide {
+    margin-top: 1.5rem;
   }
 }
