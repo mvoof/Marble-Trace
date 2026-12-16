@@ -188,6 +188,7 @@
 
       if (!animate) {
         putOnStage(img);
+        gallery.classList.remove(SWAPPING_CLASS);
 
         return;
       }
@@ -329,6 +330,10 @@
 
     /* ---- Wiring ----------------------------------------------------------- */
 
+    const updateAddress = () => {
+      history.replaceState(null, '', '#widgets/' + activeItem.dataset.widget);
+    };
+
     tabs.forEach((tab) =>
       tab.addEventListener('click', () => {
         const key = tab.getAttribute('data-group-tab');
@@ -364,6 +369,7 @@
       if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
         event.preventDefault();
         step(event.key === 'ArrowRight' ? 1 : -1);
+        updateAddress();
       }
     });
 
@@ -399,7 +405,7 @@
 
     gallery.addEventListener('click', (event) => {
       if (event.target.closest('.wg-item, .wg-tab, .wg-step')) {
-        history.replaceState(null, '', '#widgets/' + activeItem.dataset.widget);
+        updateAddress();
       }
     });
 
