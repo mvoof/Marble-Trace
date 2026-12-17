@@ -20,9 +20,10 @@ export const WEATHER_SETTINGS = defineSettings('weather', {
   showHumidity: bool(true),
   showForecast: bool(true),
   showTrackWetness: bool(true, {
-    label: 'common.showTrackWetness',
+    label: 'weather.showTrackWetness',
     description: 'weather.showTrackWetnessDesc',
   }),
+  showTrackUsage: bool(true),
   showWindBearing: bool(true),
   /** Wide layout: compass and conditions on one row, stats and forecast below. */
   horizontal: bool(false),

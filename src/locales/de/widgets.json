@@ -41,7 +41,10 @@
       "description": "Stint- und Session-Gesamtzeiten."
     },
     "weather": {
-      "showTrackWetnessDesc": "Aktuelle Nässe und Streckennutzung zu Sitzungsbeginn.",
+      "showTrackWetness": "Streckennässe",
+      "showTrackWetnessDesc": "Aktuelle Nässe der Fahrbahn.",
+      "showTrackUsage": "Streckennutzung",
+      "showTrackUsageDesc": "Gummiabrieb auf der Strecke zu Sitzungsbeginn.",
       "showTrackTempDesc": "Oberflächentemperatur der Rennstrecke.",
       "showAirTempDesc": "Lufttemperatur auf Streckenhöhe.",
       "description": "Streckenbedingungen und Wind."
@@ -830,7 +833,10 @@
       "useLivePositionsDesc": "Nach dem Rennstart folgt die P1-Markierung der Live-Rennreihenfolge. Ist die Einstellung aus, gelten die offiziellen Positionen der Simulation. Im Training und Qualifying richtet sich die Platzierung nach der besten Rundenzeit."
     },
     "weather": {
-      "showTrackWetnessDesc": "Aktuelle Nässe und Streckennutzung zu Sitzungsbeginn.",
+      "showTrackWetness": "Streckennässe",
+      "showTrackWetnessDesc": "Aktuelle Nässe der Fahrbahn.",
+      "showTrackUsage": "Streckennutzung",
+      "showTrackUsageDesc": "Gummiabrieb auf der Strecke zu Sitzungsbeginn.",
       "showTrackTempDesc": "Oberflächentemperatur der Rennstrecke.",
       "showAirTempDesc": "Lufttemperatur auf Streckenhöhe.",
       "horizontal": "Horizontales Layout",

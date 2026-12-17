@@ -41,7 +41,10 @@
       "description": "Stint and total session timers."
     },
     "weather": {
-      "showTrackWetnessDesc": "Current wetness and track usage at the start of the session.",
+      "showTrackWetness": "Track wetness",
+      "showTrackWetnessDesc": "Current surface wetness.",
+      "showTrackUsage": "Track usage",
+      "showTrackUsageDesc": "Rubber on the track at the start of the session.",
       "showTrackTempDesc": "Surface temperature of the racing surface.",
       "showAirTempDesc": "Ambient air temperature at track level.",
       "description": "Track conditions and wind information."
@@ -731,7 +734,10 @@
       "useLivePositionsDesc": "After the race starts, the P1 label follows live race order. Turn this off to use the simulator’s official positions. In practice and qualifying, positions follow the best lap times."
     },
     "weather": {
-      "showTrackWetnessDesc": "Current wetness and track usage at the start of the session.",
+      "showTrackWetness": "Track wetness",
+      "showTrackWetnessDesc": "Current surface wetness.",
+      "showTrackUsage": "Track usage",
+      "showTrackUsageDesc": "Rubber on the track at the start of the session.",
       "showTrackTempDesc": "Surface temperature of the racing surface.",
       "showAirTempDesc": "Ambient air temperature at track level.",
       "horizontal": "Horizontal Layout",

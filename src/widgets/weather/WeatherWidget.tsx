@@ -33,10 +33,11 @@ export const WeatherWidget = observer(() => {
     showTrackTemp,
     showHumidity,
     showTrackWetness,
+    showTrackUsage,
     showWind,
   } = useWidgetSettings<WeatherWidgetSettings>('weather');
 
-  const trackUsage = showTrackWetness
+  const trackUsage = showTrackUsage
     ? formatTrackUsage(currentSession?.trackRubberState)
     : null;
   const usageRow = trackUsage && (
@@ -55,7 +56,8 @@ export const WeatherWidget = observer(() => {
   const hasNarrowStats = statsCount <= MAX_CELLS_IN_ONE_COLUMN;
   const hasCurrentWeather = showConditions || showAirTemp;
   const hasHorizontalTop = showCompass || hasCurrentWeather;
-  const hasContentBelowTop = showForecast || (showCompass && hasStats);
+  const hasContentBelowTop =
+    showForecast || !!trackUsage || (showCompass && hasStats);
 
   if (horizontal) {
     return (

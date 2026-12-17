@@ -41,7 +41,10 @@
       "description": "Temps du relais et durée totale de la session."
     },
     "weather": {
-      "showTrackWetnessDesc": "Humidité actuelle et utilisation de la piste en début de session.",
+      "showTrackWetness": "Humidité de la piste",
+      "showTrackWetnessDesc": "Humidité actuelle de la piste.",
+      "showTrackUsage": "Gommage de la piste",
+      "showTrackUsageDesc": "Quantité de gomme sur la piste en début de session.",
       "showTrackTempDesc": "Température de la surface de course.",
       "showAirTempDesc": "Température de l’air ambiant au niveau de la piste.",
       "description": "Conditions du circuit et vent."
@@ -830,7 +833,10 @@
       "useLivePositionsDesc": "Après le départ de la course, le repère P1 suit le classement en direct. Si l’option est désactivée, les positions officielles du simulateur sont utilisées. En essais et en qualifications, le classement suit les meilleurs temps au tour."
     },
     "weather": {
-      "showTrackWetnessDesc": "Humidité actuelle et utilisation de la piste en début de session.",
+      "showTrackWetness": "Humidité de la piste",
+      "showTrackWetnessDesc": "Humidité actuelle de la piste.",
+      "showTrackUsage": "Gommage de la piste",
+      "showTrackUsageDesc": "Quantité de gomme sur la piste en début de session.",
       "showTrackTempDesc": "Température de la surface de course.",
       "showAirTempDesc": "Température de l’air ambiant au niveau de la piste.",
       "horizontal": "Disposition horizontale",

@@ -4,9 +4,9 @@ import {
   Road,
   ThermometerSun,
   Timer,
-  TrafficCone,
   TriangleAlert,
-  Wind,
+  Waves,
+  Wrench,
 } from 'lucide-react';
 
 import { formatTemp, tempUnit } from '@shared/lib/telemetry-format';
@@ -107,7 +107,7 @@ export const SessionFooter = observer(({ settings }: SessionFooterProps) => {
             presentation={chipStyle}
             tone="accent"
             lead="AIR"
-            labelIcon={useIcons ? Wind : undefined}
+            labelIcon={useIcons ? ThermometerSun : undefined}
             look="reading"
           >
             {`${formatTemp(airCelsius, unitSystem)}${tUnit}`}
@@ -119,7 +119,7 @@ export const SessionFooter = observer(({ settings }: SessionFooterProps) => {
             presentation={chipStyle}
             tone="info"
             lead="TRACK"
-            labelIcon={useIcons ? ThermometerSun : undefined}
+            labelIcon={useIcons ? Road : undefined}
             look="reading"
           >
             {`${formatTemp(trkCelsius, unitSystem)}${tUnit}`}
@@ -131,7 +131,7 @@ export const SessionFooter = observer(({ settings }: SessionFooterProps) => {
             presentation={chipStyle}
             tone="accent"
             lead="SURFACE"
-            labelIcon={useIcons ? Road : undefined}
+            labelIcon={useIcons ? Waves : undefined}
             look="reading"
           >
             {wetnessInfo.label}
@@ -154,7 +154,7 @@ export const SessionFooter = observer(({ settings }: SessionFooterProps) => {
           <StatChip
             presentation={chipStyle}
             lead="PIT"
-            labelIcon={useIcons ? TrafficCone : undefined}
+            labelIcon={useIcons ? Wrench : undefined}
             look="reading"
             tone="accent"
           >

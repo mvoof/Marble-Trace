@@ -22,6 +22,7 @@ export const WeatherSettingsPanel = observer(() => {
       <Row setting="showHumidity" />
       <Row setting="showForecast" />
       <Row setting="showTrackWetness" />
+      <Row setting="showTrackUsage" />
     </Card>
   );
 });
