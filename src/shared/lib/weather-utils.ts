@@ -1,3 +1,16 @@
+export const formatTrackUsage = (state: string | null | undefined) => {
+  const usage = state
+    ?.trim()
+    .toUpperCase()
+    .replace(/ USAGE$/, '');
+
+  if (!usage) {
+    return null;
+  }
+
+  return usage.replace(/^MODERATELY /, 'MOD. ').replace(/^MAXIMUM$/, 'MAX');
+};
+
 export const getWindColor = (mps: number | null): string => {
   if (mps === null) {
     return '#3b82f6';

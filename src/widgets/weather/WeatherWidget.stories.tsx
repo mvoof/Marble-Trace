@@ -64,6 +64,7 @@ interface StoryArgs {
   showWind: boolean;
   showHumidity: boolean;
   showTrackWetness: boolean;
+  showTrackUsage: boolean;
   showWindBearing: boolean;
   /** The wide layout: compass beside the conditions, forecast as a strip. */
   horizontal: boolean;
@@ -130,6 +131,7 @@ const meta: Meta<StoryArgs> = {
         showWind: args.showWind,
         showHumidity: args.showHumidity,
         showTrackWetness: args.showTrackWetness,
+        showTrackUsage: args.showTrackUsage,
         showWindBearing: args.showWindBearing,
         showForecast: args.showForecast,
         horizontal: args.horizontal,
@@ -146,6 +148,7 @@ const meta: Meta<StoryArgs> = {
       showWind: true,
       showHumidity: true,
       showTrackWetness: true,
+      showTrackUsage: true,
       showWindBearing: true,
       horizontal: false,
     },

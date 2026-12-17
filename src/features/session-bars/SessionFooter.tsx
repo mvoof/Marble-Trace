@@ -1,17 +1,21 @@
 import { observer } from 'mobx-react-lite';
 import {
+  DiamondPercent,
   Flag,
   Road,
   ThermometerSun,
   Timer,
-  TrafficCone,
   TriangleAlert,
-  Wind,
+  Waves,
+  Wrench,
 } from 'lucide-react';
 
 import { formatTemp, tempUnit } from '@shared/lib/telemetry-format';
 import { parseWeekendTemp } from './session-bars-format';
-import { getTrackWetnessInfo } from '@shared/lib/weather-utils';
+import {
+  formatTrackUsage,
+  getTrackWetnessInfo,
+} from '@shared/lib/weather-utils';
 import {
   getIncidentPenaltyStatus,
   isNearIncidentLimit,
@@ -47,7 +51,7 @@ export const SessionFooter = observer(({ settings }: SessionFooterProps) => {
   } = settings;
   const useIcons = footerChipLabelMode === 'icon';
   const { pitStops, driverIdentities } = useBackendComputedStore();
-  const { sessionInfo } = useSessionStore();
+  const { sessionInfo, currentSession } = useSessionStore();
   const { environment } = useEnvironmentStore();
   const { unitSystem } = useUnitsStore();
 
@@ -83,11 +87,12 @@ export const SessionFooter = observer(({ settings }: SessionFooterProps) => {
   const tUnit = tempUnit(unitSystem);
 
   const wetnessInfo = getTrackWetnessInfo(environment?.trackWetness);
+  const trackUsage = formatTrackUsage(currentSession?.trackRubberState);
 
   if (
     !(showAirTemp && airCelsius !== null) &&
     !(showTrackTemp && trkCelsius !== null) &&
-    !(showTrackWetness && wetnessInfo) &&
+    !(showTrackWetness && (wetnessInfo || trackUsage)) &&
     !showPitStops &&
     !showIncidents &&
     !(showPenalties && penaltyStatus)
@@ -103,7 +108,7 @@ export const SessionFooter = observer(({ settings }: SessionFooterProps) => {
             presentation={chipStyle}
             tone="accent"
             lead="AIR"
-            labelIcon={useIcons ? Wind : undefined}
+            labelIcon={useIcons ? ThermometerSun : undefined}
             look="reading"
           >
             {`${formatTemp(airCelsius, unitSystem)}${tUnit}`}
@@ -115,7 +120,7 @@ export const SessionFooter = observer(({ settings }: SessionFooterProps) => {
             presentation={chipStyle}
             tone="info"
             lead="TRACK"
-            labelIcon={useIcons ? ThermometerSun : undefined}
+            labelIcon={useIcons ? Road : undefined}
             look="reading"
           >
             {`${formatTemp(trkCelsius, unitSystem)}${tUnit}`}
@@ -127,10 +132,21 @@ export const SessionFooter = observer(({ settings }: SessionFooterProps) => {
             presentation={chipStyle}
             tone="accent"
             lead="SURFACE"
-            labelIcon={useIcons ? Road : undefined}
+            labelIcon={useIcons ? Waves : undefined}
             look="reading"
           >
             {wetnessInfo.label}
+          </StatChip>
+        )}
+        {showTrackWetness && trackUsage && (
+          <StatChip
+            presentation={chipStyle}
+            tone="accent"
+            lead="USAGE"
+            labelIcon={useIcons ? DiamondPercent : undefined}
+            look="reading"
+          >
+            {trackUsage}
           </StatChip>
         )}
       </div>
@@ -140,7 +156,7 @@ export const SessionFooter = observer(({ settings }: SessionFooterProps) => {
           <StatChip
             presentation={chipStyle}
             lead="PIT"
-            labelIcon={useIcons ? TrafficCone : undefined}
+            labelIcon={useIcons ? Wrench : undefined}
             look="reading"
             tone="accent"
           >
