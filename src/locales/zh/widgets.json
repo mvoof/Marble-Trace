@@ -41,7 +41,7 @@
       "description": "单节和总会话计时器。"
     },
     "weather": {
-      "showTrackWetnessDesc": "当前赛道表面的湿滑程度（干燥、潮湿、湿滑、积水）。",
+      "showTrackWetnessDesc": "当前赛道湿滑程度和本节开始时的赛道使用情况。",
       "showTrackTempDesc": "赛道表面的温度。",
       "showAirTempDesc": "赛道水平的环境气温。",
       "description": "赛道状况和风力信息。"
@@ -190,7 +190,7 @@
       "showSOFDesc": "所有注册车手的平均 iRating。",
       "showAirTemp": "气温",
       "showTrackTemp": "赛道温度",
-      "showTrackWetness": "赛道湿滑状态",
+      "showTrackWetness": "赛道湿滑程度和使用情况",
       "showPitStops": "进站计数器（仅玩家）",
       "showPitStopsDesc": "玩家车辆的进站次数。",
       "showIncidentsBadge": "事故计数",
@@ -731,7 +731,7 @@
       "useLivePositionsDesc": "比赛发车后，P1 标记会跟随实时领跑者。关闭此选项后，使用模拟器的官方名次。练习赛和排位赛按最佳单圈用时排名。"
     },
     "weather": {
-      "showTrackWetnessDesc": "当前赛道表面的湿滑程度（干燥、潮湿、湿滑、积水）。",
+      "showTrackWetnessDesc": "当前赛道湿滑程度和本节开始时的赛道使用情况。",
       "showTrackTempDesc": "赛道表面的温度。",
       "showAirTempDesc": "赛道水平的环境气温。",
       "horizontal": "横向布局",

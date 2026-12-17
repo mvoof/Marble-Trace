@@ -41,7 +41,7 @@
       "description": "Tempos do stint e da sessão."
     },
     "weather": {
-      "showTrackWetnessDesc": "Nível atual de umidade da superfície (seca, úmida, molhada, alagada).",
+      "showTrackWetnessDesc": "Umidade atual e uso da pista no início da sessão.",
       "showTrackTempDesc": "Temperatura da superfície de corrida.",
       "showAirTempDesc": "Temperatura ambiente do ar no nível da pista.",
       "description": "Condições da pista e informações sobre o vento."
@@ -213,7 +213,7 @@
       "showSOFDesc": "iRating médio de todos os pilotos inscritos.",
       "showAirTemp": "Temperatura do ar",
       "showTrackTemp": "Temperatura da pista",
-      "showTrackWetness": "Condição de umidade da pista",
+      "showTrackWetness": "Umidade e uso da pista",
       "showPitStops": "Contador de paradas (somente piloto)",
       "showPitStopsDesc": "Número de paradas nos boxes feitas pelo carro do piloto.",
       "showIncidentsBadge": "Contagem de incidentes",
@@ -830,7 +830,7 @@
       "useLivePositionsDesc": "Após a largada da corrida, o marcador P1 segue a ordem da corrida ao vivo. Com a opção desativada, são usadas as posições oficiais do simulador. Nos treinos e na classificação, as posições seguem os melhores tempos de volta."
     },
     "weather": {
-      "showTrackWetnessDesc": "Nível atual de umidade da superfície (seca, úmida, molhada, alagada).",
+      "showTrackWetnessDesc": "Umidade atual e uso da pista no início da sessão.",
       "showTrackTempDesc": "Temperatura da superfície de corrida.",
       "showAirTempDesc": "Temperatura ambiente do ar no nível da pista.",
       "horizontal": "Layout horizontal",

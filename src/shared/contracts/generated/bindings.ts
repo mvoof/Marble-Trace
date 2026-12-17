@@ -2874,6 +2874,10 @@ export type SessionEntry = {
    */
   sessionTypeLabel: string;
   /**
+   * Rubber at session start, including "carry over" when inherited.
+   */
+  trackRubberState: string | null;
+  /**
    * "unlimited" or a lap count as string (iRacing emits both forms).
    */
   sessionLaps: string;

@@ -41,7 +41,7 @@
       "description": "Stint and total session timers."
     },
     "weather": {
-      "showTrackWetnessDesc": "Current track surface wetness level (Dry, Damp, Wet, Flooded).",
+      "showTrackWetnessDesc": "Current wetness and track usage at the start of the session.",
       "showTrackTempDesc": "Surface temperature of the racing surface.",
       "showAirTempDesc": "Ambient air temperature at track level.",
       "description": "Track conditions and wind information."
@@ -190,7 +190,7 @@
       "showSOFDesc": "Average iRating of all registered drivers.",
       "showAirTemp": "Air Temperature",
       "showTrackTemp": "Track Temperature",
-      "showTrackWetness": "Track Wetness State",
+      "showTrackWetness": "Track wetness and usage",
       "showPitStops": "Pit Stop Counter (player only)",
       "showPitStopsDesc": "Number of pit stops made by the player car.",
       "showIncidentsBadge": "Incident count",
@@ -731,7 +731,7 @@
       "useLivePositionsDesc": "After the race starts, the P1 label follows live race order. Turn this off to use the simulator’s official positions. In practice and qualifying, positions follow the best lap times."
     },
     "weather": {
-      "showTrackWetnessDesc": "Current track surface wetness level (Dry, Damp, Wet, Flooded).",
+      "showTrackWetnessDesc": "Current wetness and track usage at the start of the session.",
       "showTrackTempDesc": "Surface temperature of the racing surface.",
       "showAirTempDesc": "Ambient air temperature at track level.",
       "horizontal": "Horizontal Layout",

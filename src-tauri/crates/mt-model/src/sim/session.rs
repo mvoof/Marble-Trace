@@ -159,6 +159,8 @@ pub struct SessionEntry {
     pub session_type: SessionType,
     /// Original label from the sim ("Lone Qualify", "Race", etc.) — use for display.
     pub session_type_label: String,
+    /// Rubber at session start, including "carry over" when inherited.
+    pub track_rubber_state: Option<String>,
     /// "unlimited" or a lap count as string (iRacing emits both forms).
     pub session_laps: String,
     pub results_positions: Vec<ResultPosition>,

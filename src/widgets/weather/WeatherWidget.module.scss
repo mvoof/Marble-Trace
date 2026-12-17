@@ -6,6 +6,26 @@
 // rather than in a letterbox.
 $tall-compass-inset: 10;
 
+.usageRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: sp(xxs) sp(sm);
+  width: 100%;
+  padding: sp(xs) sp(sm);
+  background: $widget-surface-cell;
+  color: $widget-text-secondary;
+  font-family: $font-mono;
+  font-size: fs(xxxs);
+  overflow-wrap: anywhere;
+
+  strong {
+    color: $widget-text-primary;
+    font-size: fs(sm);
+  }
+}
+
 .tallCompassSlot {
   width: calc(100% - #{ws($tall-compass-inset * 2)});
   max-width: ws(180);

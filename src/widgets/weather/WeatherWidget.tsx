@@ -1,6 +1,8 @@
 import { observer } from 'mobx-react-lite';
 
 import { useWidgetSettings } from '@entities/layout/useWidgetSettings';
+import { useSessionStore } from '@entities/session/session-context';
+import { formatTrackUsage } from '@shared/lib/weather-utils';
 import { WidgetPanel } from '@shared/ui/WidgetPanel/WidgetPanel';
 
 import { WindCompass } from './WindCompass/WindCompass';
@@ -21,6 +23,7 @@ const HORIZONTAL_MIN_WIDTH = 320;
 const TALL_MIN_WIDTH = 80;
 
 export const WeatherWidget = observer(() => {
+  const { currentSession } = useSessionStore();
   const {
     horizontal,
     showAirTemp,
@@ -33,8 +36,15 @@ export const WeatherWidget = observer(() => {
     showWind,
   } = useWidgetSettings<WeatherWidgetSettings>('weather');
 
-  // With every cell switched off there is no second column, and the conditions
-  // have the row to themselves — the empty wrapper would hold a share of it.
+  const trackUsage = showTrackWetness
+    ? formatTrackUsage(currentSession?.trackRubberState)
+    : null;
+  const usageRow = trackUsage && (
+    <div className={styles.usageRow}>
+      <span>START USAGE</span>
+      <strong>{trackUsage}</strong>
+    </div>
+  );
   const statsCount = [
     showTrackTemp,
     showHumidity,
@@ -84,6 +94,7 @@ export const WeatherWidget = observer(() => {
         )}
 
         {(showCompass || !hasCurrentWeather) && <StatsGrid horizontal />}
+        {usageRow}
 
         <ForecastStrip />
       </WidgetPanel>
@@ -102,6 +113,7 @@ export const WeatherWidget = observer(() => {
       <WeatherHeader />
 
       <StatsGrid />
+      {usageRow}
 
       <ForecastBlock />
     </WidgetPanel>

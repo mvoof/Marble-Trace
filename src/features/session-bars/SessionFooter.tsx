@@ -11,7 +11,10 @@ import {
 
 import { formatTemp, tempUnit } from '@shared/lib/telemetry-format';
 import { parseWeekendTemp } from './session-bars-format';
-import { getTrackWetnessInfo } from '@shared/lib/weather-utils';
+import {
+  formatTrackUsage,
+  getTrackWetnessInfo,
+} from '@shared/lib/weather-utils';
 import {
   getIncidentPenaltyStatus,
   isNearIncidentLimit,
@@ -47,7 +50,7 @@ export const SessionFooter = observer(({ settings }: SessionFooterProps) => {
   } = settings;
   const useIcons = footerChipLabelMode === 'icon';
   const { pitStops, driverIdentities } = useBackendComputedStore();
-  const { sessionInfo } = useSessionStore();
+  const { sessionInfo, currentSession } = useSessionStore();
   const { environment } = useEnvironmentStore();
   const { unitSystem } = useUnitsStore();
 
@@ -83,11 +86,12 @@ export const SessionFooter = observer(({ settings }: SessionFooterProps) => {
   const tUnit = tempUnit(unitSystem);
 
   const wetnessInfo = getTrackWetnessInfo(environment?.trackWetness);
+  const trackUsage = formatTrackUsage(currentSession?.trackRubberState);
 
   if (
     !(showAirTemp && airCelsius !== null) &&
     !(showTrackTemp && trkCelsius !== null) &&
-    !(showTrackWetness && wetnessInfo) &&
+    !(showTrackWetness && (wetnessInfo || trackUsage)) &&
     !showPitStops &&
     !showIncidents &&
     !(showPenalties && penaltyStatus)
@@ -131,6 +135,16 @@ export const SessionFooter = observer(({ settings }: SessionFooterProps) => {
             look="reading"
           >
             {wetnessInfo.label}
+          </StatChip>
+        )}
+        {showTrackWetness && trackUsage && (
+          <StatChip
+            presentation={chipStyle}
+            tone="accent"
+            lead="USAGE"
+            look="reading"
+          >
+            {trackUsage}
           </StatChip>
         )}
       </div>

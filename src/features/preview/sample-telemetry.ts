@@ -148,6 +148,10 @@ export const seedSampleTelemetry = action((store: PreviewTarget) => {
     // "recording" placeholder.
     store.session.updateSessionInfo({
       ...sampleSnapshot.sessionInfo,
+      sessions: sampleSnapshot.sessionInfo.sessions.map((entry) => ({
+        ...entry,
+        trackRubberState: entry.trackRubberState ?? 'moderate usage',
+      })),
       trackId: SAMPLE_TRACK_ID,
       // The recording predates the radio section; the session's frequencies
       // name the channel of the transmission seeded below.

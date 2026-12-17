@@ -49,6 +49,7 @@ export const mockSessionEntry = (
 ): SessionEntry => ({
   sessionType: 'Race',
   sessionTypeLabel: 'Race',
+  trackRubberState: 'moderate usage',
   sessionLaps: 'unlimited',
   resultsPositions: [],
   ...overrides,

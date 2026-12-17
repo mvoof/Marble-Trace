@@ -137,6 +137,7 @@ pub fn parse_session(yaml: &str) -> Option<ParsedSession> {
             SessionEntry {
                 session_type: session_context(&raw_label),
                 session_type_label: raw_label,
+                track_rubber_state: raw_session.session_track_rubber_state,
                 session_laps: raw_session.session_laps.unwrap_or_default(),
                 results_positions: raw_session
                     .results_positions
@@ -433,6 +434,7 @@ struct RawSessionInfo {
 #[serde(rename_all = "PascalCase")]
 struct RawSessionEntry {
     session_type: Option<String>,
+    session_track_rubber_state: Option<String>,
     session_laps: Option<String>,
     results_positions: Option<Vec<RawResultPosition>>,
 }
@@ -590,6 +592,7 @@ SessionInfo:
    SessionLaps: unlimited
  - SessionNum: 1
    SessionType: Race
+   SessionTrackRubberState: moderate usage
    SessionLaps: 20
    ResultsPositions:
    - Position: 1
@@ -697,6 +700,11 @@ QualifyResultsInfo:
         assert_eq!(snapshot.sessions[0].session_laps, "unlimited");
         assert_eq!(snapshot.sessions[1].session_type, SessionType::Race);
         assert_eq!(snapshot.sessions[1].session_type_label, "Race");
+        assert_eq!(snapshot.sessions[0].track_rubber_state, None);
+        assert_eq!(
+            snapshot.sessions[1].track_rubber_state.as_deref(),
+            Some("moderate usage")
+        );
         assert_eq!(snapshot.sessions[1].session_laps, "20");
         assert_eq!(snapshot.sessions[1].results_positions.len(), 2);
         assert_eq!(snapshot.sessions[1].results_positions[0].car_idx, 7);

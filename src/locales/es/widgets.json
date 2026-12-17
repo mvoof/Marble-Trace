@@ -41,7 +41,7 @@
       "description": "Cronómetros del relevo y de la sesión."
     },
     "weather": {
-      "showTrackWetnessDesc": "Nivel actual de humedad del asfalto (seco, húmedo, mojado, encharcado).",
+      "showTrackWetnessDesc": "Humedad actual y uso de la pista al inicio de la sesión.",
       "showTrackTempDesc": "Temperatura del asfalto.",
       "showAirTempDesc": "Temperatura ambiente a nivel de pista.",
       "description": "Estado de la pista e información del viento."
@@ -190,7 +190,7 @@
       "showSOFDesc": "iRating medio de todos los pilotos inscritos.",
       "showAirTemp": "Temperatura del aire",
       "showTrackTemp": "Temperatura de la pista",
-      "showTrackWetness": "Estado de humedad de la pista",
+      "showTrackWetness": "Humedad y uso de la pista",
       "showPitStops": "Contador de paradas (solo tú)",
       "showPitStopsDesc": "Número de paradas en boxes hechas por tu coche.",
       "showIncidentsBadge": "Número de incidentes",
@@ -731,7 +731,7 @@
       "useLivePositionsDesc": "Tras la salida de la carrera, la etiqueta P1 sigue el orden en vivo. Al desactivar la opción se usan las posiciones oficiales del simulador. En las prácticas y la clasificación, las posiciones se determinan por el mejor tiempo de vuelta."
     },
     "weather": {
-      "showTrackWetnessDesc": "Nivel actual de humedad del asfalto (seco, húmedo, mojado, encharcado).",
+      "showTrackWetnessDesc": "Humedad actual y uso de la pista al inicio de la sesión.",
       "showTrackTempDesc": "Temperatura del asfalto.",
       "showAirTempDesc": "Temperatura ambiente a nivel de pista.",
       "horizontal": "Diseño horizontal",
