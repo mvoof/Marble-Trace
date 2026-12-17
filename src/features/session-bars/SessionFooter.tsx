@@ -1,5 +1,6 @@
 import { observer } from 'mobx-react-lite';
 import {
+  DiamondPercent,
   Flag,
   Road,
   ThermometerSun,
@@ -142,6 +143,7 @@ export const SessionFooter = observer(({ settings }: SessionFooterProps) => {
             presentation={chipStyle}
             tone="accent"
             lead="USAGE"
+            labelIcon={useIcons ? DiamondPercent : undefined}
             look="reading"
           >
             {trackUsage}
