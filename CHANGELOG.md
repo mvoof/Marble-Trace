@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Weather, Relative and Standings:** See how much rubber was on the track at the start of the session. Weather lets you toggle track usage and wetness separately.
 - **Telemetry files:** See the database size and free space by clearing stored lap analysis and setups or deleting imported .ibt files before a selected date, while keeping session statistics.
 
 - **Fuel:** Added an optional per-lap fuel limit to the consumption row so you can stretch a stint by one lap. The summary average shows whether your current pace fits the limit.
@@ -16,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Relative and Standings:** The footer now uses a thermometer for air temperature, a road for track temperature, waves for wetness and a wrench for pit stops.
 - **Website:** Preview widgets in the cockpit, browse the gallery, compare laps and try overlay controls on the redesigned homepage.
 - **Frameless chips:** Bold, muted labels and a wider gap make the values easier to distinguish.
 
