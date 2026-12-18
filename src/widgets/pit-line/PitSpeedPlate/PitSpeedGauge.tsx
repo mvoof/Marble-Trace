@@ -22,11 +22,8 @@ const LIFT_LEFT_PROPERTY = '--speed-lift-left';
 const LIFT_WIDTH_PROPERTY = '--speed-lift-width';
 
 /**
- * The gauge shows the speed itself, written against the
- * limit line rather than beside it. The number rides under the line while the
- * speed is legal and jumps over it the moment it is not, so the offence is a
- * change of position as well as of colour — read from the corner of an eye that
- * is on the lane, not on the widget.
+ * With the limiter engaged, small fluctuations around the limit must not
+ * move the same displayed number back and forth across the line.
  *
  * Speed changes on every physics tick, so the bars and the number are written
  * straight to the DOM and React renders the row once. See `docs/rendering.md`.
@@ -38,7 +35,7 @@ interface PitSpeedGaugeProps {
 }
 
 export const PitSpeedGauge = observer((props: PitSpeedGaugeProps) => {
-  const { withUnit, showAccelerationPreview } = props;
+  const { withUnit, isLimiterOn, showAccelerationPreview } = props;
   const player = usePlayerStore();
   const sessionStore = useSessionStore();
   const units = useUnitsStore();
@@ -60,7 +57,12 @@ export const PitSpeedGauge = observer((props: PitSpeedGaugeProps) => {
           : null
       );
 
-      const speedText = Math.round(speedMs * units.speedFactor).toString();
+      const displayedSpeed = Math.round(speedMs * units.speedFactor);
+      const showAboveLimit =
+        view.isOver &&
+        (!isLimiterOn ||
+          displayedSpeed > Math.round(limitMs * units.speedFactor));
+      const speedText = displayedSpeed.toString();
 
       scheduleWrite(() => {
         writeStyle(element, FILL_WIDTH_PROPERTY, `${view.fill * PCT}%`);
@@ -86,15 +88,15 @@ export const PitSpeedGauge = observer((props: PitSpeedGaugeProps) => {
           );
         }
 
-        parts.state('value', 'limit', view.isOver ? 'over' : 'under');
+        parts.state('value', 'limit', showAboveLimit ? 'over' : 'under');
         parts.text('value', speedText);
       });
     },
-    [player, sessionStore, units, parts, showAccelerationPreview]
+    [player, sessionStore, units, parts, showAccelerationPreview, isLimiterOn]
   );
 
   return (
-    <div ref={rowRef} className={styles.row} data-limiter={props.isLimiterOn}>
+    <div ref={rowRef} className={styles.row} data-limiter={isLimiterOn}>
       <span className={styles.trackAllowed} />
 
       <span className={styles.trackPenalty} />
