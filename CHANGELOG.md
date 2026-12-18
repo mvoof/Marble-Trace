@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Pit Line:** The redesigned speed gauge lets you hide the yellow acceleration preview and show LIM ON/OFF on a separate plate so the gauge stays visible with the limiter on.
 - **Relative and Standings:** The footer now uses a thermometer for air temperature, a road for track temperature, waves for wetness and a wrench for pit stops.
 - **Website:** Preview widgets in the cockpit, browse the gallery, compare laps and try overlay controls on the redesigned homepage.
 - **Frameless chips:** Bold, muted labels and a wider gap make the values easier to distinguish.
