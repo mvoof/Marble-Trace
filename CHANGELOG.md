@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Relative:** Show each driver's tire compound in a movable column. It's off by default.
 - **Weather, Relative and Standings:** See how much rubber was on the track at the start of the session. Weather lets you toggle track usage and wetness separately.
 - **Telemetry files:** See the database size and free space by clearing stored lap analysis and setups or deleting imported .ibt files before a selected date, while keeping session statistics.
 
