@@ -33,6 +33,7 @@ const COLUMN_TOGGLES: Record<
   gap: 'showGap',
   speed: 'showSpeed',
   distance: 'showDistance',
+  tire: 'showTire',
 };
 const { nameColumnWidth } = RELATIVE_SETTINGS.shape;
 

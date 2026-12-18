@@ -68,6 +68,7 @@ const COLUMN_BLOCKS: Record<RelativeColumn, ColumnBlock> = {
   gap: 'track',
   speed: 'track',
   distance: 'track',
+  tire: 'track',
 };
 
 interface ColSpec {
@@ -117,6 +118,7 @@ const columnSpecs = (
     speed: scaledColumn(settings.showSpeed ? speedWidth : null, settings),
     // Five digits and the unit ("41010 ft"), half a lap of the Nordschleife.
     distance: { px: padded(DISTANCE_COLUMN_PX), show: settings.showDistance },
+    tire: { px: padded(30), show: settings.showTire },
   };
 };
 

@@ -432,6 +432,8 @@
       "showDriverFlagsDesc": "Mostra bandeiras de alerta ativas ao lado do nome do piloto.",
       "showDistance": "Distância",
       "showDistanceDesc": "Distância pela pista até cada carro, depois do intervalo — em metros ou pés, conforme as unidades escolhidas.",
+      "showTire": "Composto do pneu",
+      "showTireDesc": "Indicador visual do tipo de pneu atual.",
       "showSpeedUnits": "Mostrar unidades de velocidade",
       "metricSpeedUnit": "km/h",
       "useLivePositionsDesc": "Após a largada da corrida, as posições ao vivo seguem o progresso dos carros na pista. Com a opção desativada, são usadas as posições oficiais do simulador. Nos treinos e na classificação, as posições seguem os melhores tempos de volta. A ordem das linhas sempre segue as diferenças na pista.",

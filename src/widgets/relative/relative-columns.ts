@@ -14,6 +14,7 @@ export const RELATIVE_COLUMNS = [
   'gap',
   'speed',
   'distance',
+  'tire',
 ] as const;
 
 export type RelativeColumn = (typeof RELATIVE_COLUMNS)[number];

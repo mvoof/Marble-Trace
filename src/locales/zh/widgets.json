@@ -586,6 +586,8 @@
       "showDriverFlagsDesc": "在车手姓名旁显示激活的警告旗帜。",
       "showDistance": "距离",
       "showDistanceDesc": "在差距之后显示沿赛道到每辆车的距离——按单位制设置以米或英尺显示。",
+      "showTire": "轮胎配方",
+      "showTireDesc": "当前轮胎类型的可视化指示器。",
       "showSpeedUnits": "显示速度单位",
       "metricSpeedUnit": "km/h",
       "useLivePositionsDesc": "比赛发车后，实时名次按赛车在赛道上的进度排列。关闭此选项后，使用模拟器的官方名次。练习赛和排位赛按最佳单圈用时排名。列表始终按赛道上的间隔排序。",

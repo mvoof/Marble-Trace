@@ -586,6 +586,8 @@
       "showDriverFlagsDesc": "Muestra las banderas de aviso activas junto al nombre del piloto.",
       "showDistance": "Distancia",
       "showDistanceDesc": "Distancia por la pista hasta cada coche, tras la diferencia — en metros o pies, según el sistema de unidades.",
+      "showTire": "Compuesto de neumático",
+      "showTireDesc": "Indicador visual del tipo de neumático actual.",
       "showSpeedUnits": "Mostrar unidades de velocidad",
       "metricSpeedUnit": "km/h",
       "useLivePositionsDesc": "Tras la salida de la carrera, las posiciones en vivo siguen el progreso de cada coche en pista. Al desactivar la opción se usan las posiciones oficiales del simulador. En las prácticas y la clasificación, las posiciones se determinan por el mejor tiempo de vuelta. El orden de las filas siempre sigue las diferencias en pista.",
