@@ -46,7 +46,10 @@ export const PitLineWidget = observer(() => {
           <div className={styles.stack}>
             {showPitSpeed && (
               <div className={styles.slot}>
-                <PitSpeedPlate withUnit={showUnits} />
+                <PitSpeedPlate
+                  withUnit={showUnits}
+                  showLimiterPlate={showLimiterPlate}
+                />
               </div>
             )}
 

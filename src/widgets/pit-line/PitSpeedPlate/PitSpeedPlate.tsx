@@ -16,24 +16,27 @@ import styles from './PitSpeedPlate.module.scss';
  */
 interface PitSpeedPlateProps {
   withUnit: boolean;
+  showLimiterPlate: boolean;
 }
 
-export const PitSpeedPlate = observer(({ withUnit }: PitSpeedPlateProps) => {
-  const { isPitLimitReleased, isLimiterOn } = usePitServiceWidgetStore();
+export const PitSpeedPlate = observer(
+  ({ withUnit, showLimiterPlate }: PitSpeedPlateProps) => {
+    const { isPitLimitReleased, isLimiterOn } = usePitServiceWidgetStore();
 
-  if (isPitLimitReleased) {
-    return (
-      <div className={`${styles.row} ${styles.rowReleased}`}>
-        <span className={styles.flatValue}>GO!</span>
+    if (isPitLimitReleased) {
+      return (
+        <div className={`${styles.row} ${styles.rowReleased}`}>
+          <span className={styles.flatValue}>GO!</span>
 
-        <span className={styles.label}>EXIT</span>
-      </div>
-    );
+          <span className={styles.label}>EXIT</span>
+        </div>
+      );
+    }
+
+    if (isLimiterOn && !showLimiterPlate) {
+      return <PitLimiterRow withUnit={withUnit} />;
+    }
+
+    return <PitSpeedGauge withUnit={withUnit} />;
   }
-
-  if (isLimiterOn) {
-    return <PitLimiterRow withUnit={withUnit} />;
-  }
-
-  return <PitSpeedGauge withUnit={withUnit} />;
-});
+);

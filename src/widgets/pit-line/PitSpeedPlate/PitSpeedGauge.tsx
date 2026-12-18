@@ -24,7 +24,7 @@ const LIFT_LEFT_PROPERTY = '--speed-lift-left';
 const LIFT_WIDTH_PROPERTY = '--speed-lift-width';
 
 /**
- * The gauge state, without the limiter: the speed itself, written against the
+ * The gauge shows the speed itself, written against the
  * limit line rather than beside it. The number rides under the line while the
  * speed is legal and jumps over it the moment it is not, so the offence is a
  * change of position as well as of colour — read from the corner of an eye that

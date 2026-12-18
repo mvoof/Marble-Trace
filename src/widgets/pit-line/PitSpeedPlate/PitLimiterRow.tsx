@@ -6,24 +6,16 @@ import { useLiveParts } from '@shared/ui/live/live-parts';
 import { usePlayerStore } from '@entities/player/player-context';
 import { useUnitsStore } from '@entities/app-settings/units-context';
 
-import { useWidgetSettings } from '@entities/layout/useWidgetSettings';
-import type { PitLineWidgetSettings } from '../settings-schema';
-
 import styles from './PitSpeedPlate.module.scss';
 
 /**
- * With the limiter engaged the sim holds the speed for the driver, so the row
- * stops being a gauge: there is nothing to measure against the limit any more,
- * and the speed alone is what is left to read. It still moves every tick and is
- * written straight to its span.
+ * The inline LIM indicator replaces the gauge but keeps the live speed.
  */
 interface PitLimiterRowProps {
   withUnit: boolean;
 }
 
 export const PitLimiterRow = observer(({ withUnit }: PitLimiterRowProps) => {
-  const { showLimiterPlate } =
-    useWidgetSettings<PitLineWidgetSettings>('pit-line');
   const player = usePlayerStore();
   const units = useUnitsStore();
 
@@ -42,15 +34,10 @@ export const PitLimiterRow = observer(({ withUnit }: PitLimiterRowProps) => {
   );
 
   return (
-    <div
-      ref={rowRef}
-      className={
-        showLimiterPlate ? styles.row : `${styles.row} ${styles.rowLimiter}`
-      }
-    >
+    <div ref={rowRef} className={`${styles.row} ${styles.rowLimiter}`}>
       <span ref={parts.ref('value')} className={styles.flatValue} />
 
-      {!showLimiterPlate && <span className={styles.label}>LIM</span>}
+      <span className={styles.label}>LIM</span>
 
       {/* Read once, so it keeps out of the way at the foot of the column. */}
       {withUnit && (
