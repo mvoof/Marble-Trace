@@ -15,8 +15,6 @@ import styles from './PitSpeedPlate.module.scss';
 
 const PCT = 100;
 
-const NO_LIMIT_TEXT = '—';
-
 const FILL_WIDTH_PROPERTY = '--speed-fill';
 const OVER_LEFT_PROPERTY = '--speed-over-left';
 const OVER_WIDTH_PROPERTY = '--speed-over-width';
@@ -62,10 +60,7 @@ export const PitSpeedGauge = observer((props: PitSpeedGaugeProps) => {
           : null
       );
 
-      const speedText =
-        limitMs > 0
-          ? Math.round(speedMs * units.speedFactor).toString()
-          : NO_LIMIT_TEXT;
+      const speedText = Math.round(speedMs * units.speedFactor).toString();
 
       scheduleWrite(() => {
         writeStyle(element, FILL_WIDTH_PROPERTY, `${view.fill * PCT}%`);
