@@ -10,11 +10,7 @@ import { useBackendComputedStore } from '@entities/cars/computed-context';
 import { useAppSettingsStore } from '@entities/app-settings/app-settings-context';
 import { useUnitsStore } from '@entities/app-settings/units-context';
 import { useWidgetSettings } from '@entities/layout/useWidgetSettings';
-import {
-  type FuelLapsStatus,
-  fuelUnitShort,
-  getSummaryAvgLabel,
-} from '../fuel-utils';
+import { type FuelLapsStatus, getSummaryAvgLabel } from '../fuel-utils';
 import { useFuelLapsStatus } from '../use-fuel-status';
 import type { FuelWidgetSettings } from '../settings-schema';
 import styles from './FuelSummaryRow.module.scss';
@@ -83,7 +79,6 @@ export const FuelSummaryRow = observer(() => {
           ) / FUEL_DISPLAY_PRECISION
         ).toFixed(2);
   const averageClass = resolveAverageClass(averageText, limitText);
-  const unit = fuelUnitShort(unitSystem);
 
   const lapsClass = lapsStatus !== null ? LAPS_STATUS_CLASSES[lapsStatus] : '';
 
@@ -140,8 +135,8 @@ export const FuelSummaryRow = observer(() => {
           text={shortageText}
         />
 
-        <span className={styles.sideUnitDim}>
-          {unit} {isShort ? 'need' : 'spare'}
+        <span className={styles.finishStatus}>
+          {isShort ? 'NEED' : 'SPARE'}
         </span>
       </div>
     </div>
