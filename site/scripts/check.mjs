@@ -90,7 +90,7 @@ for (const locale of locales) {
   }
 
   assert.equal(home.querySelectorAll('.wg-item').length, 33);
-  assert.equal(home.querySelectorAll('.wg-setup').length, 101);
+  assert.equal(home.querySelectorAll('.wg-setup').length, 102);
 
   for (const item of home.querySelectorAll('.wg-item')) {
     const key = item.getAttribute('data-widget');

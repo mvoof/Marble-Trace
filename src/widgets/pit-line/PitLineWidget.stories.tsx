@@ -14,7 +14,9 @@ import {
 } from '@/storybook/define-widget-stories';
 import type { PitLineWidgetSettings } from './settings-schema';
 
-interface StoryArgs {
+interface StoryArgs extends Partial<
+  Pick<PitLineWidgetSettings, 'showLimiterPlate'>
+> {
   /**
    * Where the car is in the lane and what it is doing there. Left undefined —
    * which is what a story naming a scenario does — the scenario's own lane is
@@ -146,6 +148,11 @@ export const OverPitLimit: Story = {
 // distance, which is when it turns green.
 export const BrakeForBox: Story = {
   parameters: previewScenario('pit-limiter'),
+};
+
+export const SeparateLimiterPlate: Story = {
+  parameters: previewScenario('pit-limiter'),
+  args: { showLimiterPlate: true },
 };
 
 export const LiftOffAhead: Story = {

@@ -898,32 +898,42 @@
     ]
   },
   "assets/widgets/pit-line-brake.png": {
-    "width": 240,
-    "height": 1287,
+    "width": 360,
+    "height": 1620,
     "variants": [
       {
-        "width": 240,
-        "path": "assets/img/widgets/pit-line-brake-240.webp"
+        "width": 360,
+        "path": "assets/img/widgets/pit-line-brake-360.webp"
+      }
+    ]
+  },
+  "assets/widgets/pit-line-limiter.png": {
+    "width": 360,
+    "height": 1218,
+    "variants": [
+      {
+        "width": 360,
+        "path": "assets/img/widgets/pit-line-limiter-360.webp"
       }
     ]
   },
   "assets/widgets/pit-line-over-limit.png": {
-    "width": 240,
-    "height": 1140,
+    "width": 360,
+    "height": 1254,
     "variants": [
       {
-        "width": 240,
-        "path": "assets/img/widgets/pit-line-over-limit-240.webp"
+        "width": 360,
+        "path": "assets/img/widgets/pit-line-over-limit-360.webp"
       }
     ]
   },
   "assets/widgets/pit-line.png": {
-    "width": 240,
+    "width": 360,
     "height": 1254,
     "variants": [
       {
-        "width": 240,
-        "path": "assets/img/widgets/pit-line-240.webp"
+        "width": 360,
+        "path": "assets/img/widgets/pit-line-360.webp"
       }
     ]
   },

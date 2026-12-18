@@ -151,6 +151,7 @@ const SHOTS = {
   'sector-matrix-behind': ['SectorMatrixWidget', 'behind'],
   'sector-matrix-four': ['SectorMatrixWidget', 'four-sectors'],
   'pit-line-over-limit': ['PitLineWidget', 'over-pit-limit'],
+  'pit-line-limiter': ['PitLineWidget', 'separate-limiter-plate'],
   'pit-line-brake': ['PitLineWidget', 'pit-exit-go'],
   'crew-radio-listening': ['CrewRadioWidget', 'listening'],
   'crew-radio-refused': ['CrewRadioWidget', 'refused'],
