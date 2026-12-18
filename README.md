@@ -480,8 +480,10 @@ All other names, Aptabase among them, are the property of their respective owner
 
 ## License
 
-The Marble Trace source code is licensed under the [GNU General Public License v3.0 (GPL-3.0)](LICENSE). © 2026 voof
+The Marble Trace source code is licensed under the [GNU General Public License v3.0 (GPL-3.0)](LICENSE). © 2026 mvoof
 
 The Marble Trace name, logo, and other branding are not licensed under the GPL-3.0. Permission to use, modify, and distribute the source code does not grant permission to use the Marble Trace name or logo in a way that suggests an official or endorsed version.
 
 Forks and derivative works that are distributed (conveyed, in the GPL's terms) must comply with the GPL-3.0 license; private modifications you do not distribute carry no such obligations. If you distribute a modified version under a different name or branding, please make it clear that it is not the official Marble Trace project.
+
+See the [Trademark Policy](TRADEMARK.md) for full details, including rules for third-party products and services.
