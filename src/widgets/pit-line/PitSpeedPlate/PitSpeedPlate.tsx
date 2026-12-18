@@ -45,6 +45,7 @@ export const PitSpeedPlate = observer(
     return (
       <PitSpeedGauge
         withUnit={withUnit}
+        isLimiterOn={isLimiterOn}
         showAccelerationPreview={showAccelerationPreview && !isLimiterOn}
       />
     );

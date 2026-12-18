@@ -35,6 +35,7 @@ const LIFT_WIDTH_PROPERTY = '--speed-lift-width';
  */
 interface PitSpeedGaugeProps {
   withUnit: boolean;
+  isLimiterOn: boolean;
   showAccelerationPreview: boolean;
 }
 
@@ -98,7 +99,7 @@ export const PitSpeedGauge = observer((props: PitSpeedGaugeProps) => {
   );
 
   return (
-    <div ref={rowRef} className={styles.row}>
+    <div ref={rowRef} className={styles.row} data-limiter={props.isLimiterOn}>
       <span className={styles.trackAllowed} />
 
       <span className={styles.trackPenalty} />

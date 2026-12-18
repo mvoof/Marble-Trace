@@ -6,6 +6,12 @@ $speed-limit-seam: $pit-readout-seam;
 // The column is the gauge: two tracks stacked, the seam between them the pit
 // limit. Everything drawn in it is absolutely positioned behind the readout.
 .row {
+  --speed-limit-color: #{$race-red};
+
+  &[data-limiter='true'] {
+    --speed-limit-color: #{$race-blue};
+  }
+
   position: relative;
   display: flex;
   flex-direction: column;
@@ -35,8 +41,7 @@ $speed-limit-seam: $pit-readout-seam;
   background: rgba($race-green, 0.35);
 }
 
-// The long green track is everything below the limit, the short red one at the
-// top the overspeed the driver still has time to correct.
+// The short upper track covers speeds above the limit.
 .trackAllowed,
 .trackPenalty {
   position: absolute;
@@ -53,7 +58,7 @@ $speed-limit-seam: $pit-readout-seam;
 .trackPenalty {
   top: 0;
   height: 100% - $speed-limit-seam;
-  background: rgba($race-red, 0.14);
+  background: color-mix(in srgb, var(--speed-limit-color) 14%, transparent);
 }
 
 .fill {
@@ -71,7 +76,7 @@ $speed-limit-seam: $pit-readout-seam;
   left: 0;
   right: 0;
   height: var(--speed-over-width, 0%);
-  background: rgba($race-red, 0.5);
+  background: color-mix(in srgb, var(--speed-limit-color) 50%, transparent);
 }
 
 // Hatched, so it never reads as a fill of its own: it is a warning about where
@@ -96,7 +101,7 @@ $speed-limit-seam: $pit-readout-seam;
   left: 0;
   right: 0;
   height: 1px;
-  background: rgba($race-red, 0.8);
+  background: color-mix(in srgb, var(--speed-limit-color) 80%, transparent);
 }
 
 .label {
@@ -137,7 +142,7 @@ $speed-limit-seam: $pit-readout-seam;
 
 // The speed is the number the whole column exists for, so it is the biggest
 // thing on it. Under the limit it hangs below the line; over it, it stands
-// above the line, in the red band it has just driven into.
+// above the line, in the upper band.
 .value {
   @extend %readout-number;
 
@@ -163,7 +168,7 @@ $speed-limit-seam: $pit-readout-seam;
 .value[data-limit='over'] {
   top: auto;
   bottom: sp(xxs);
-  color: $race-red;
+  color: var(--speed-limit-color);
 }
 
 .unit {
