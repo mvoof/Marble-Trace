@@ -155,6 +155,14 @@ describe('pit scenarios', () => {
     expect(on & PIT_LIMITER_BIT).toBe(PIT_LIMITER_BIT);
   });
 
+  it('shows the overspeed gauge with the limiter off', () => {
+    const store = seed('pit-over-limit');
+
+    expect(store.pitServiceWidget.isLimiterOn).toBe(false);
+    expect(store.session.sessionInfo?.trackPitSpeedLimit).toBe('55 kph');
+    expect((store.player.carDynamics?.speed ?? 0) * 3.6).toBeGreaterThan(55);
+  });
+
   it('counts down to the exit once the stall is behind the car', () => {
     const store = seed('pit-over-limit');
 

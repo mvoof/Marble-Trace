@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Website:** Find Relative Map under Awareness and see updated Fuel and Pit Line screenshots, including the separate limiter plate.
 - **Fuel:** Larger lap estimates now line up in a separate row below each consumption figure. The header and summary repeat fewer units.
 - **Pit Line:** The redesigned speed gauge lets you hide the yellow acceleration preview and show LIM ON/OFF on a separate plate so the gauge stays visible with the limiter on.
 - **Relative and Standings:** The footer now uses a thermometer for air temperature, a road for track temperature, waves for wetness and a wrench for pit stops.
@@ -26,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Pit Line:** The Over the limit preview now shows the red overspeed warning instead of the active limiter.
 - **Overlays:** If the WebView2 renderer crashes, the affected overlay tries to reload automatically. Each overlay gets one attempt every 60 seconds. Another crash during that time won’t trigger a retry.
 - **Session deletion:** If Windows blocks deletion of a telemetry file, the dialog reports the error and the session stays in the history.
 

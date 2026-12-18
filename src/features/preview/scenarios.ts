@@ -878,10 +878,9 @@ const WIDGET_SCENARIOS: PreviewScenario[] = [
     label: 'Pit — over speed limit',
     apply: (store) => {
       seedSampleTelemetry(store);
-      // Past the stall and running for the exit, over the cap: the widest the
-      // speed block ever gets, with the bar counting down to pit exit.
+      // The active limiter replaces the overspeed gauge with the LIM row.
       applyPitLane(store, {
-        limiterOn: true,
+        limiterOn: false,
         speedKmh: 70,
         pitTarget: { laneProgressPct: 0.7, distM: 107, target: 'pitExit' },
       });
