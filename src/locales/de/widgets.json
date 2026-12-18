@@ -908,7 +908,7 @@
       "showPitSpeed": "Boxengassengeschwindigkeit",
       "showPitSpeedDesc": "Aktuelle Geschwindigkeit im Vergleich zum Limit, mit Lupfbereich und Status des Geschwindigkeitsbegrenzers.",
       "showAccelerationPreview": "Beschleunigungsprognose",
-      "showAccelerationPreviewDesc": "Bei ausgeschaltetem Begrenzer zeigt ein gelber Bereich die bei aktueller Beschleunigung erwartete Geschwindigkeit.",
+      "showAccelerationPreviewDesc": "Bei ausgeschaltetem Begrenzer zeigt der gelbe Bereich die erwartete Geschwindigkeit in 0,3 Sekunden bei gleichbleibender Beschleunigung.",
       "showLimiterPlate": "Separate Begrenzeranzeige",
       "showLimiterPlateDesc": "LIM ON oder LIM OFF über den Balken anzeigen. Die blaue Füllung und LIM entfallen in der Geschwindigkeitsspalte.",
       "showLimitPlate": "Limitanzeige",
