@@ -292,7 +292,7 @@
       "showStatMaxDesc": "MAX — höchster Verbrauch auf einer gewerteten Runde.",
       "showNextStopForecast": "Prognose für nächsten Stopp",
       "showNextStopForecastDesc": "Geschätzte Runde und Zeit bis zum Öffnen des Boxenfensters.",
-      "showFuelSaving": "Kraftstofflimit",
+      "showFuelSaving": "Zielverbrauch",
       "showFuelSavingDesc": "Maximaler Verbrauch pro Runde, um den Boxenstopp um eine Runde zu verschieben."
     },
     "enginePanel": {

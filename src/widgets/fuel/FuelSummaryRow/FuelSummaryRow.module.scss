@@ -93,19 +93,11 @@
   color: $chip-danger;
 }
 
-.sideUnit,
-.sideUnitDim {
+.finishStatus {
   font-family: $font-mono;
   font-size: wfs(9);
   line-height: #{wfs(16)};
   white-space: nowrap;
-}
-
-.sideUnit {
-  color: $table-empty-text;
-}
-
-.sideUnitDim {
   color: $chip-text-muted;
 }
 
@@ -125,4 +117,17 @@
   line-height: 1;
   letter-spacing: -0.02em;
   color: var(--laps-text);
+}
+
+.withTarget {
+  padding: sp(xxs) sp(xxxs);
+
+  .sideLabel {
+    line-height: #{wfs(12)};
+    margin-bottom: 0;
+  }
+}
+
+.targetValue {
+  font-size: fs(md);
 }

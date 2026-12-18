@@ -1,11 +1,7 @@
 import { useWidgetSettings } from '@entities/layout/useWidgetSettings';
 import { observer } from 'mobx-react-lite';
 
-import {
-  formatFuel,
-  litersToDisplayFuel,
-  EMPTY_VALUE,
-} from '@shared/lib/telemetry-format';
+import { formatFuel, EMPTY_VALUE } from '@shared/lib/telemetry-format';
 import { useBackendComputedStore } from '@entities/cars/computed-context';
 import { usePlayerStore } from '@entities/player/player-context';
 import { useAppSettingsStore } from '@entities/app-settings/app-settings-context';
@@ -13,7 +9,6 @@ import { useUnitsStore } from '@entities/app-settings/units-context';
 import {
   computeLapsToEmpty,
   EMPTY_FUEL_HISTORY_STATS,
-  fuelUnitShort,
   type FuelStatKey,
   getFuelStatLabel,
   getVisibleFuelStatKeys,
@@ -25,8 +20,6 @@ import {
 import styles from './FuelStatsRow.module.scss';
 import type { FuelHistoryStats } from '@shared/contracts/generated/bindings';
 import type { FuelWidgetSettings } from '../settings-schema';
-
-const FUEL_DISPLAY_PRECISION = 100;
 
 /**
  * LAST against the history's own average — the same split the chart's bars
@@ -59,7 +52,7 @@ export const FuelStatsRow = observer(() => {
     appSettings.fuelAvgWindow
   );
 
-  const columnCount = visibleKeys.length + Number(settings.showFuelSaving);
+  const columnCount = visibleKeys.length;
 
   if (columnCount === 0) {
     return null;
@@ -72,16 +65,6 @@ export const FuelStatsRow = observer(() => {
   // frame — and so a remote screen gets the figures instead of recomputing
   // them per device.
   const stats = fuel?.historyStats ?? EMPTY_FUEL_HISTORY_STATS;
-  const limit = fuel?.stintFuelLimit ?? null;
-  const limitText =
-    limit === null
-      ? EMPTY_VALUE
-      : (
-          Math.floor(
-            litersToDisplayFuel(limit, unitSystem) * FUEL_DISPLAY_PRECISION
-          ) / FUEL_DISPLAY_PRECISION
-        ).toFixed(2);
-
   const formatConsumption = (value: number | null): string =>
     value !== null ? formatFuel(value, unitSystem) : EMPTY_VALUE;
 
@@ -105,14 +88,6 @@ export const FuelStatsRow = observer(() => {
           tone={resolveStatTone(key, stats)}
         />
       ))}
-      {settings.showFuelSaving && (
-        <FuelStatsCell
-          label="LIMIT"
-          consumption={limitText}
-          unit={`${fuelUnitShort(unitSystem)}/lap`}
-          tone="neutral"
-        />
-      )}
     </div>
   );
 });

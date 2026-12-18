@@ -11,7 +11,6 @@ import type { UnitSystem } from '@shared/contracts/domain';
 import { usePlayerStore } from '@entities/player/player-context';
 import { useSessionStore } from '@entities/session/session-context';
 import { useUnitsStore } from '@entities/app-settings/units-context';
-import { fuelUnitShort } from '../fuel-utils';
 import { useFuelLapsStatus } from '../use-fuel-status';
 
 import styles from './FuelHeader.module.scss';
@@ -57,8 +56,6 @@ export const FuelHeader = observer(() => {
             /{Math.round(litersToDisplayFuel(fuelMax, unitSystem))}
           </span>
         )}
-
-        <span className={styles.levelUnit}>{fuelUnitShort(unitSystem)}</span>
       </span>
     </div>
   );

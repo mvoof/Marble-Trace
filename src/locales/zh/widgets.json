@@ -269,7 +269,7 @@
       "showStatMaxDesc": "MAX — 计入统计的单圈最高油耗。",
       "showNextStopForecast": "下一次进站预测",
       "showNextStopForecastDesc": "预计进站窗口开启的圈数与时间。",
-      "showFuelSaving": "燃油消耗上限",
+      "showFuelSaving": "目标油耗",
       "showFuelSavingDesc": "为推迟一圈进站所允许的每圈最大油耗。"
     },
     "enginePanel": {

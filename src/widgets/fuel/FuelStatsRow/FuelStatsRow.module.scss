@@ -1,6 +1,8 @@
 // The detail row under the summary: a shade lighter, hairlines between cells.
 .statsRow {
   display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: auto auto;
   background: $table-bar-bg;
   border-bottom: 1px solid $chip-neutral-border;
 }

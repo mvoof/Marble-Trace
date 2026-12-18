@@ -27,7 +27,6 @@
 .level {
   display: flex;
   align-items: baseline;
-  gap: sp(xxs);
   font-family: $font-mono;
   white-space: nowrap;
 }
@@ -42,14 +41,7 @@
 
 // The capacity, a step down and quieter, so the level leads.
 .levelMax {
-  margin-left: calc(-1 * #{sp(xxs)});
   font-size: fs(xs);
   font-weight: 600;
-  color: $chip-text-muted;
-}
-
-.levelUnit {
-  font-size: fs(xxxs);
-  font-weight: 700;
   color: $chip-text-muted;
 }

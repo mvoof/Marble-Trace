@@ -269,7 +269,7 @@
       "showStatMaxDesc": "MAX — наибольший расход за зачтённый круг.",
       "showNextStopForecast": "Прогноз следующего пит-стопа",
       "showNextStopForecastDesc": "Ожидаемый круг и время до открытия пит-окна.",
-      "showFuelSaving": "Лимит расхода топлива",
+      "showFuelSaving": "Таргет расхода топлива",
       "showFuelSavingDesc": "Максимальный расход на круг, чтобы отложить пит-стоп на один круг."
     },
     "enginePanel": {
