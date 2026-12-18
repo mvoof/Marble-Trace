@@ -292,7 +292,7 @@
       "showStatMaxDesc": "MAX — consommation la plus élevée sur un tour retenu.",
       "showNextStopForecast": "Prévision du prochain arrêt",
       "showNextStopForecastDesc": "Tour et temps estimés avant l’ouverture de la fenêtre d’arrêt.",
-      "showFuelSaving": "Limite de consommation",
+      "showFuelSaving": "Consommation cible",
       "showFuelSavingDesc": "Consommation maximale par tour pour retarder l’arrêt d’un tour."
     },
     "enginePanel": {

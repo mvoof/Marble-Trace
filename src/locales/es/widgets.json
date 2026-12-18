@@ -269,7 +269,7 @@
       "showStatMaxDesc": "MAX — mayor consumo en una vuelta válida.",
       "showNextStopForecast": "Previsión de la próxima parada",
       "showNextStopForecastDesc": "Vuelta y tiempo estimados hasta que se abra la ventana de boxes.",
-      "showFuelSaving": "Límite de consumo",
+      "showFuelSaving": "Consumo objetivo",
       "showFuelSavingDesc": "Consumo máximo por vuelta para retrasar la parada una vuelta."
     },
     "enginePanel": {

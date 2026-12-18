@@ -269,7 +269,7 @@
       "showStatMaxDesc": "MAX — highest fuel use on a counted lap.",
       "showNextStopForecast": "Next Stop Forecast",
       "showNextStopForecastDesc": "Estimated lap and time until the pit window opens.",
-      "showFuelSaving": "Fuel Limit",
+      "showFuelSaving": "Fuel Target",
       "showFuelSavingDesc": "Maximum fuel per lap to delay the pit stop by one lap."
     },
     "enginePanel": {

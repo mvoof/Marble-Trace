@@ -292,7 +292,7 @@
       "showStatMaxDesc": "MAX — maior consumo em uma volta válida.",
       "showNextStopForecast": "Previsão da próxima parada",
       "showNextStopForecastDesc": "Volta e tempo estimados até a abertura da janela de pit.",
-      "showFuelSaving": "Limite de consumo",
+      "showFuelSaving": "Meta de consumo",
       "showFuelSavingDesc": "Consumo máximo por volta para adiar a parada em uma volta."
     },
     "enginePanel": {

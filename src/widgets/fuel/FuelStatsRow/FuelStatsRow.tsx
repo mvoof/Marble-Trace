@@ -107,7 +107,7 @@ export const FuelStatsRow = observer(() => {
       ))}
       {settings.showFuelSaving && (
         <FuelStatsCell
-          label="LIMIT"
+          label="TARGET"
           consumption={limitText}
           unit={`${fuelUnitShort(unitSystem)}/lap`}
           tone="neutral"
