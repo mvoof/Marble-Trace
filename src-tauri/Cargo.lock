@@ -2639,9 +2639,9 @@ dependencies = [
 
 [[package]]
 name = "kerb"
-version = "0.4.0"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c21d08dd111e5bc44eb7100892975cb36a241f01cc59a5267b5fd12078c78871"
+checksum = "a3e58fc9a8727f44aee65337948407927d68be43f3844da2c92fdaf9823448e0"
 dependencies = [
  "encoding_rs",
  "serde",
