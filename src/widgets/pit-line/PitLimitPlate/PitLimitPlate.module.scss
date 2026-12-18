@@ -4,11 +4,34 @@
 // showing it never takes height from the bars. Never narrower than the widget,
 // and wider when the figures need it, centred over the bars either way. Its
 // corners are the bars'.
-.plate {
+.plates {
   position: absolute;
   bottom: calc(100% + #{sp(xs)});
   left: 50%;
   transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: sp(xs);
+  min-width: 100%;
+}
+
+.limiter {
+  padding: sp(xs);
+  border-radius: radius(md);
+  font-family: $font-mono;
+  font-size: fs(lg);
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+  color: $widget-text-primary;
+  background: plate($widget-status-danger);
+
+  &[data-active='true'] {
+    background: plate($race-blue);
+  }
+}
+
+.plate {
   box-sizing: border-box;
   display: flex;
   align-items: baseline;

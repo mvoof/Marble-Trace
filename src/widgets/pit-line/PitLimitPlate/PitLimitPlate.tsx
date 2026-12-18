@@ -15,33 +15,45 @@ import styles from './PitLimitPlate.module.scss';
  */
 interface PitLimitPlateProps {
   withUnit: boolean;
+  showLimit: boolean;
+  showLimiter: boolean;
 }
 
-export const PitLimitPlate = observer(({ withUnit }: PitLimitPlateProps) => {
-  const sessionStore = useSessionStore();
-  const units = useUnitsStore();
-  const pitService = usePitServiceWidgetStore();
+export const PitLimitPlate = observer(
+  ({ withUnit, showLimit, showLimiter }: PitLimitPlateProps) => {
+    const sessionStore = useSessionStore();
+    const units = useUnitsStore();
+    const pitService = usePitServiceWidgetStore();
 
-  const limitMs = parsePitSpeedLimitMs(
-    sessionStore.sessionInfo?.trackPitSpeedLimit
-  );
+    const limitMs = parsePitSpeedLimitMs(
+      sessionStore.sessionInfo?.trackPitSpeedLimit
+    );
 
-  const isShown =
-    limitMs > 0 && !pitService.isLimiterOn && !pitService.isPitLimitReleased;
+    const showSign = showLimit && limitMs > 0 && !pitService.isLimiterOn;
 
-  if (!isShown) {
-    return null;
+    if (pitService.isPitLimitReleased || (!showSign && !showLimiter)) {
+      return null;
+    }
+
+    return (
+      <div className={styles.plates}>
+        {showSign && (
+          <div className={styles.plate}>
+            <span className={styles.value}>
+              {Math.round(limitMs * units.speedFactor)}
+            </span>
+
+            {withUnit && (
+              <span className={styles.unit}>{speedUnit(units.unitSystem)}</span>
+            )}
+          </div>
+        )}
+        {showLimiter && (
+          <div className={styles.limiter} data-active={pitService.isLimiterOn}>
+            {pitService.isLimiterOn ? 'LIM ON' : 'LIM OFF'}
+          </div>
+        )}
+      </div>
+    );
   }
-
-  return (
-    <div className={styles.plate}>
-      <span className={styles.value}>
-        {Math.round(limitMs * units.speedFactor)}
-      </span>
-
-      {withUnit && (
-        <span className={styles.unit}>{speedUnit(units.unitSystem)}</span>
-      )}
-    </div>
-  );
-});
+);

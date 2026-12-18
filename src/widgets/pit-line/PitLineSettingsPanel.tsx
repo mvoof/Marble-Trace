@@ -47,6 +47,10 @@ export const PitLineSettingsPanel = observer(() => {
 
         <Row setting="showLimitPlate" dependsOn="showPitSpeed" />
 
+        <Row setting="showLimiterPlate" dependsOn="showPitSpeed" />
+
+        <Row setting="showAccelerationPreview" dependsOn="showPitSpeed" />
+
         <Row setting="showPitApproach" />
 
         <Row setting="showPitBrakeCue" dependsOn="showPitApproach" />

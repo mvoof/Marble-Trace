@@ -808,6 +808,10 @@
     "pitLine": {
       "showPitSpeed": "Pit Lane Speed",
       "showPitSpeedDesc": "Current speed read against the pit limit, with the lift-off band and the limiter state.",
+      "showAccelerationPreview": "Acceleration preview",
+      "showAccelerationPreviewDesc": "When the limiter is off, a yellow band shows the speed expected in 0.3 seconds if acceleration stays constant.",
+      "showLimiterPlate": "Separate limiter indicator",
+      "showLimiterPlateDesc": "Show LIM ON or LIM OFF above the bars and remove the blue fill and LIM label from the speed column.",
       "showLimitPlate": "Limit plate",
       "showLimitPlateDesc": "The pit speed limit as a sign above the bars, on the way in and on pit road while the limiter is off. It stays up over the limit too.",
       "showPitApproach": "Pit Approach",

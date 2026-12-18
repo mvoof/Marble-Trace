@@ -15,8 +15,6 @@ import styles from './PitSpeedPlate.module.scss';
 
 const PCT = 100;
 
-const NO_LIMIT_TEXT = '—';
-
 const FILL_WIDTH_PROPERTY = '--speed-fill';
 const OVER_LEFT_PROPERTY = '--speed-over-left';
 const OVER_WIDTH_PROPERTY = '--speed-over-width';
@@ -24,20 +22,20 @@ const LIFT_LEFT_PROPERTY = '--speed-lift-left';
 const LIFT_WIDTH_PROPERTY = '--speed-lift-width';
 
 /**
- * The gauge state, without the limiter: the speed itself, written against the
- * limit line rather than beside it. The number rides under the line while the
- * speed is legal and jumps over it the moment it is not, so the offence is a
- * change of position as well as of colour — read from the corner of an eye that
- * is on the lane, not on the widget.
+ * With the limiter engaged, small fluctuations around the limit must not
+ * move the same displayed number back and forth across the line.
  *
  * Speed changes on every physics tick, so the bars and the number are written
  * straight to the DOM and React renders the row once. See `docs/rendering.md`.
  */
 interface PitSpeedGaugeProps {
   withUnit: boolean;
+  isLimiterOn: boolean;
+  showAccelerationPreview: boolean;
 }
 
-export const PitSpeedGauge = observer(({ withUnit }: PitSpeedGaugeProps) => {
+export const PitSpeedGauge = observer((props: PitSpeedGaugeProps) => {
+  const { withUnit, isLimiterOn, showAccelerationPreview } = props;
   const player = usePlayerStore();
   const sessionStore = useSessionStore();
   const units = useUnitsStore();
@@ -54,13 +52,17 @@ export const PitSpeedGauge = observer(({ withUnit }: PitSpeedGaugeProps) => {
       const view = buildSpeedRow(
         speedMs,
         limitMs,
-        player.carDynamics?.long_accel ?? null
+        showAccelerationPreview
+          ? (player.carDynamics?.long_accel ?? null)
+          : null
       );
 
-      const speedText =
-        limitMs > 0
-          ? Math.round(speedMs * units.speedFactor).toString()
-          : NO_LIMIT_TEXT;
+      const displayedSpeed = Math.round(speedMs * units.speedFactor);
+      const showAboveLimit =
+        view.isOver &&
+        (!isLimiterOn ||
+          displayedSpeed > Math.round(limitMs * units.speedFactor));
+      const speedText = displayedSpeed.toString();
 
       scheduleWrite(() => {
         writeStyle(element, FILL_WIDTH_PROPERTY, `${view.fill * PCT}%`);
@@ -86,15 +88,15 @@ export const PitSpeedGauge = observer(({ withUnit }: PitSpeedGaugeProps) => {
           );
         }
 
-        parts.state('value', 'limit', view.isOver ? 'over' : 'under');
+        parts.state('value', 'limit', showAboveLimit ? 'over' : 'under');
         parts.text('value', speedText);
       });
     },
-    [player, sessionStore, units, parts]
+    [player, sessionStore, units, parts, showAccelerationPreview, isLimiterOn]
   );
 
   return (
-    <div ref={rowRef} className={styles.row}>
+    <div ref={rowRef} className={styles.row} data-limiter={isLimiterOn}>
       <span className={styles.trackAllowed} />
 
       <span className={styles.trackPenalty} />

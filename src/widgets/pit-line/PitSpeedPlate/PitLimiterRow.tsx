@@ -9,10 +9,7 @@ import { useUnitsStore } from '@entities/app-settings/units-context';
 import styles from './PitSpeedPlate.module.scss';
 
 /**
- * With the limiter engaged the sim holds the speed for the driver, so the row
- * stops being a gauge: there is nothing to measure against the limit any more,
- * and the speed alone is what is left to read. It still moves every tick and is
- * written straight to its span.
+ * The inline LIM indicator replaces the gauge but keeps the live speed.
  */
 interface PitLimiterRowProps {
   withUnit: boolean;

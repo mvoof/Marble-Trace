@@ -16,24 +16,38 @@ import styles from './PitSpeedPlate.module.scss';
  */
 interface PitSpeedPlateProps {
   withUnit: boolean;
+  showLimiterPlate: boolean;
+  showAccelerationPreview: boolean;
 }
 
-export const PitSpeedPlate = observer(({ withUnit }: PitSpeedPlateProps) => {
-  const { isPitLimitReleased, isLimiterOn } = usePitServiceWidgetStore();
+export const PitSpeedPlate = observer(
+  ({
+    withUnit,
+    showLimiterPlate,
+    showAccelerationPreview,
+  }: PitSpeedPlateProps) => {
+    const { isPitLimitReleased, isLimiterOn } = usePitServiceWidgetStore();
 
-  if (isPitLimitReleased) {
+    if (isPitLimitReleased) {
+      return (
+        <div className={`${styles.row} ${styles.rowReleased}`}>
+          <span className={styles.flatValue}>GO!</span>
+
+          <span className={styles.label}>EXIT</span>
+        </div>
+      );
+    }
+
+    if (isLimiterOn && !showLimiterPlate) {
+      return <PitLimiterRow withUnit={withUnit} />;
+    }
+
     return (
-      <div className={`${styles.row} ${styles.rowReleased}`}>
-        <span className={styles.flatValue}>GO!</span>
-
-        <span className={styles.label}>EXIT</span>
-      </div>
+      <PitSpeedGauge
+        withUnit={withUnit}
+        isLimiterOn={isLimiterOn}
+        showAccelerationPreview={showAccelerationPreview && !isLimiterOn}
+      />
     );
   }
-
-  if (isLimiterOn) {
-    return <PitLimiterRow withUnit={withUnit} />;
-  }
-
-  return <PitSpeedGauge withUnit={withUnit} />;
-});
+);

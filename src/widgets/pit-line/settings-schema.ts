@@ -12,6 +12,8 @@ export const PIT_LINE_SETTINGS = defineSettings('pitLine', {
    * holding the car to it. Read with the speed column, so it goes with it.
    */
   showLimitPlate: bool(true),
+  showLimiterPlate: bool(false),
+  showAccelerationPreview: bool(true),
   /**
    * The approach rail: a bar that fills to the stall on the way in and to the
    * pit exit once the box is behind us, with the braking cue on it. Read
