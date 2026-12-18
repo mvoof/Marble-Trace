@@ -7,12 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.33.0] — 2026-12-18
+
 ### Added
 
 - **Relative:** Show each driver's tire compound in a movable column. It's off by default.
 - **Weather, Relative and Standings:** See how much rubber was on the track at the start of the session. Weather lets you toggle track usage and wetness separately.
 - **Telemetry files:** See the database size and free space by clearing stored lap analysis and setups or deleting imported .ibt files before a selected date, while keeping session statistics.
-
 - **Fuel:** Show an optional per-lap target below average consumption to stretch a stint by one lap. The average changes color to show whether you're on target.
 - **Widget chips:** Choose colored, neutral, or frameless chips for Sector Matrix lap times, the Fuel pit forecast, Lap Log's best lap, and Coach's reference lap.
 
@@ -30,7 +31,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Pit Line:** The Over the limit preview now shows the red overspeed warning instead of the active limiter.
 - **Overlays:** If the WebView2 renderer crashes, the affected overlay tries to reload automatically. Each overlay gets one attempt every 60 seconds. Another crash during that time won’t trigger a retry.
 - **Session deletion:** If Windows blocks deletion of a telemetry file, the dialog reports the error and the session stays in the history.
-
 - **Input Trace:** Corner speed boxes keep a fixed width as the numbers change, with a small gap between them above or below the speed and gear.
 - **App Updates:** Fixed installer links that pointed to the release draft and broke after publication.
 - **Fuel:** Widget previews now show the configured fuel averaging window.
