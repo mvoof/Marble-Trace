@@ -35,9 +35,11 @@ const LIFT_WIDTH_PROPERTY = '--speed-lift-width';
  */
 interface PitSpeedGaugeProps {
   withUnit: boolean;
+  showAccelerationPreview: boolean;
 }
 
-export const PitSpeedGauge = observer(({ withUnit }: PitSpeedGaugeProps) => {
+export const PitSpeedGauge = observer((props: PitSpeedGaugeProps) => {
+  const { withUnit, showAccelerationPreview } = props;
   const player = usePlayerStore();
   const sessionStore = useSessionStore();
   const units = useUnitsStore();
@@ -54,7 +56,9 @@ export const PitSpeedGauge = observer(({ withUnit }: PitSpeedGaugeProps) => {
       const view = buildSpeedRow(
         speedMs,
         limitMs,
-        player.carDynamics?.long_accel ?? null
+        showAccelerationPreview
+          ? (player.carDynamics?.long_accel ?? null)
+          : null
       );
 
       const speedText =
@@ -90,7 +94,7 @@ export const PitSpeedGauge = observer(({ withUnit }: PitSpeedGaugeProps) => {
         parts.text('value', speedText);
       });
     },
-    [player, sessionStore, units, parts]
+    [player, sessionStore, units, parts, showAccelerationPreview]
   );
 
   return (

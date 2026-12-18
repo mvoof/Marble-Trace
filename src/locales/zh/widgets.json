@@ -808,6 +808,8 @@
     "pitLine": {
       "showPitSpeed": "维修道速度",
       "showPitSpeedDesc": "相对于维修道限速的当前车速，含收油区间与限速器状态。",
+      "showAccelerationPreview": "加速预测",
+      "showAccelerationPreviewDesc": "限速器关闭时，黄色区域显示按当前加速度预计达到的车速。",
       "showLimiterPlate": "独立限速器指示牌",
       "showLimiterPlateDesc": "在示意条上方显示 LIM ON 或 LIM OFF，并移除速度栏的蓝色填充和 LIM 文字。",
       "showLimitPlate": "限速牌",

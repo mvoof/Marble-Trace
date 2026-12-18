@@ -808,6 +808,8 @@
     "pitLine": {
       "showPitSpeed": "Velocidad en el pit lane",
       "showPitSpeedDesc": "Velocidad actual frente al límite del pit lane, con la banda de levantar el gas y el estado del limitador.",
+      "showAccelerationPreview": "Previsión de aceleración",
+      "showAccelerationPreviewDesc": "Con el limitador apagado, una franja amarilla muestra la velocidad prevista si se mantiene la aceleración actual.",
       "showLimiterPlate": "Indicador de limitador independiente",
       "showLimiterPlateDesc": "Muestra LIM ON o LIM OFF sobre las barras y quita el fondo azul y la etiqueta LIM de la columna de velocidad.",
       "showLimitPlate": "Placa de límite",

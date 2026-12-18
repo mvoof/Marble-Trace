@@ -907,6 +907,8 @@
     "pitLine": {
       "showPitSpeed": "Velocidade no pit lane",
       "showPitSpeedDesc": "Velocidade atual comparada ao limite, com faixa para aliviar o acelerador e estado do limitador.",
+      "showAccelerationPreview": "Previsão de aceleração",
+      "showAccelerationPreviewDesc": "Com o limitador desligado, uma faixa amarela mostra a velocidade prevista se a aceleração atual for mantida.",
       "showLimiterPlate": "Indicador de limitador separado",
       "showLimiterPlateDesc": "Mostra LIM ON ou LIM OFF acima das barras e remove o fundo azul e o texto LIM da coluna de velocidade.",
       "showLimitPlate": "Placa do limite",

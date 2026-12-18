@@ -907,6 +907,8 @@
     "pitLine": {
       "showPitSpeed": "Vitesse dans la voie des stands",
       "showPitSpeedDesc": "Vitesse actuelle comparée à la limite, avec zone de relâchement et état du limiteur.",
+      "showAccelerationPreview": "Prévision d’accélération",
+      "showAccelerationPreviewDesc": "Quand le limiteur est désactivé, une bande jaune indique la vitesse prévue à accélération constante.",
       "showLimiterPlate": "Indicateur de limiteur séparé",
       "showLimiterPlateDesc": "Affiche LIM ON ou LIM OFF au-dessus des barres et retire le fond bleu et la mention LIM de la colonne de vitesse.",
       "showLimitPlate": "Panneau de limite",

@@ -24,6 +24,7 @@ export const PitLineWidget = observer(() => {
     showPitSpeed,
     showLimitPlate,
     showLimiterPlate,
+    showAccelerationPreview,
     showPitApproach,
     showPitBrakeCue,
     showUnits,
@@ -49,6 +50,7 @@ export const PitLineWidget = observer(() => {
                 <PitSpeedPlate
                   withUnit={showUnits}
                   showLimiterPlate={showLimiterPlate}
+                  showAccelerationPreview={showAccelerationPreview}
                 />
               </div>
             )}

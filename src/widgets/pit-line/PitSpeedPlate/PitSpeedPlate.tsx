@@ -17,10 +17,15 @@ import styles from './PitSpeedPlate.module.scss';
 interface PitSpeedPlateProps {
   withUnit: boolean;
   showLimiterPlate: boolean;
+  showAccelerationPreview: boolean;
 }
 
 export const PitSpeedPlate = observer(
-  ({ withUnit, showLimiterPlate }: PitSpeedPlateProps) => {
+  ({
+    withUnit,
+    showLimiterPlate,
+    showAccelerationPreview,
+  }: PitSpeedPlateProps) => {
     const { isPitLimitReleased, isLimiterOn } = usePitServiceWidgetStore();
 
     if (isPitLimitReleased) {
@@ -37,6 +42,11 @@ export const PitSpeedPlate = observer(
       return <PitLimiterRow withUnit={withUnit} />;
     }
 
-    return <PitSpeedGauge withUnit={withUnit} />;
+    return (
+      <PitSpeedGauge
+        withUnit={withUnit}
+        showAccelerationPreview={showAccelerationPreview && !isLimiterOn}
+      />
+    );
   }
 );
