@@ -586,6 +586,8 @@
       "showDriverFlagsDesc": "Show active warning flags next to driver name.",
       "showDistance": "Distance",
       "showDistanceDesc": "Distance along the track to each car, after the gap — in meters or feet, following the unit system setting.",
+      "showTire": "Tire Compound",
+      "showTireDesc": "Visual indicator of current tire type.",
       "showSpeedUnits": "Show speed units",
       "metricSpeedUnit": "km/h",
       "useLivePositionsDesc": "After the race starts, live positions follow each car’s progress on track. Turn this off to use the simulator’s official positions. In practice and qualifying, positions follow the best lap times. Row order always follows the gaps on track.",

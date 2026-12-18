@@ -14,6 +14,7 @@ import { useSessionStore } from '@entities/session/session-context';
 import { useReactiveDomWrite } from '@shared/hooks/useReactiveDomWrite';
 import { cx } from '@shared/lib/class-names';
 import { computeRelativeGap, lapProgressOf } from '@shared/lib/driver';
+import { TireBadge } from '@shared/ui/TireBadge/TireBadge';
 import { CountryFlag } from '@shared/ui/CountryFlag/CountryFlag';
 import { writeState, writeText } from '@shared/ui/live/live-parts';
 import {
@@ -166,9 +167,15 @@ export const DriverRow = observer(({ carIdx, index }: DriverRowProps) => {
             />
           </div>
         );
+      case 'tire':
+        return (
+          <div className={cellWithRule('tire', styles.centeredCell)}>
+            <TireBadge tire={driver.tireCompound} />
+          </div>
+        );
       case 'countryFlag':
         return (
-          <div className={cellWithRule('countryFlag', styles.countryFlagCell)}>
+          <div className={cellWithRule('countryFlag', styles.centeredCell)}>
             <CountryFlag flairId={driver.flairId} isAi={driver.isAi} />
           </div>
         );

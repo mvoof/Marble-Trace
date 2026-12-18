@@ -6,6 +6,8 @@ import type {
 import type { DriverEntry } from '@shared/contracts/driver-entry';
 import { parseClassColor } from '@shared/lib/colors';
 
+const PREVIEW_TIRE_COMPOUNDS = ['Soft', 'Medium', 'Hard', 'Wet'];
+
 // Mock builder for the driver list — the one the snapshot's own roster is
 // turned into, rather than one invented from nothing. It lives in the factory
 // with every other builder: the snapshot seeder composes it, and so does any
@@ -133,7 +135,8 @@ export const computeDriverEntries = (
       isAi: car.isAi,
       carScreenName: car.carScreenName,
       carScreenNameShort: car.carScreenNameShort,
-      tireCompound: '',
+      tireCompound:
+        PREVIEW_TIRE_COMPOUNDS[idx % PREVIEW_TIRE_COMPOUNDS.length] ?? '',
       position: carIdx.car_idx_position[idx] ?? 0,
       classPosition: carIdx.car_idx_class_position[idx] ?? 0,
       livePosition: carIdx.car_idx_position[idx] ?? 0,

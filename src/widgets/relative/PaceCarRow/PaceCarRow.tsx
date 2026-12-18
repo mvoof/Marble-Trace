@@ -133,7 +133,7 @@ export const PaceCarRow = observer(({ carIdx, index }: PaceCarRowProps) => {
             isPaceCar
           />
         );
-      // No flag and no ratings for the safety car: the column stays empty.
+      case 'tire':
       case 'countryFlag':
       case 'sr':
       case 'ir':

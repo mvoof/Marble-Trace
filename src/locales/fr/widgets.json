@@ -432,6 +432,8 @@
       "showDriverFlagsDesc": "Afficher les drapeaux d’avertissement actifs près du nom.",
       "showDistance": "Distance",
       "showDistanceDesc": "Distance sur la piste jusqu’à chaque voiture, après l’écart — en mètres ou pieds selon les unités choisies.",
+      "showTire": "Type de pneu",
+      "showTireDesc": "Indicateur visuel du type de pneu actuel.",
       "showSpeedUnits": "Afficher l’unité de vitesse",
       "metricSpeedUnit": "km/h",
       "useLivePositionsDesc": "Après le départ de la course, les positions en direct suivent la progression des voitures en piste. Si l’option est désactivée, les positions officielles du simulateur sont utilisées. En essais et en qualifications, le classement suit les meilleurs temps au tour. L’ordre des lignes suit toujours les écarts en piste.",

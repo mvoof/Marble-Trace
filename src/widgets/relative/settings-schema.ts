@@ -83,6 +83,7 @@ const COLUMNS = {
   showSpeedUnits: bool(true),
   /** Meters or feet along the track to each car, after the gap. */
   showDistance: bool(false),
+  showTire: bool(false),
 } as const;
 
 export const RELATIVE_COLUMN_KEYS = Object.keys(COLUMNS) as Array<

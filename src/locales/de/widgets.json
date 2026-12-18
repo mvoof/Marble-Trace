@@ -432,6 +432,8 @@
       "showDriverFlagsDesc": "Aktive Warnflaggen neben dem Fahrernamen anzeigen.",
       "showDistance": "Abstand",
       "showDistanceDesc": "Streckenabstand zu jedem Fahrzeug hinter der Lücke — in Metern oder Fuß, gemäß Einheiteneinstellung.",
+      "showTire": "Reifenmischung",
+      "showTireDesc": "Anzeige des aktuellen Reifentyps.",
       "showSpeedUnits": "Geschwindigkeitseinheit anzeigen",
       "metricSpeedUnit": "km/h",
       "useLivePositionsDesc": "Nach dem Rennstart richten sich die Live-Positionen nach dem Fortschritt der Fahrzeuge auf der Strecke. Ist die Einstellung aus, gelten die offiziellen Positionen der Simulation. Im Training und Qualifying richtet sich die Platzierung nach der besten Rundenzeit. Die Reihenfolge der Zeilen folgt immer den Abständen auf der Strecke.",

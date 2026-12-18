@@ -55,6 +55,19 @@ describe('name column width', () => {
   });
 });
 
+it('keeps tires hidden until enabled, including for saved column orders', () => {
+  const settings = RELATIVE_SETTINGS.defaults;
+
+  expect(visibleRelativeColumns(settings)).not.toContain('tire');
+  expect(
+    visibleRelativeColumns({
+      ...settings,
+      columnOrder: ['gap', 'name'],
+      showTire: true,
+    })
+  ).toContain('tire');
+});
+
 describe('distance column', () => {
   it('widens the widget and adds a column when shown', () => {
     const base = settingsWith(NAME_COLUMN_DEFAULT_PX);
