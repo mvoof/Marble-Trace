@@ -3,10 +3,10 @@
   flex-direction: column;
   align-items: center;
   min-width: 0;
-  padding: sp(xs) sp(xxs);
+  padding: sp(xs) sp(xxs) sp(xxxs);
 }
 
-.cell + .cell {
+.cell:not(:first-child) {
   border-left: 1px solid $table-rule;
 }
 
@@ -37,8 +37,15 @@
   color: $chip-danger;
 }
 
-// Laps to empty at this consumption, as a quiet note under the figure.
-.lapsChip {
-  --chip-value-text: #{$chip-text-muted};
-  --chip-value-padding-x: #{sp(xxxs)};
+.detail {
+  border-top: 1px solid $table-rule;
+  background: $table-row-bg;
+  padding: sp(xxs) 0;
+  font-family: $font-mono;
+  font-size: fs(xxs);
+  font-weight: 600;
+  line-height: #{wfs(16)};
+  color: $chip-text-muted;
+  text-align: center;
+  white-space: nowrap;
 }

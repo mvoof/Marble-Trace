@@ -1,7 +1,6 @@
 import { observer } from 'mobx-react-lite';
 
 import { FixedDigits } from '@shared/ui/FixedDigits/FixedDigits';
-import { StatChip } from '@shared/ui/StatChip/StatChip';
 import styles from './FuelStatsCell.module.scss';
 
 export type FuelStatTone = 'neutral' | 'positive' | 'danger';
@@ -24,15 +23,16 @@ interface FuelStatsCellProps {
 export const FuelStatsCell = observer(
   ({ label, consumption, laps, unit, tone }: FuelStatsCellProps) => {
     return (
-      <div className={styles.cell}>
-        <span className={styles.label}>{label}</span>
+      <>
+        <div className={styles.cell}>
+          <span className={styles.label}>{label}</span>
 
-        <FixedDigits
-          className={`${styles.consumption} ${TONE_CLASSES[tone]}`}
-          text={consumption}
-        />
-
-        <StatChip size="sm" className={styles.lapsChip}>
+          <FixedDigits
+            className={`${styles.consumption} ${TONE_CLASSES[tone]}`}
+            text={consumption}
+          />
+        </div>
+        <div className={styles.detail}>
           {laps === undefined ? (
             unit
           ) : (
@@ -40,8 +40,8 @@ export const FuelStatsCell = observer(
               <FixedDigits text={laps} /> lap
             </>
           )}
-        </StatChip>
-      </div>
+        </div>
+      </>
     );
   }
 );
