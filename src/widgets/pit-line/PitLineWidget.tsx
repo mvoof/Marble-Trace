@@ -23,6 +23,7 @@ export const PitLineWidget = observer(() => {
   const {
     showPitSpeed,
     showLimitPlate,
+    showLimiterPlate,
     showPitApproach,
     showPitBrakeCue,
     showUnits,
@@ -32,7 +33,13 @@ export const PitLineWidget = observer(() => {
   // Both bars size themselves; the panel's shipped 200 px floor is not theirs.
   return (
     <div className={styles.root}>
-      {showPitSpeed && showLimitPlate && <PitLimitPlate withUnit={showUnits} />}
+      {showPitSpeed && (showLimitPlate || showLimiterPlate) && (
+        <PitLimitPlate
+          withUnit={showUnits}
+          showLimit={showLimitPlate}
+          showLimiter={showLimiterPlate}
+        />
+      )}
 
       <div className={styles.body}>
         <WidgetPanel direction="column" gap={0} minWidth={0}>
