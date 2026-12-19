@@ -1,6 +1,6 @@
 //! Layout prototype for the four captured Standings views. All geometry is in
 //! logical pixels. The fixture scale and user zoom are independent of Windows DPI.
-use anyhow::{bail, ensure, Result};
+use anyhow::{bail, ensure, Context as _, Result};
 use gpui::{div, img, prelude::*, px, rgb, rgba, App, Context, Div, Image, ImageFormat, Window};
 use serde::Deserialize;
 use std::{borrow::Cow, sync::Arc};
@@ -145,6 +145,34 @@ impl Panel {
         })
     }
 
+    pub fn configure(&mut self, headers: bool, hidden: &[bool], zoom: f32) -> Result<()> {
+        let mut next = Self::load("default", self.frame, zoom)?;
+        ensure!(
+            hidden.len() == next.tracks.len(),
+            "Unexpected Standings columns"
+        );
+        for (index, _) in hidden.iter().enumerate().rev().filter(|(_, hide)| **hide) {
+            let removed = next.tracks.remove(index).width + 2.;
+            next.data.panel[2] -= removed;
+            for track in &mut next.tracks[index..] {
+                track.left -= removed;
+            }
+            for row in &mut next.data.rows {
+                row.cells.remove(index);
+            }
+        }
+        if !headers {
+            let height = next.data.columns.take().context("Missing headers")?.bounds[3];
+            next.data.panel[3] -= height;
+            next.data.footer.bounds[1] -= height;
+            for row in &mut next.data.rows {
+                row.bounds[1] -= height;
+            }
+        }
+        *self = next;
+        Ok(())
+    }
+
     fn rect(&self, left: f32, top: f32, width: f32, height: f32) -> Div {
         div()
             .absolute()
@@ -184,7 +212,7 @@ impl Panel {
             .bg(rgba(0x1b1d20cd))
             .border_color(rgb(0x282b33));
         let parts: Vec<_> = bar.text.lines().collect();
-        let narrow = self.data.columns.is_none();
+        let narrow = self.data.header.is_none();
         let top = if narrow { 6. } else { (height - 21.) / 2. };
         let gold = 0x665523;
         let teal = 0x11564c;
@@ -278,7 +306,7 @@ impl Panel {
         match track.label.as_str() {
             "DRIVER" => cell.px_0().border_r_1().border_color(rgb(RULE)),
             "±IR" => cell.justify_center().border_r_1().border_color(rgb(RULE)),
-            "INT" | "BEST" if self.data.columns.is_some() => {
+            "INT" | "BEST" if self.data.header.is_some() => {
                 cell.justify_end().border_r_1().border_color(rgb(RULE))
             }
             "#" | "GAP" | "LAST" | "BEST" | "IR" => cell.justify_end(),
@@ -483,7 +511,10 @@ impl Render for Panel {
             )
             .bg(rgba(0x15161acc)),
         );
-        if let (Some(header), Some(columns)) = (&self.data.header, &self.data.columns) {
+        if let Some(header) = &self.data.header {
+            table = table.child(self.bar(header, true, width));
+        }
+        if let Some(columns) = &self.data.columns {
             let height = columns.bounds[3] * self.zoom / self.scale;
             let mut labels = self
                 .rect(
@@ -511,7 +542,7 @@ impl Render for Panel {
                 }
                 labels = labels.child(cell);
             }
-            table = table.child(self.bar(header, true, width)).child(labels);
+            table = table.child(labels);
         }
         for (index, row) in self.data.rows.iter().enumerate() {
             table = table.child(self.row(index, row, width, context));
@@ -571,6 +602,27 @@ mod tests {
                 3
             );
         }
+        Ok(())
+    }
+
+    #[test]
+    fn settings_round_trip_preserves_playback_and_cell_alignment() -> Result<()> {
+        let mut panel = Panel::load("default", 2, 1.)?;
+        let original = panel.data.panel;
+        let mut hidden = [false; 16];
+        hidden[3] = true;
+        hidden[9] = true;
+        let interval = panel.data.rows[0].cells[10].clone();
+        panel.configure(false, &hidden, 1.25)?;
+        assert_eq!(panel.tracks[8].label, "INT");
+        assert_eq!(panel.data.rows[0].cells[8], interval);
+        assert_eq!(panel.data.panel[3], original[3] - 26.);
+        assert_eq!(panel.scale, 1.25);
+        panel.configure(true, &[false; 16], 1.)?;
+        assert_eq!(panel.data.panel, original);
+        assert_eq!(panel.frame, 2);
+        assert_eq!(panel.tracks[9].left, 569.);
+        assert!(panel.data.columns.is_some());
         Ok(())
     }
 

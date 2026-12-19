@@ -4,6 +4,7 @@ mod input_trace;
 mod meter;
 mod overlay;
 mod radar;
+mod settings_prototype;
 mod standings;
 mod track_map;
 use standings::Panel;
@@ -32,7 +33,12 @@ impl Playback for Panel {
     }
 }
 
-fn open<T: Playback>(app: &mut App, index: Option<usize>, view: T, live: bool) -> Result<()> {
+fn open<T: Playback>(
+    app: &mut App,
+    index: Option<usize>,
+    view: T,
+    live: bool,
+) -> Result<gpui::WindowHandle<T>> {
     let display = match index {
         Some(index) => app.displays().get(index).cloned(),
         None => app.primary_display(),
@@ -104,10 +110,10 @@ fn open<T: Playback>(app: &mut App, index: Option<usize>, view: T, live: bool) -
         }
     })
     .detach();
-    Ok(())
+    Ok(panel)
 }
 
-const USAGE: &str = "Usage: mt-desktop [monitor-index [default|minimal-columns|with-all-columns|tauri|radar|track-map|input-trace|g-meter [live|frame [scale 0.5..2]]]]
+const USAGE: &str = "Usage: mt-desktop [monitor-index [settings|default|minimal-columns|with-all-columns|tauri|radar|track-map|input-trace|g-meter [live|frame [scale 0.5..2]]]]
 track-map [live|frame 0..10] [scale] (waiting, recording, default, sectors, pace car, outlined zones, dim, rotated, crossing x3)
 input-trace [live|frame] [scale] [sequence|Showcase|HeavyBraking|TrailBraking|OnlyGraphic|NoTrace|SteeringLeft|SteeringRight] [chart-width 80..1200]
 sequence frames 0..209, stills frame 0.
@@ -191,22 +197,32 @@ fn main() -> Result<ExitCode> {
     let panel = if map.is_some() || radar || meter.is_some() || trace.is_some() {
         None
     } else {
-        Some(Panel::load(&scenario, frame, scale)?)
+        Some(Panel::load(
+            if scenario == "settings" {
+                "default"
+            } else {
+                &scenario
+            },
+            frame,
+            scale,
+        )?)
     };
     println!("{scenario} scale={scale} t=0ms frame={frame}");
     static FAILURE: OnceLock<anyhow::Error> = OnceLock::new();
     Application::new().run(move |app| {
         let result = if let Some(view) = map {
-            open(app, monitor, view, live)
+            open(app, monitor, view, live).map(drop)
         } else if let Some(view) = trace {
             let play = live && view.is_sequence();
-            open(app, monitor, view, play)
+            open(app, monitor, view, play).map(drop)
         } else if let Some(view) = meter {
-            open(app, monitor, view, live)
+            open(app, monitor, view, live).map(drop)
         } else {
             match panel {
-                Some(view) => open(app, monitor, view, live),
-                None => open(app, monitor, radar::Radar::new(frame, scale), live),
+                Some(view) if scenario == "settings" => open(app, monitor, view, live)
+                    .and_then(|hud| settings_prototype::open(app, hud, scale)),
+                Some(view) => open(app, monitor, view, live).map(drop),
+                None => open(app, monitor, radar::Radar::new(frame, scale), live).map(drop),
             }
         };
         if let Err(error) = result {
