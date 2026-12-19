@@ -1,5 +1,6 @@
 //! Windows composition prototype. No simulator, settings or profile access.
 mod overlay;
+mod radar;
 mod standings;
 use standings::Panel;
 
@@ -10,7 +11,19 @@ use gpui::{
 };
 use std::{env, process::ExitCode, sync::OnceLock, time::Duration};
 
-fn open(app: &mut App, index: Option<usize>, view: Panel, live: bool) -> Result<()> {
+trait Playback: Render {
+    const FRAMES: u8;
+    fn set_frame(&mut self, frame: u8);
+}
+
+impl Playback for Panel {
+    const FRAMES: u8 = 4;
+    fn set_frame(&mut self, frame: u8) {
+        self.frame = frame;
+    }
+}
+
+fn open<T: Playback>(app: &mut App, index: Option<usize>, view: T, live: bool) -> Result<()> {
     let display = match index {
         Some(index) => app.displays().get(index).cloned(),
         None => app.primary_display(),
@@ -44,8 +57,9 @@ fn open(app: &mut App, index: Option<usize>, view: Panel, live: bool) -> Result<
                 Timer::after(timestamp.saturating_sub(start.elapsed())).await;
                 if panel
                     .update(app, |view, _, context| {
-                        view.frame = (tick % 4) as u8;
-                        println!("t={}ms frame={}", start.elapsed().as_millis(), view.frame);
+                        let frame = (tick % u64::from(T::FRAMES)) as u8;
+                        view.set_frame(frame);
+                        println!("t={}ms frame={}", start.elapsed().as_millis(), frame);
                         context.notify();
                     })
                     .is_err()
@@ -79,7 +93,8 @@ fn open(app: &mut App, index: Option<usize>, view: Panel, live: bool) -> Result<
     Ok(())
 }
 
-const USAGE: &str = "Usage: mt-desktop [monitor-index [default|minimal-columns|with-all-columns|tauri [live|0..3 [scale 0.5..2]]]]
+const USAGE: &str = "Usage: mt-desktop [monitor-index [default|minimal-columns|with-all-columns|tauri|radar [live|frame [scale 0.5..2]]]]
+Standings frames 0..3. Radar frames 0..13.
 Type q and press Enter in the console to quit, or press Ctrl+C.";
 
 fn main() -> Result<ExitCode> {
@@ -108,14 +123,32 @@ fn main() -> Result<ExitCode> {
         playback.parse::<u8>().context(USAGE)?
     };
     ensure!(
-        frame < 4 && (0.5..=2.).contains(&scale) && args.next().is_none(),
+        (0.5..=2.).contains(&scale) && args.next().is_none(),
         "{USAGE}"
     );
-    let view = Panel::load(&scenario, frame, scale)?;
-    println!("Standings {scenario} scale={scale} t=0ms frame={frame}");
+    let radar = scenario == "radar";
+    ensure!(
+        frame
+            < if radar {
+                radar::Radar::FRAMES
+            } else {
+                Panel::FRAMES
+            },
+        "{USAGE}"
+    );
+    let panel = if radar {
+        None
+    } else {
+        Some(Panel::load(&scenario, frame, scale)?)
+    };
+    println!("{scenario} scale={scale} t=0ms frame={frame}");
     static FAILURE: OnceLock<anyhow::Error> = OnceLock::new();
     Application::new().run(move |app| {
-        if let Err(error) = open(app, monitor, view, live) {
+        let result = match panel {
+            Some(view) => open(app, monitor, view, live),
+            None => open(app, monitor, radar::Radar::new(frame, scale), live),
+        };
+        if let Err(error) = result {
             let _ = FAILURE.set(error);
             app.quit();
         }

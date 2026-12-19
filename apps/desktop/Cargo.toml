@@ -16,3 +16,5 @@ raw-window-handle = { version = "0.6", features = ["std"] }
 windows = { workspace = true, features = ["Win32_UI_HiDpi"] }
 serde.workspace = true
 serde_json.workspace = true
+resvg = { version = "0.45", default-features = false, features = ["text"] }
+image = { version = "0.25", default-features = false }

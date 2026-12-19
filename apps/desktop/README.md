@@ -54,3 +54,7 @@ The [input changes](src/standings.rs) affect the second driver and countdown. Th
 - GPUI's SVG image path passed RGBA to a BGRA consumer on this machine. Canada appeared blue. The ten flag-icons 4x3 assets and microphone use PNG via resvg at four times display size. Check red and blue before using SVG images for other widgets.
 - The Latin TTFs are static fontTools instances of the project WOFF2 files in public/fonts, with distinct private family names for DirectWrite. Inter 800 renders 13 px names. JetBrains Mono 600, 700 and 800 render readings and 12 px car numbers. License files are under assets.
 - Recheck with `cargo fmt --check`, `cargo test --locked -p mt-desktop` and `cargo clippy --locked -p mt-desktop --all-targets -- -D warnings`. Preserve the hidden window setup and deferred resize in [overlay.rs](src/overlay.rs). The [original composition test](composition.png) documents the previous placeholder.
+
+## Proximity Radar
+
+Run `npm run gpui:dev -- 0 radar live` for the repeating 14-frame proof. Use `npm run gpui:dev -- 0 radar 13 0.5` for the 90 px minimum. See [frames, DPI checks and Tauri comparison](../../docs/research/radar/README.md).
