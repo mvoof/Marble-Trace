@@ -2,7 +2,7 @@
 //! Composite the disc once to avoid additive alpha across overlapping GPUI quads.
 use crate::Playback;
 use gpui::{div, img, prelude::*, px, Context, RenderImage, Window};
-use resvg::{tiny_skia, usvg};
+use resvg::usvg;
 use std::{f32::consts::TAU, fmt::Write, sync::Arc};
 
 const RANGE: f32 = 10.;
@@ -50,38 +50,12 @@ impl Playback for Radar {
 
 impl Radar {
     pub fn new(frame: u8, scale: f32) -> Self {
-        let mut options = usvg::Options::default();
-        for font in [
-            include_bytes!("../assets/inter600.ttf").as_slice(),
-            include_bytes!("../assets/inter700.ttf").as_slice(),
-        ] {
-            options.fontdb_mut().load_font_data(font.to_vec());
-        }
         Self {
             frame,
             size: (180. * scale).round(),
-            options,
+            options: crate::disc::fonts(),
             cached: None,
         }
-    }
-
-    fn raster(&self, pixels: u32) -> Option<Arc<RenderImage>> {
-        let svg = scene(self.frame, self.size);
-        let tree = usvg::Tree::from_str(&svg, &self.options)
-            .map_err(|error| eprintln!("{error}"))
-            .ok()?;
-        let mut surface = tiny_skia::Pixmap::new(pixels, pixels)?;
-        let scale = pixels as f32 / self.size;
-        resvg::render(
-            &tree,
-            tiny_skia::Transform::from_scale(scale, scale),
-            &mut surface.as_mut(),
-        );
-        let buffer = image::RgbaImage::from_fn(pixels, pixels, |column, row| {
-            let color = surface.pixels()[(row * pixels + column) as usize].demultiply();
-            image::Rgba([color.blue(), color.green(), color.red(), color.alpha()])
-        });
-        Some(Arc::new(RenderImage::new(vec![image::Frame::new(buffer)])))
     }
 }
 
@@ -94,7 +68,13 @@ impl Render for Radar {
         }
         let pixels = (self.size * window.scale_factor()).round() as u32;
         if self.cached.as_ref().map(|entry| entry.0) != Some(pixels) {
-            self.cached = self.raster(pixels).map(|bitmap| (pixels, bitmap));
+            self.cached = crate::disc::raster(
+                scene(self.frame, self.size),
+                &self.options,
+                self.size,
+                pixels,
+            )
+            .map(|bitmap| (pixels, bitmap));
         }
         match &self.cached {
             Some((_, bitmap)) => root.child(img(bitmap.clone()).size(px(self.size))),

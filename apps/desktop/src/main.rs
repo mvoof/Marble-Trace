@@ -1,4 +1,6 @@
 //! Windows composition prototype. No simulator, settings or profile access.
+mod disc;
+mod meter;
 mod overlay;
 mod radar;
 mod standings;
@@ -14,6 +16,11 @@ use std::{env, process::ExitCode, sync::OnceLock, time::Duration};
 trait Playback: Render {
     const FRAMES: u8;
     fn set_frame(&mut self, frame: u8);
+    fn timestamps(&self) -> Vec<Duration> {
+        (1..=Self::FRAMES)
+            .map(|index| Duration::from_secs(index.into()))
+            .collect()
+    }
 }
 
 impl Playback for Panel {
@@ -44,6 +51,7 @@ fn open<T: Playback>(app: &mut App, index: Option<usize>, view: T, live: bool) -
         ..Default::default()
     };
     standings::load_fonts(app)?;
+    let timestamps = view.timestamps();
     let panel = app.open_window(options, |_, app| app.new(|_| view))?;
     panel.update(app, |_, window, _| {
         println!("GPU {:?}", window.gpu_specs());
@@ -52,12 +60,16 @@ fn open<T: Playback>(app: &mut App, index: Option<usize>, view: T, live: bool) -
     if live {
         app.spawn(async move |app| {
             let start = std::time::Instant::now();
-            for tick in 1.. {
-                let timestamp = Duration::from_secs(tick);
+            let mut cycle = Duration::ZERO;
+            for (index, offset) in timestamps.iter().enumerate().cycle() {
+                let timestamp = cycle + *offset;
+                let frame = ((index + 1) % timestamps.len()) as u8;
+                if frame == 0 {
+                    cycle = timestamp;
+                }
                 Timer::after(timestamp.saturating_sub(start.elapsed())).await;
                 if panel
                     .update(app, |view, _, context| {
-                        let frame = (tick % u64::from(T::FRAMES)) as u8;
                         view.set_frame(frame);
                         println!("t={}ms frame={}", start.elapsed().as_millis(), frame);
                         context.notify();
@@ -93,8 +105,10 @@ fn open<T: Playback>(app: &mut App, index: Option<usize>, view: T, live: bool) -
     Ok(())
 }
 
-const USAGE: &str = "Usage: mt-desktop [monitor-index [default|minimal-columns|with-all-columns|tauri|radar [live|frame [scale 0.5..2]]]]
+const USAGE: &str = "Usage: mt-desktop [monitor-index [default|minimal-columns|with-all-columns|tauri|radar|g-meter [live|frame [scale 0.5..2]]]]
 Standings frames 0..3. Radar frames 0..13.
+g-meter [live|frame] [scale 0.33333334..2] [Idle|HighSpeedCorner|HeavyBraking|HardAcceleration|TrailMono|PeakSimple|FadingAdvanced|trail|peak|fading]
+Lowercase modes replay the corner (0..239). Append -decimated to the mode for the alternate recording (0..119).
 Type q and press Enter in the console to quit, or press Ctrl+C.";
 
 fn main() -> Result<ExitCode> {
@@ -122,21 +136,28 @@ fn main() -> Result<ExitCode> {
     } else {
         playback.parse::<u8>().context(USAGE)?
     };
-    ensure!(
-        (0.5..=2.).contains(&scale) && args.next().is_none(),
-        "{USAGE}"
-    );
+    let meter = if scenario == "g-meter" {
+        let name = args.next().unwrap_or_else(|| "fading".into());
+        ensure!(
+            (1. / 3. ..=2.).contains(&scale) && args.next().is_none(),
+            "{USAGE}"
+        );
+        Some(meter::Meter::new(&name, frame, scale).context(USAGE)?)
+    } else {
+        ensure!(
+            (0.5..=2.).contains(&scale) && args.next().is_none(),
+            "{USAGE}"
+        );
+        let limit = if scenario == "radar" {
+            radar::Radar::FRAMES
+        } else {
+            Panel::FRAMES
+        };
+        ensure!(frame < limit, "{USAGE}");
+        None
+    };
     let radar = scenario == "radar";
-    ensure!(
-        frame
-            < if radar {
-                radar::Radar::FRAMES
-            } else {
-                Panel::FRAMES
-            },
-        "{USAGE}"
-    );
-    let panel = if radar {
+    let panel = if radar || meter.is_some() {
         None
     } else {
         Some(Panel::load(&scenario, frame, scale)?)
@@ -144,9 +165,13 @@ fn main() -> Result<ExitCode> {
     println!("{scenario} scale={scale} t=0ms frame={frame}");
     static FAILURE: OnceLock<anyhow::Error> = OnceLock::new();
     Application::new().run(move |app| {
-        let result = match panel {
-            Some(view) => open(app, monitor, view, live),
-            None => open(app, monitor, radar::Radar::new(frame, scale), live),
+        let result = if let Some(view) = meter {
+            open(app, monitor, view, live)
+        } else {
+            match panel {
+                Some(view) => open(app, monitor, view, live),
+                None => open(app, monitor, radar::Radar::new(frame, scale), live),
+            }
         };
         if let Err(error) = result {
             let _ = FAILURE.set(error);

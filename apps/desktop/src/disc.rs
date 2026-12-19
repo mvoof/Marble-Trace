@@ -1,0 +1,35 @@
+use gpui::RenderImage;
+use resvg::{tiny_skia, usvg};
+use std::sync::Arc;
+pub fn fonts() -> usvg::Options<'static> {
+    let mut options = usvg::Options::default();
+    for font in [
+        include_bytes!("../assets/inter600.ttf").as_slice(),
+        include_bytes!("../assets/inter700.ttf").as_slice(),
+    ] {
+        options.fontdb_mut().load_font_data(font.to_vec());
+    }
+    options
+}
+pub fn raster(
+    svg: String,
+    options: &usvg::Options<'_>,
+    size: f32,
+    pixels: u32,
+) -> Option<Arc<RenderImage>> {
+    let tree = usvg::Tree::from_str(&svg, options)
+        .map_err(|error| eprintln!("{error}"))
+        .ok()?;
+    let mut surface = tiny_skia::Pixmap::new(pixels, pixels)?;
+    let scale = pixels as f32 / size;
+    resvg::render(
+        &tree,
+        tiny_skia::Transform::from_scale(scale, scale),
+        &mut surface.as_mut(),
+    );
+    let buffer = image::RgbaImage::from_fn(pixels, pixels, |column, row| {
+        let color = surface.pixels()[(row * pixels + column) as usize].demultiply();
+        image::Rgba([color.blue(), color.green(), color.red(), color.alpha()])
+    });
+    Some(Arc::new(RenderImage::new(vec![image::Frame::new(buffer)])))
+}
