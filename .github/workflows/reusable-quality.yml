@@ -69,18 +69,24 @@ jobs:
           platform: windows-latest
           cache-rust: 'true'
 
+      - name: Check native desktop dependencies
+        shell: pwsh
+        run: |
+          $tree = cargo tree --locked -p mt-desktop --prefix none
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ($tree -match '^(tauri|webview2|wry)(-| )') {
+            throw 'The native desktop must remain independent of Tauri and WebView.'
+          }
+
       - name: Cargo Clippy
-        working-directory: src-tauri
         run: cargo clippy --locked --all-targets -- -D warnings
         shell: bash
 
       - name: Cargo Fmt
-        working-directory: src-tauri
         run: cargo fmt --check
         shell: bash
 
       - name: Cargo Test
-        working-directory: src-tauri
         run: cargo test --locked
         shell: bash
 

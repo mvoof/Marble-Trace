@@ -4,7 +4,7 @@ The Rust layers, the generated contract, car badges, input bindings and packagin
 
 ## Layers and the contract
 
-`src-tauri/` is a Cargo workspace: the app crate (`src-tauri/src/`) and one
+The root Cargo workspace includes the Windows GPUI prototype (`apps/desktop/`) and the Tauri app crate (`src-tauri/src/`) and one
 crate per layer or domain under `src-tauri/crates/`, with strict one-way
 dependencies:
 
@@ -39,8 +39,8 @@ mt-model  ←  mt-source  ←  mt-sim-iracing   (one mt-sim-* per sim)
 | the app                                             | The only crate that sees tauri: `lib.rs` wiring, every `#[tauri::command]` in `commands/` (registered in its `mod.rs`), `hotkeys.rs` (the global-shortcut plugin behind `KeyRegistrar`), `sim.rs` (which sims this build connects), `sink.rs` (`EventSink` and `BundleAssets` over `AppHandle`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
 Plain `cargo fmt`, `cargo clippy --all-targets` and `cargo test` in
-`src-tauri/` cover every crate (`default-members`). The lints are declared
-once, in `[workspace.lints]` of `src-tauri/Cargo.toml`, and every crate opts in
+the repository root cover every crate. The lints are declared
+once, in `[workspace.lints]` of `Cargo.toml`, and every crate opts in
 with `[lints] workspace = true`.
 
 - `specta` auto-generates `src/shared/contracts/generated/bindings.ts` on `npm run tauri dev` — **never edit manually**. Every `tauri:dev`, `perf --build` or `cargo test` regenerates it and the other generated contracts (below) unformatted, so the working tree shows them rewritten wholesale. **Leave them alone**: the `format` hook in `lefthook.yml` runs `oxfmt` on the staged files, so a commit takes them back to the checked-in form and only a real change to the contract remains. Do not format or revert them by hand.
@@ -73,7 +73,7 @@ with `[lints] workspace = true`.
 
 ## Panics and unsafe
 
-_Held by: clippy (`[workspace.lints]` in `src-tauri/Cargo.toml`, `src-tauri/clippy.toml`); review for where the FFI lives._
+_Held by: clippy (`[workspace.lints]` in `Cargo.toml`, `clippy.toml`); review for where the FFI lives._
 
 - **No `unwrap`/`expect`/`panic!` in production code** — `let … else`, `if let`, `?` or a logged fallback. An invariant that cannot fail goes into the type, not an assertion. Tests keep them: a panic is how a test fails.
 - **FFI sits behind safe types.** windows-rs marks every Win32 function and COM method `unsafe`, so the calls live in one wrapper per API (`mt-input/src/dinput_ffi.rs`, `mt-input/src/com_apartment.rs`, `companions/`) and the logic around them has no `unsafe`. A wrapper holds its invariants by construction — a `Joystick` exists only with its data format set, a buffer's size is a `const` assertion.

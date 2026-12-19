@@ -1,0 +1,3 @@
+[build]
+# Keep Tauri packaging, perf scripts and CI artifacts at their existing paths.
+target-dir = "src-tauri/target"

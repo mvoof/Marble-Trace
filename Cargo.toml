@@ -1,0 +1,110 @@
+[workspace]
+members = ["src-tauri", "src-tauri/crates/*", "apps/desktop"]
+resolver = "2"
+
+[workspace.package]
+version = "0.0.0"
+authors = ["mvoof"]
+license = "GPL-3.0-or-later"
+edition = "2021"
+publish = false
+
+# Every member opts in with `[lints] workspace = true`. Tests may panic:
+# `clippy.toml` allows unwrap/expect/panic there. `unreachable` is left off:
+# `#[tauri::command]` expands every async command into a never-run
+# `let _check: T = unreachable!();` type check.
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+undocumented_unsafe_blocks = "deny"
+missing_safety_doc = "deny"
+# A tight group of FFI calls may share a block, with one comment saying why.
+multiple_unsafe_ops_per_block = "warn"
+
+[workspace.dependencies]
+mt-model = { path = "src-tauri/crates/mt-model" }
+mt-source = { path = "src-tauri/crates/mt-source" }
+mt-sim-iracing = { path = "src-tauri/crates/mt-sim-iracing" }
+mt-computations = { path = "src-tauri/crates/mt-computations" }
+mt-telemetry = { path = "src-tauri/crates/mt-telemetry" }
+mt-chat = { path = "src-tauri/crates/mt-chat" }
+mt-input = { path = "src-tauri/crates/mt-input" }
+mt-remote = { path = "src-tauri/crates/mt-remote" }
+mt-companions = { path = "src-tauri/crates/mt-companions" }
+mt-hotkeys = { path = "src-tauri/crates/mt-hotkeys" }
+mt-voice = { path = "src-tauri/crates/mt-voice" }
+mt-stats = { path = "src-tauri/crates/mt-stats" }
+
+serde_json = "1.0"
+# Build scripts read `src-tauri/.env` for the keys baked in at compile time.
+dotenvy = "0.15"
+serde = { version = "1.0", features = ["derive"] }
+kerb = { version = "0.6.0", default-features = false }
+tokio = { version = "1", features = ["full"] }
+futures = "0.3"
+tracing = "0.1"
+fastrand = "2"
+# Voice downloads: the versions the updater already pulls in.
+sha2 = "0.10"
+zip = { version = "4", default-features = false, features = ["deflate"] }
+# Held at rc.22 until specta 2.0 is stable. rc.25 splits types whose serde
+# shape differs by direction (skip_serializing_if, default, alias) into
+# `*_Serialize | *_Deserialize` pairs, refuses serde_json::Value (it holds
+# i64) and types every float as `number | null` unless lossless floats are
+# enabled — a contract migration, not a bump, and the API still moves
+# between release candidates.
+specta = { version = "2.0.0-rc.22", features = ["derive", "serde_json"] }
+serde_yaml_ng = "0.10"
+# The live iRating estimate in the standings: the community formula, not iRacing's.
+irating = "0.1"
+# Recorded telemetry tapes (dev feature): gzipped JSON lines.
+flate2 = "1"
+bitflags = "2"
+# Companion-app icons: the executable's icon is read through GDI and handed to
+# the UI as a PNG data URL, which needs an encoder and base64 and nothing else.
+png = "0.18"
+base64 = "0.23"
+# Stream chat: Twitch IRC rides a WebSocket, YouTube InnerTube is plain HTTP.
+# rustls throughout so no OpenSSL toolchain is needed on Windows builds.
+tokio-tungstenite = { version = "0.30", features = ["rustls-tls-webpki-roots"] }
+# Both ring (tauri-plugin-updater) and aws-lc-rs (reqwest) reach rustls, so it
+# cannot pick a provider itself; the app installs aws-lc-rs at startup.
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs"] }
+# OAuth tokens go to the Windows Credential Manager, never to settings.json.
+keyring = "4"
+reqwest = { version = "0.13", default-features = false, features = [
+    "form",
+    "json",
+    "query",
+    "rustls",
+] }
+# Remote widgets: the same overlay bundle served over the LAN so a tablet can
+# render a layout screen in a browser. axum rides the tokio runtime the
+# telemetry thread already needs, so no second runtime is started.
+axum = { version = "0.8", features = ["ws"] }
+local-ip-address = "0.6"
+# Automatic discovery reads the uninstall registry, which is a plain key walk
+# the windows crate would spell out in three screens of unsafe.
+winreg = "0.56"
+# Global button bindings read wheels and button boxes through DirectInput8 —
+# the only Windows API that still reports device input while the sim holds
+# foreground focus. DirectInput lives under Devices::HumanInterfaceDevice in
+# windows-rs, not under a DirectInput-named feature.
+windows = { version = "0.62", features = [
+    "Win32_Devices_Display",
+    "Win32_Devices_HumanInterfaceDevice",
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Registry",
+    "Win32_UI_Shell",
+    "Win32_System_Com",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Threading",
+    "Win32_UI_WindowsAndMessaging",
+] }

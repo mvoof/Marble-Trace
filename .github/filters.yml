@@ -11,6 +11,10 @@ js:
   - 'index.html'
 rust:
   - 'src-tauri/**'
+  - 'apps/desktop/**'
+  - 'Cargo.*'
+  - 'clippy.toml'
+  - '.cargo/**'
 ci-js:
   - '.github/workflows/reusable-quality.yml'
   - '.github/workflows/pr-quality-check.yml'
