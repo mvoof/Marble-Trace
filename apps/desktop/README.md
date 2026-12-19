@@ -19,14 +19,14 @@ Zoom scales the entire widget including type independently of DPI. Choose a size
 
 ## Windows comparison
 
-[Source captures and reproduction instructions](../../docs/research/standings/README.md) at cac834ec5. The GPUI column shows desktop captures at frame 0, on white for Storybook and an 8 px checkerboard for the Tauri preview. Open the images at full size to compare the type. The executable reads only the JSON from the reference set.
+[Reference data and reproduction instructions](../../docs/research/standings/README.md) at cac834ec5. The table shows desktop captures at frame 0, on white for Storybook and an 8 px checkerboard for the Tauri preview. Open the images at full size to compare the type. The executable reads only the JSON from the reference set.
 
-| Scenario         | Reference                                                               | Native GPUI                                     |
-| ---------------- | ----------------------------------------------------------------------- | ----------------------------------------------- |
-| Default          | ![Storybook default](../../docs/research/standings/default.png)         | ![GPUI default](comparison/default.png)         |
-| MinimalColumns   | ![Storybook minimal](../../docs/research/standings/minimal-columns.png) | ![GPUI minimal](comparison/minimal-columns.png) |
-| WithAllColumns   | ![Storybook all](../../docs/research/standings/with-all-columns.png)    | ![GPUI all](comparison/with-all-columns.png)    |
-| Settings preview | ![Tauri preview](../../docs/research/standings/tauri.png)               | ![GPUI preview](comparison/tauri.png)           |
+| Scenario         | Native GPUI                                     |
+| ---------------- | ----------------------------------------------- |
+| Default          | ![GPUI default](comparison/default.png)         |
+| MinimalColumns   | ![GPUI minimal](comparison/minimal-columns.png) |
+| WithAllColumns   | ![GPUI all](comparison/with-all-columns.png)    |
+| Settings preview | ![GPUI preview](comparison/tauri.png)           |
 
 Windows 11 Pro 10.0.26300, RTX 4070, driver 621.47, 96 DPI. The popup covered 3440×1440 at (0, 0) and 1280×720 at (-1280, 720). A white test window kept focus and received a click through the middle of the table. White outside the HUD stayed white. The first row and player fills at x=300 matched the default reference at y=70 and 445. Rows are 25 px high at 100%. The narrow footer wraps and the same three class bests are highlighted in overall order.
 
