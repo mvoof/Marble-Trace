@@ -1,8 +1,8 @@
 //! Input Trace proof. The recording groups two source ticks per bundle.
 //! Selecting a frame reconstructs exactly the same history as continuous play.
 use crate::{disc, Playback};
-use gpui::{div, img, prelude::*, px, rgba, Context, RenderImage, Window};
-use std::{fmt::Write, sync::Arc, time::Duration};
+use gpui::{div, img, prelude::*, px, rgba, Context, Window};
+use std::{fmt::Write, time::Duration};
 
 const HISTORY: usize = 300;
 const SHOWCASE: usize = 360;
@@ -65,7 +65,7 @@ pub struct Trace {
     current: Sample,
     count: usize,
     options: resvg::usvg::Options<'static>,
-    cached: Option<(u32, Arc<RenderImage>)>,
+    cached: crate::disc::Layer,
 }
 
 impl Trace {
@@ -123,7 +123,7 @@ impl Trace {
             current,
             count,
             options: Default::default(),
-            cached: None,
+            cached: Default::default(),
         })
     }
     pub fn is_sequence(&self) -> bool {
@@ -257,7 +257,7 @@ impl Playback for Trace {
     fn set_frame(&mut self, frame: u8) {
         self.count = (usize::from(frame) + 1) * 2;
         self.current = self.samples[self.count - 1];
-        self.cached = None;
+        self.cached.invalidate();
     }
 }
 
@@ -267,15 +267,14 @@ impl Render for Trace {
         let scale = self.scale;
         let density = scale * window.scale_factor();
         let pixels = (width * density).round() as u32;
-        if self.cached.as_ref().map(|entry| entry.0) != Some(pixels) {
-            self.cached = disc::raster_panel(
+        if self.cached.prepare(window, pixels) {
+            self.cached.image = disc::raster_panel(
                 self.scene(),
                 &self.options,
                 width,
                 pixels,
                 (120. * density).round() as u32,
-            )
-            .map(|image| (pixels, image));
+            );
         }
         let label = |value: &'static str, top: f32, color| {
             div()
@@ -297,8 +296,9 @@ impl Render for Trace {
             .h(px(120. * scale))
             .children(
                 self.cached
+                    .image
                     .iter()
-                    .map(|(_, image)| img(image.clone()).size_full()),
+                    .map(|image| img(image.clone()).size_full()),
             )
             .when(self.layout == Layout::Formula, |panel| {
                 panel

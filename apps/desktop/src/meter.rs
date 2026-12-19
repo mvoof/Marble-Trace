@@ -1,11 +1,10 @@
 //! G-Meter layout proof. Only a new input sample advances the dial.
 use crate::{disc, Playback};
-use gpui::{div, img, prelude::*, px, Context, RenderImage, Window};
+use gpui::{div, img, prelude::*, px, Context, Window};
 use std::{
     collections::VecDeque,
     f64::consts::{FRAC_PI_2, FRAC_PI_4, PI},
     fmt::Write,
-    sync::Arc,
 };
 
 const TURN: u32 = 0x3b82f6;
@@ -137,7 +136,7 @@ pub struct Meter {
     size: f32,
     state: State,
     options: resvg::usvg::Options<'static>,
-    cached: Option<(u32, Arc<RenderImage>)>,
+    cached: crate::disc::Layer,
 }
 impl Meter {
     pub fn new(name: &str, frame: u8, scale: f32) -> Option<Self> {
@@ -179,6 +178,26 @@ impl Meter {
                 ]
             })
             .collect();
+        Self::from_samples(mode, samples, frame, scale)
+    }
+
+    pub fn recorded(mut samples: Vec<[f64; 3]>, frame: u8, scale: f32) -> Option<Self> {
+        if samples.len() > usize::from(Self::FRAMES)
+            || samples.windows(2).any(|pair| pair[0][0] >= pair[1][0])
+        {
+            return None;
+        }
+        let start = samples.first()?[0];
+        for sample in &mut samples {
+            sample[0] = sample[0] - start + 1000. / 60.;
+            if !sample.iter().all(|value| value.is_finite()) || sample[0] > 60_000. {
+                return None;
+            }
+        }
+        Self::from_samples(Mode::Fading, samples, frame, scale)
+    }
+
+    fn from_samples(mode: Mode, samples: Vec<[f64; 3]>, frame: u8, scale: f32) -> Option<Self> {
         if usize::from(frame) >= samples.len() {
             return None;
         }
@@ -188,7 +207,7 @@ impl Meter {
             size: (240. * scale).round(),
             state: State::empty(),
             options: disc::fonts(),
-            cached: None,
+            cached: Default::default(),
         };
         for index in 0..=frame {
             meter.set_frame(index);
@@ -210,20 +229,19 @@ impl Playback for Meter {
         }
         let [time, lat, lon] = self.samples[usize::from(frame)];
         self.state.advance(self.mode, time, lat, lon);
-        self.cached = None;
+        self.cached.invalidate();
     }
 }
 impl Render for Meter {
     fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let pixels = (self.size * window.scale_factor()).round() as u32;
-        if self.cached.as_ref().map(|entry| entry.0) != Some(pixels) {
-            self.cached = disc::raster(
+        if self.cached.prepare(window, pixels) {
+            self.cached.image = disc::raster(
                 scene(&self.state, self.mode, self.size.into()),
                 &self.options,
                 self.size,
                 pixels,
-            )
-            .map(|bitmap| (pixels, bitmap));
+            );
         }
         div()
             .size_full()
@@ -232,8 +250,9 @@ impl Render for Meter {
             .justify_center()
             .children(
                 self.cached
+                    .image
                     .iter()
-                    .map(|(_, image)| img(image.clone()).size(px(self.size))),
+                    .map(|image| img(image.clone()).size(px(self.size))),
             )
     }
 }
@@ -303,7 +322,7 @@ fn scene(state: &State, mode: Mode, size: f64) -> String {
             );
             (live, "white", 1.)
         } else {
-            (peak, "#a0a5b2", 0.75)
+            (peak.abs(), "#a0a5b2", 0.75)
         };
         let _ = write!(
             svg,
@@ -375,6 +394,24 @@ fn trace(svg: &mut String, state: &State, mode: Mode, unit: f64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn idle_labels_fit_four_digit_slots_without_negative_zero() {
+        let idle = Meter::new("Idle", 0, 1.).unwrap();
+        let svg = scene(&idle.state, idle.mode, 240.);
+        assert!(!svg.contains(">-</text>"));
+    }
+
+    #[test]
+    fn recorded_samples_preserve_intervals_and_reject_invalid_sequences() {
+        let samples = vec![[600015., 0., -9.81], [600032., 1., 0.]];
+        let meter = Meter::recorded(samples.clone(), 1, 1.).unwrap();
+        let times = meter.timestamps();
+        assert_eq!(times[1] - times[0], std::time::Duration::from_millis(17));
+        assert!(Meter::recorded(samples, 2, 1.).is_none());
+        assert!(Meter::recorded(vec![[0.; 3]; 2], 0, 1.).is_none());
+        assert!(Meter::recorded(vec![[0.; 3]; 241], 0, 1.).is_none());
+    }
 
     #[test]
     fn corner_matches_storybook_after_four_seconds() {

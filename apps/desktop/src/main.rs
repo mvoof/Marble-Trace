@@ -4,6 +4,7 @@ mod input_trace;
 mod meter;
 mod overlay;
 mod radar;
+mod scene;
 mod settings_prototype;
 mod standings;
 mod track_map;
@@ -19,6 +20,9 @@ use std::{env, process::ExitCode, sync::OnceLock, time::Duration};
 trait Playback: Render {
     const FRAMES: u8;
     fn set_frame(&mut self, frame: u8);
+    fn advance(&mut self, frame: u8, _: &mut gpui::Context<Self>) {
+        self.set_frame(frame);
+    }
     fn timestamps(&self) -> Vec<Duration> {
         (1..=Self::FRAMES)
             .map(|index| Duration::from_secs(index.into()))
@@ -78,7 +82,7 @@ fn open<T: Playback>(
                 Timer::after(timestamp.saturating_sub(start.elapsed())).await;
                 if panel
                     .update(app, |view, _, context| {
-                        view.set_frame(frame);
+                        view.advance(frame, context);
                         println!("t={}ms frame={}", start.elapsed().as_millis(), frame);
                         context.notify();
                     })
@@ -113,12 +117,14 @@ fn open<T: Playback>(
     Ok(panel)
 }
 
-const USAGE: &str = "Usage: mt-desktop [monitor-index [settings|default|minimal-columns|with-all-columns|tauri|radar|track-map|input-trace|g-meter [live|frame [scale 0.5..2]]]]
+const USAGE: &str = "Usage: mt-desktop [monitor-index [scene|settings|default|minimal-columns|with-all-columns|tauri|radar|track-map|input-trace|g-meter [live|frame [scale 0.5..2]]]]
 track-map [live|frame 0..10] [scale] (waiting, recording, default, sectors, pace car, outlined zones, dim, rotated, crossing x3)
 input-trace [live|frame] [scale] [sequence|Showcase|HeavyBraking|TrailBraking|OnlyGraphic|NoTrace|SteeringLeft|SteeringRight] [chart-width 80..1200]
 sequence frames 0..209, stills frame 0.
+scene [reference|live|frame 0..239] at scale 1, minimum 1660x790 logical pixels.
 Standings frames 0..3. Radar frames 0..13.
 g-meter [live|frame] [scale 0.33333334..2] [Idle|HighSpeedCorner|HeavyBraking|HardAcceleration|TrailMono|PeakSimple|FadingAdvanced|trail|peak|fading]
+samples=path.json accepts 1..240 [milliseconds, lat_accel, long_accel] readings.
 Lowercase modes replay the corner (0..239). Append -decimated to the mode for the alternate recording (0..119).
 Type q and press Enter in the console to quit, or press Ctrl+C.";
 
@@ -142,11 +148,16 @@ fn main() -> Result<ExitCode> {
         .context(USAGE)?
         .unwrap_or(1.);
     let live = playback == "live";
-    let frame = if live {
+    let reference = scenario == "scene" && playback == "reference";
+    let frame = if live || reference {
         0
     } else {
         playback.parse::<u8>().context(USAGE)?
     };
+    let scene = scenario == "scene";
+    if scene {
+        ensure!(scale == 1., "{USAGE}");
+    }
     let trace = if scenario == "input-trace" {
         let name = args.next().unwrap_or_else(|| "sequence".into());
         let width = args
@@ -179,13 +190,20 @@ fn main() -> Result<ExitCode> {
             (1. / 3. ..=2.).contains(&scale) && args.next().is_none(),
             "{USAGE}"
         );
-        Some(meter::Meter::new(&name, frame, scale).context(USAGE)?)
+        Some(if let Some(path) = name.strip_prefix("samples=") {
+            let samples = serde_json::from_slice(&std::fs::read(path)?)?;
+            meter::Meter::recorded(samples, frame, scale).context("Invalid meter samples")?
+        } else {
+            meter::Meter::new(&name, frame, scale).context(USAGE)?
+        })
     } else {
         ensure!(
             (0.5..=2.).contains(&scale) && args.next().is_none(),
             "{USAGE}"
         );
-        let limit = if scenario == "radar" {
+        let limit = if scene {
+            scene::Scene::FRAMES
+        } else if scenario == "radar" {
             radar::Radar::FRAMES
         } else {
             Panel::FRAMES
@@ -194,7 +212,7 @@ fn main() -> Result<ExitCode> {
         None
     };
     let radar = scenario == "radar";
-    let panel = if map.is_some() || radar || meter.is_some() || trace.is_some() {
+    let panel = if scene || map.is_some() || radar || meter.is_some() || trace.is_some() {
         None
     } else {
         Some(Panel::load(
@@ -210,7 +228,10 @@ fn main() -> Result<ExitCode> {
     println!("{scenario} scale={scale} t=0ms frame={frame}");
     static FAILURE: OnceLock<anyhow::Error> = OnceLock::new();
     Application::new().run(move |app| {
-        let result = if let Some(view) = map {
+        let result = if scene {
+            scene::Scene::new(app, frame, reference)
+                .and_then(|view| open(app, monitor, view, live).map(drop))
+        } else if let Some(view) = map {
             open(app, monitor, view, live).map(drop)
         } else if let Some(view) = trace {
             let play = live && view.is_sequence();

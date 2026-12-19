@@ -43,3 +43,29 @@ pub fn raster_panel(
     });
     Some(Arc::new(RenderImage::new(vec![image::Frame::new(buffer)])))
 }
+
+// Replacing the Arc alone leaves its tile in the DirectX sprite atlas.
+// Keep the previous image until render has access to its owning window.
+#[derive(Default)]
+pub struct Layer {
+    pub image: Option<Arc<RenderImage>>,
+    pixels: Option<u32>,
+}
+
+impl Layer {
+    pub fn invalidate(&mut self) {
+        self.pixels = None;
+    }
+
+    pub fn prepare(&mut self, window: &mut gpui::Window, pixels: u32) -> bool {
+        if self.pixels != Some(pixels) {
+            if let Some(previous) = self.image.take() {
+                if let Err(error) = window.drop_image(previous) {
+                    eprintln!("Could not release HUD image: {error}");
+                }
+            }
+            self.pixels = Some(pixels);
+        }
+        self.image.is_none()
+    }
+}

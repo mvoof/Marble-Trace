@@ -1,7 +1,7 @@
 //! Track Map proof using the preview oval and the September 7 snapshot.
 use crate::{disc, Playback};
-use gpui::{div, img, prelude::*, px, Context, RenderImage, Window};
-use std::{fmt::Write, sync::Arc};
+use gpui::{div, img, prelude::*, px, Context, Window};
+use std::fmt::Write;
 
 const SIZE: f64 = 600.;
 const SAMPLES: usize = 240;
@@ -199,9 +199,8 @@ pub struct Map {
     scale: f32,
     options: resvg::usvg::Options<'static>,
     track: Option<Track>,
-    surface: Option<Arc<RenderImage>>,
-    markers: Option<Arc<RenderImage>>,
-    pixels: u32,
+    surface: disc::Layer,
+    markers: disc::Layer,
 }
 
 impl Map {
@@ -219,9 +218,8 @@ impl Map {
             scale,
             options,
             track: None,
-            surface: None,
-            markers: None,
-            pixels: 0,
+            surface: Default::default(),
+            markers: Default::default(),
         };
         view.set_frame(frame);
         view
@@ -232,15 +230,15 @@ impl Playback for Map {
     fn set_frame(&mut self, frame: u8) {
         if frame < 2 || (frame == 7) != (self.frame == 7) {
             self.track = None;
-            self.surface = None;
+            self.surface.invalidate();
         }
         if frame >= 2 && self.track.is_none() {
             self.track = Some(Track::new(frame == 7));
         }
         if (frame == 3) != (self.frame == 3) {
-            self.surface = None;
+            self.surface.invalidate();
         }
-        self.markers = None;
+        self.markers.invalidate();
         self.frame = frame;
     }
     fn timestamps(&self) -> Vec<std::time::Duration> {
@@ -255,26 +253,24 @@ impl Render for Map {
     fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let size = SIZE as f32 * self.scale;
         let pixels = (size * window.scale_factor()).round() as u32;
-        if pixels != self.pixels {
-            self.surface = None;
-            self.markers = None;
-            self.pixels = pixels;
-        }
+        self.surface.prepare(window, pixels);
+        self.markers.prepare(window, pixels);
         let raster = |scene| disc::raster(scene, &self.options, SIZE as f32, pixels);
         if let Some(track) = &self.track {
-            if self.surface.is_none() {
-                self.surface = raster(track.surface(self.frame == 3));
+            if self.surface.image.is_none() {
+                self.surface.image = raster(track.surface(self.frame == 3));
             }
-            if self.markers.is_none() {
-                self.markers = raster(track.markers(self.frame));
+            if self.markers.image.is_none() {
+                self.markers.image = raster(track.markers(self.frame));
             }
-        } else if self.markers.is_none() {
-            self.markers = raster(recording(self.frame == 1));
+        } else if self.markers.image.is_none() {
+            self.markers.image = raster(recording(self.frame == 1));
         }
         let layers = self
             .surface
+            .image
             .iter()
-            .chain(&self.markers)
+            .chain(&self.markers.image)
             .map(|image| img(image.clone()).absolute().size_full());
         div()
             .size_full()

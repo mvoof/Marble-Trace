@@ -1,9 +1,9 @@
 //! Layout proof only. Rebuild the vector scene on each demo tick or DPI change.
 //! Composite the disc once to avoid additive alpha across overlapping GPUI quads.
 use crate::Playback;
-use gpui::{div, img, prelude::*, px, Context, RenderImage, Window};
+use gpui::{div, img, prelude::*, px, Context, Window};
 use resvg::usvg;
-use std::{f32::consts::TAU, fmt::Write, sync::Arc};
+use std::{f32::consts::TAU, fmt::Write};
 
 const RANGE: f32 = 10.;
 const SIDE: f32 = 3.4;
@@ -37,14 +37,14 @@ pub struct Radar {
     frame: u8,
     size: f32,
     options: usvg::Options<'static>,
-    cached: Option<(u32, Arc<RenderImage>)>,
+    cached: crate::disc::Layer,
 }
 
 impl Playback for Radar {
     const FRAMES: u8 = 14;
     fn set_frame(&mut self, frame: u8) {
         self.frame = frame;
-        self.cached = None;
+        self.cached.invalidate();
     }
 }
 
@@ -54,7 +54,7 @@ impl Radar {
             frame,
             size: (180. * scale).round(),
             options: crate::disc::fonts(),
-            cached: None,
+            cached: Default::default(),
         }
     }
 }
@@ -64,20 +64,20 @@ impl Render for Radar {
         let root = div().size_full().flex().items_center().justify_center();
         // Empty for the default two seconds after the last in-range sample.
         if self.frame == 12 {
+            self.cached.prepare(window, 0);
             return root;
         }
         let pixels = (self.size * window.scale_factor()).round() as u32;
-        if self.cached.as_ref().map(|entry| entry.0) != Some(pixels) {
-            self.cached = crate::disc::raster(
+        if self.cached.prepare(window, pixels) {
+            self.cached.image = crate::disc::raster(
                 scene(self.frame, self.size),
                 &self.options,
                 self.size,
                 pixels,
-            )
-            .map(|bitmap| (pixels, bitmap));
+            );
         }
-        match &self.cached {
-            Some((_, bitmap)) => root.child(img(bitmap.clone()).size(px(self.size))),
+        match &self.cached.image {
+            Some(bitmap) => root.child(img(bitmap.clone()).size(px(self.size))),
             None => root,
         }
     }
