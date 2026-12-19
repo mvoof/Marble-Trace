@@ -1,17 +1,21 @@
 ﻿# Native Standings prototype for Windows
 
-From the repository root run `npm run gpui:dev` for 15 seconds on the primary monitor. The transparent window passes clicks through and never reads the user profile. The executable contains the demo data, fonts and icons. It runs without a simulator, Node, WebView or a server.
+From the repository root run `cargo run -p mt-desktop` or `npm run gpui:dev` on the primary monitor. The transparent window passes clicks through and never reads the user profile. The executable contains the demo data, fonts and icons. It runs without a simulator, Node, WebView or a server.
 
 ```powershell
 cargo build --locked -p mt-desktop
-.\src-tauri\target\debug\mt-desktop.exe 0 60 default live
-npm run gpui:dev -- 0 30 minimal-columns 0
-npm run gpui:dev -- 0 30 with-all-columns 0
-npm run gpui:dev -- 0 30 tauri 0
-npm run gpui:dev -- 0 30 default 1 1.2
+.\src-tauri\target\debug\mt-desktop.exe 0 default live
+npm run gpui:dev -- 0 minimal-columns 0
+npm run gpui:dev -- 0 with-all-columns 0
+npm run gpui:dev -- 0 tauri 0
+npm run gpui:dev -- 0 default 1 1.2
 ```
 
-Arguments in order are the Win32 monitor index, seconds (1–600), capture name, playback and zoom (0.5–2). The process exits on the timer or Ctrl+C in its console. Zoom scales the entire widget including type independently of DPI. Choose a size that fits the monitor. Numeric playback holds a single frame for the whole run. Use `live` for a repeating four-second loop.
+Arguments in order are the Win32 monitor index, capture name, playback and zoom (0.5–2). Run `mt-desktop.exe --help` for usage.
+
+Double-click the built exe for the same primary-monitor demo. The HUD stays open until you quit. In its console type `q` and press Enter for a clean exit. Ctrl+C also stops the process. The HUD registers no global shortcuts. After building, run `.\apps\desktop\test-lifetime.ps1` to check that the default HUD stays open for 18 seconds and exits within five seconds of receiving `q` on stdin. Closing stdin alone leaves the HUD running.
+
+Zoom scales the entire widget including type independently of DPI. Choose a size that fits the monitor. Numeric playback holds a single frame for the whole run. Use `live` for a repeating four-second loop.
 
 ## Windows comparison
 

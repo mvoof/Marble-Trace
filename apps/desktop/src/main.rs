@@ -10,13 +10,7 @@ use gpui::{
 };
 use std::{env, process::ExitCode, sync::OnceLock, time::Duration};
 
-fn open(
-    app: &mut App,
-    index: Option<usize>,
-    duration: Duration,
-    view: Panel,
-    live: bool,
-) -> Result<()> {
+fn open(app: &mut App, index: Option<usize>, view: Panel, live: bool) -> Result<()> {
     let display = match index {
         Some(index) => app.displays().get(index).cloned(),
         None => app.primary_display(),
@@ -62,40 +56,66 @@ fn open(
         })
         .detach();
     }
+    println!("Type q and press Enter in this console to quit.");
+    let (sender, receiver) = futures::channel::oneshot::channel();
+    std::thread::spawn(move || {
+        for line in std::io::stdin().lines().map_while(Result::ok) {
+            if line
+                .trim_start_matches('\u{feff}')
+                .trim()
+                .eq_ignore_ascii_case("q")
+            {
+                let _ = sender.send(());
+                break;
+            }
+        }
+    });
     app.spawn(async move |app| {
-        Timer::after(duration).await;
-        let _ = app.update(|app| app.quit());
+        if receiver.await.is_ok() {
+            let _ = app.update(|app| app.quit());
+        }
     })
     .detach();
     Ok(())
 }
 
+const USAGE: &str = "Usage: mt-desktop [monitor-index [default|minimal-columns|with-all-columns|tauri [live|0..3 [scale 0.5..2]]]]
+Type q and press Enter in the console to quit, or press Ctrl+C.";
+
 fn main() -> Result<ExitCode> {
     let mut args = env::args().skip(1);
-    let monitor = args.next().map(|value| value.parse()).transpose()?;
-    let seconds = args
-        .next()
+    let first = args.next();
+    if matches!(first.as_deref(), Some("--help" | "-h")) {
+        println!("{USAGE}");
+        return Ok(ExitCode::SUCCESS);
+    }
+    let monitor = first
         .map(|value| value.parse())
-        .transpose()?
-        .unwrap_or(15);
+        .transpose()
+        .context(USAGE)?;
     let scenario = args.next().unwrap_or_else(|| "default".into());
     let playback = args.next().unwrap_or_else(|| "live".into());
     let scale = args
         .next()
         .map(|value| value.parse::<f32>())
-        .transpose()?
+        .transpose()
+        .context(USAGE)?
         .unwrap_or(1.);
     let live = playback == "live";
-    let frame = if live { 0 } else { playback.parse::<u8>()? };
+    let frame = if live {
+        0
+    } else {
+        playback.parse::<u8>().context(USAGE)?
+    };
     ensure!(
-        (1..=600).contains(&seconds) && frame < 4 && (0.5..=2.).contains(&scale) && args.next().is_none(),
-        "Usage: mt-desktop [monitor-index [seconds 1..600 [default|minimal-columns|with-all-columns|tauri [live|0..3 [scale 0.5..2]]]]]"
+        frame < 4 && (0.5..=2.).contains(&scale) && args.next().is_none(),
+        "{USAGE}"
     );
     let view = Panel::load(&scenario, frame, scale)?;
     println!("Standings {scenario} scale={scale} t=0ms frame={frame}");
     static FAILURE: OnceLock<anyhow::Error> = OnceLock::new();
     Application::new().run(move |app| {
-        if let Err(error) = open(app, monitor, Duration::from_secs(seconds), view, live) {
+        if let Err(error) = open(app, monitor, view, live) {
             let _ = FAILURE.set(error);
             app.quit();
         }

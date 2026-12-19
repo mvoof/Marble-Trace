@@ -4459,6 +4459,7 @@ name = "mt-desktop"
 version = "0.0.0"
 dependencies = [
  "anyhow",
+ "futures",
  "gpui",
  "raw-window-handle",
  "serde",
