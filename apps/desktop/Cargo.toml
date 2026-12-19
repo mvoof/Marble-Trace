@@ -13,3 +13,5 @@ anyhow = "1"
 gpui = { version = "=0.2.2", default-features = false, features = ["windows-manifest"] }
 raw-window-handle = { version = "0.6", features = ["std"] }
 windows = { workspace = true, features = ["Win32_UI_HiDpi"] }
+serde.workspace = true
+serde_json.workspace = true

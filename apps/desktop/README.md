@@ -1,39 +1,52 @@
-# Windows composition prototype
+﻿# Native Standings prototype for Windows
 
-Run `npm run gpui:dev` from the repository root. This runs
-`cargo run --locked -p mt-desktop --` with GPUI 0.2.2. The popup covers the
-primary monitor for 15 seconds and quits automatically. No game, web server,
-settings or user profile is needed. The executable is
-`src-tauri/target/debug/mt-desktop.exe`.
+From the repository root run `npm run gpui:dev` for 15 seconds on the primary monitor. The transparent window passes clicks through and never reads the user profile. The executable contains the demo data, fonts and icons. It runs without a simulator, Node, WebView or a server.
 
-Use `npm run gpui:dev -- 1 5` for the second monitor for five seconds.
-Indices follow Win32 enumeration from zero. The optional duration is 1?600
-seconds. The console reports the selected index, physical bounds, DPI and GPU.
-The panel in `src/main.rs` is temporary. Keep the hidden window setup and
-`src/overlay.rs` when replacing the panel with Standings.
+```powershell
+cargo build --locked -p mt-desktop
+.\src-tauri\target\debug\mt-desktop.exe 0 60 default live
+npm run gpui:dev -- 0 30 minimal-columns 0
+npm run gpui:dev -- 0 30 with-all-columns 0
+npm run gpui:dev -- 0 30 tauri 0
+npm run gpui:dev -- 0 30 default 1 1.2
+```
 
-## Recheck on Windows
+Arguments in order are the Win32 monitor index, seconds (1–600), capture name, playback and zoom (0.5–2). The process exits on the timer or Ctrl+C in its console. Zoom scales the entire widget including type independently of DPI. Choose a size that fits the monitor. Numeric playback holds a single frame for the whole run. Use `live` for a repeating four-second loop.
 
-Use stable Rust MSVC with Visual Studio C++ build tools and Windows SDK.
-Run `cargo build --locked -p marble-trace` and
-`cargo build --locked -p mt-desktop` separately. Use the root for workspace
-checks. Running Cargo inside `src-tauri` selects the Tauri package.
+## Windows comparison
 
-Place a foreground window with a black and white background across the
-monitor center. Launch the prototype without moving focus to it. Check that
-the background stays unchanged outside the panel and that both halves are
-visible through the panel. Click through the text and the clear area. Check
-that the underlying window receives the input, the logged rectangle matches
-the full monitor including the taskbar, and the process exits by itself.
+[Source captures and reproduction instructions](../../docs/research/standings/README.md) at cac834ec5. The GPUI column shows desktop captures at frame 0, on white for Storybook and an 8 px checkerboard for the Tauri preview. Open the images at full size to compare the type. The executable reads only the JSON from the reference set.
 
-## Windows smoke test
+| Scenario         | Reference                                                               | Native GPUI                                     |
+| ---------------- | ----------------------------------------------------------------------- | ----------------------------------------------- |
+| Default          | ![Storybook default](../../docs/research/standings/default.png)         | ![GPUI default](comparison/default.png)         |
+| MinimalColumns   | ![Storybook minimal](../../docs/research/standings/minimal-columns.png) | ![GPUI minimal](comparison/minimal-columns.png) |
+| WithAllColumns   | ![Storybook all](../../docs/research/standings/with-all-columns.png)    | ![GPUI all](comparison/with-all-columns.png)    |
+| Settings preview | ![Tauri preview](../../docs/research/standings/tauri.png)               | ![GPUI preview](comparison/tauri.png)           |
 
-Rust 1.100.1, x86_64-pc-windows-msvc, NVIDIA GeForce RTX 4070, driver
-621.47. Both screens reported 96 DPI. The popup and client area matched
-3440x1440 at (0, 0) and 1280x720 at (-1280, 720). A topmost WinForms
-window kept focus and received a click through the panel on each display.
-The black and white background remained unchanged outside the panel and
-measured #081018 and #878F97 beneath its 50% fill. The timed launch exited
-with code 0. Mixed DPI and live game coverage remain untested.
+Windows 11 Pro 10.0.26300, RTX 4070, driver 621.47, 96 DPI. The popup covered 3440×1440 at (0, 0) and 1280×720 at (-1280, 720). A white test window kept focus and received a click through the middle of the table. White outside the HUD stayed white. The first row and player fills at x=300 matched the default reference at y=70 and 445. Rows are 25 px high at 100%. The narrow footer wraps and the same three class bests are highlighted in overall order.
 
-![Center crop of the GPUI panel over a split background](composition.png)
+DirectWrite differs in antialiasing, label spacing and baselines. Thin rules, rounded edges and the player edge tint differ slightly. The 459 px narrow layout has a fractional origin. The 69.2% preview has the most visible rounding differences, including checkerboard alignment and small glyphs. No live game or mixed DPI test. These four views use the visible field from the captures. Grouped mode, arbitrary settings and live telemetry belong to the full migration.
+
+## Replay evidence
+
+The [input changes](src/standings.rs) affect the second driver and countdown. The grid stays fixed. Actual clock times from one run were 0, 1016, 2005, 3010 and 4001 ms.
+
+| Frame | Gap     | Last     | Other changes                                |
+| ----- | ------- | -------- | -------------------------------------------- |
+| 0     | 1.8     | 1:32.490 | Default capture                              |
+| 1     | 9.9     | 1:29.999 | Long name with ellipsis                      |
+| 2     | 10.0    | 1:30.000 | Original name                                |
+| 3     | missing | missing  | Interval and best missing                    |
+| 0     | 1.8     | 1:32.490 | Pixel-identical to the first desktop capture |
+
+![Second row across five successive ticks](comparison/cycle.png)
+
+[Frame 1 at 120%](comparison/zoom.png)
+
+## Rendering notes for subsequent prototypes
+
+- In GPUI 0.2.2 the Windows DirectX quad blend state adds alpha. A 10% black row over the 80% plate produced #28292C on white instead of #3D3E41. [Standings](src/standings.rs) combines each band into one translucent fill. Check overlapping transparent graphics on dark and light backgrounds before sharing this approach.
+- GPUI's SVG image path passed RGBA to a BGRA consumer on this machine. Canada appeared blue. The ten flag-icons 4x3 assets and microphone use PNG via resvg at four times display size. Check red and blue before using SVG images for other widgets.
+- The Latin TTFs are static fontTools instances of the project WOFF2 files in public/fonts, with distinct private family names for DirectWrite. Inter 800 renders 13 px names. JetBrains Mono 600, 700 and 800 render readings and 12 px car numbers. License files are under assets.
+- Recheck with `cargo fmt --check`, `cargo test --locked -p mt-desktop` and `cargo clippy --locked -p mt-desktop --all-targets -- -D warnings`. Preserve the hidden window setup and deferred resize in [overlay.rs](src/overlay.rs). The [original composition test](composition.png) documents the previous placeholder.
