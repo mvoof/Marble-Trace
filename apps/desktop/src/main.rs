@@ -5,6 +5,7 @@ mod meter;
 mod overlay;
 mod radar;
 mod standings;
+mod track_map;
 use standings::Panel;
 
 use anyhow::{ensure, Context as _, Result};
@@ -106,7 +107,8 @@ fn open<T: Playback>(app: &mut App, index: Option<usize>, view: T, live: bool) -
     Ok(())
 }
 
-const USAGE: &str = "Usage: mt-desktop [monitor-index [default|minimal-columns|with-all-columns|tauri|radar|input-trace|g-meter [live|frame [scale 0.5..2]]]]
+const USAGE: &str = "Usage: mt-desktop [monitor-index [default|minimal-columns|with-all-columns|tauri|radar|track-map|input-trace|g-meter [live|frame [scale 0.5..2]]]]
+track-map [live|frame 0..10] [scale] (waiting, recording, default, sectors, pace car, outlined zones, dim, rotated, crossing x3)
 input-trace [live|frame] [scale] [sequence|Showcase|HeavyBraking|TrailBraking|OnlyGraphic|NoTrace|SteeringLeft|SteeringRight] [chart-width 80..1200]
 sequence frames 0..209, stills frame 0.
 Standings frames 0..3. Radar frames 0..13.
@@ -154,7 +156,16 @@ fn main() -> Result<ExitCode> {
     } else {
         None
     };
-    let meter = if trace.is_some() {
+    let map = if scenario == "track-map" {
+        ensure!(
+            (0.5..=2.).contains(&scale) && frame < track_map::Map::FRAMES && args.next().is_none(),
+            "{USAGE}"
+        );
+        Some(track_map::Map::new(frame, scale))
+    } else {
+        None
+    };
+    let meter = if map.is_some() || trace.is_some() {
         None
     } else if scenario == "g-meter" {
         let name = args.next().unwrap_or_else(|| "fading".into());
@@ -177,7 +188,7 @@ fn main() -> Result<ExitCode> {
         None
     };
     let radar = scenario == "radar";
-    let panel = if radar || meter.is_some() || trace.is_some() {
+    let panel = if map.is_some() || radar || meter.is_some() || trace.is_some() {
         None
     } else {
         Some(Panel::load(&scenario, frame, scale)?)
@@ -185,7 +196,9 @@ fn main() -> Result<ExitCode> {
     println!("{scenario} scale={scale} t=0ms frame={frame}");
     static FAILURE: OnceLock<anyhow::Error> = OnceLock::new();
     Application::new().run(move |app| {
-        let result = if let Some(view) = trace {
+        let result = if let Some(view) = map {
+            open(app, monitor, view, live)
+        } else if let Some(view) = trace {
             let play = live && view.is_sequence();
             open(app, monitor, view, play)
         } else if let Some(view) = meter {

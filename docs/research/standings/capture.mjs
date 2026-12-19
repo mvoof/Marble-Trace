@@ -85,7 +85,11 @@ const capture = async (page, scenario) => {
   data.pixels = [png.readUInt32BE(16), png.readUInt32BE(20)];
   console.log(scenario, data.pixels, data.rows.length);
   await writeFile(scenario + '.png', png);
-  await writeFile(scenario + '.json', JSON.stringify(data, null, 2) + '\n');
+  const fixture = new URL(
+    '../../../apps/desktop/assets/standings/' + scenario + '.json',
+    import.meta.url
+  );
+  await writeFile(fixture, JSON.stringify(data, null, 2) + '\n');
 };
 
 const app = await chromium.connectOverCDP('http://127.0.0.1:9337');

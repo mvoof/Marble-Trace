@@ -19,7 +19,7 @@ Zoom scales the entire widget including type independently of DPI. Choose a size
 
 ## Windows comparison
 
-[Reference data and reproduction instructions](../../docs/research/standings/README.md) at cac834ec5. The table shows desktop captures at frame 0, on white for Storybook and an 8 px checkerboard for the Tauri preview. Open the images at full size to compare the type. The executable reads only the JSON from the reference set.
+[Reference data and reproduction instructions](../../docs/research/standings/README.md) at cac834ec5. The table shows desktop captures at frame 0, on white for Storybook and an 8 px checkerboard for the Tauri preview. Open the images at full size to compare the type. The executable embeds the four [Standings fixtures](assets/standings/) at build time.
 
 | Scenario         | Native GPUI                                     |
 | ---------------- | ----------------------------------------------- |
@@ -58,3 +58,9 @@ The [input changes](src/standings.rs) affect the second driver and countdown. Th
 ## Proximity Radar
 
 Run `npm run gpui:dev -- 0 radar live` for the repeating 14-frame proof. Use `npm run gpui:dev -- 0 radar 13 0.5` for the 90 px minimum. See [frames, DPI checks and Tauri comparison](../../docs/research/radar/README.md).
+
+## Track Map
+
+Run `npm run gpui:dev -- 0 track-map live 1`. Replace `live` with a frame number to pause. The final argument scales the 600 px panel from 0.5 to 2. Press q and Enter to exit.
+
+Frames 0 and 1 wait for the line and record 45% of a lap. Frames 2–4 show Default, WithSectors and WithPaceCar. Frames 5–6 sample the outlined incident zones 550 ms apart. Frame 7 turns the oval clockwise by 90°. Frames 8–10 isolate car 23 at 99%, 100% and 101% before the next track clears the panel. The prototype uses the preview oval and the September 7 snapshot in Storybook paint order.

@@ -1,6 +1,6 @@
 ﻿# Standings reference for GPUI
 
-Source revision `e255d6588c4b99da63513fa9bc6efbaae41efa6c`, Windows 11 Pro 10.0.26300, 96 DPI (100%), English UI, 1280 × 800 client area. Static preview frame at t = 0. No recording or live sim input. The JSON files supply the display data. Original screenshots are available in Git at `cac834ec5`.
+Source revision `e255d6588c4b99da63513fa9bc6efbaae41efa6c`, Windows 11 Pro 10.0.26300, 96 DPI (100%), English UI, 1280 × 800 client area. Static preview frame at t = 0. No recording or live sim input. The [desktop JSON fixtures](../../../apps/desktop/assets/standings/) supply the display data. Original screenshots are available in Git at `cac834ec5`.
 
 | Capture                   | PNG physical px | Header + labels | Rows       | Footer y / height |
 | ------------------------- | --------------- | --------------- | ---------- | ----------------- |

@@ -84,7 +84,7 @@ impl Panel {
     pub fn load(scenario: &str, frame: u8, zoom: f32) -> Result<Self> {
         macro_rules! capture {
             ($name:literal) => {
-                include_str!(concat!("../../../docs/research/standings/", $name, ".json"))
+                include_str!(concat!("../assets/standings/", $name, ".json"))
             };
         }
         let mut data: Capture = serde_json::from_str(match scenario {
