@@ -16,6 +16,7 @@ const RULE: u32 = 0x1c1e24;
 
 pub fn load_fonts(app: &App) -> Result<()> {
     app.text_system().add_fonts(vec![
+        Cow::Borrowed(include_bytes!("../assets/inter700.ttf")),
         Cow::Borrowed(include_bytes!("../assets/inter800.ttf")),
         Cow::Borrowed(include_bytes!("../assets/jetbrains-mono600.ttf")),
         Cow::Borrowed(include_bytes!("../assets/jetbrains-mono700.ttf")),

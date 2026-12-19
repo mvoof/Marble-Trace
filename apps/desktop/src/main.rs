@@ -1,5 +1,6 @@
 //! Windows composition prototype. No simulator, settings or profile access.
 mod disc;
+mod input_trace;
 mod meter;
 mod overlay;
 mod radar;
@@ -105,7 +106,9 @@ fn open<T: Playback>(app: &mut App, index: Option<usize>, view: T, live: bool) -
     Ok(())
 }
 
-const USAGE: &str = "Usage: mt-desktop [monitor-index [default|minimal-columns|with-all-columns|tauri|radar|g-meter [live|frame [scale 0.5..2]]]]
+const USAGE: &str = "Usage: mt-desktop [monitor-index [default|minimal-columns|with-all-columns|tauri|radar|input-trace|g-meter [live|frame [scale 0.5..2]]]]
+input-trace [live|frame] [scale] [sequence|Showcase|HeavyBraking|TrailBraking|OnlyGraphic|NoTrace|SteeringLeft|SteeringRight] [chart-width 80..1200]
+sequence frames 0..209, stills frame 0.
 Standings frames 0..3. Radar frames 0..13.
 g-meter [live|frame] [scale 0.33333334..2] [Idle|HighSpeedCorner|HeavyBraking|HardAcceleration|TrailMono|PeakSimple|FadingAdvanced|trail|peak|fading]
 Lowercase modes replay the corner (0..239). Append -decimated to the mode for the alternate recording (0..119).
@@ -136,7 +139,24 @@ fn main() -> Result<ExitCode> {
     } else {
         playback.parse::<u8>().context(USAGE)?
     };
-    let meter = if scenario == "g-meter" {
+    let trace = if scenario == "input-trace" {
+        let name = args.next().unwrap_or_else(|| "sequence".into());
+        let width = args
+            .next()
+            .map(|value| value.parse::<u16>())
+            .transpose()
+            .context(USAGE)?;
+        ensure!(
+            (0.5..=2.).contains(&scale) && args.next().is_none(),
+            "{USAGE}"
+        );
+        Some(input_trace::Trace::new(&name, frame, scale, width).context(USAGE)?)
+    } else {
+        None
+    };
+    let meter = if trace.is_some() {
+        None
+    } else if scenario == "g-meter" {
         let name = args.next().unwrap_or_else(|| "fading".into());
         ensure!(
             (1. / 3. ..=2.).contains(&scale) && args.next().is_none(),
@@ -157,7 +177,7 @@ fn main() -> Result<ExitCode> {
         None
     };
     let radar = scenario == "radar";
-    let panel = if radar || meter.is_some() {
+    let panel = if radar || meter.is_some() || trace.is_some() {
         None
     } else {
         Some(Panel::load(&scenario, frame, scale)?)
@@ -165,7 +185,10 @@ fn main() -> Result<ExitCode> {
     println!("{scenario} scale={scale} t=0ms frame={frame}");
     static FAILURE: OnceLock<anyhow::Error> = OnceLock::new();
     Application::new().run(move |app| {
-        let result = if let Some(view) = meter {
+        let result = if let Some(view) = trace {
+            let play = live && view.is_sequence();
+            open(app, monitor, view, play)
+        } else if let Some(view) = meter {
             open(app, monitor, view, live)
         } else {
             match panel {

@@ -17,17 +17,27 @@ pub fn raster(
     size: f32,
     pixels: u32,
 ) -> Option<Arc<RenderImage>> {
+    raster_panel(svg, options, size, pixels, pixels)
+}
+
+pub fn raster_panel(
+    svg: String,
+    options: &usvg::Options<'_>,
+    size: f32,
+    pixels: u32,
+    height: u32,
+) -> Option<Arc<RenderImage>> {
     let tree = usvg::Tree::from_str(&svg, options)
         .map_err(|error| eprintln!("{error}"))
         .ok()?;
-    let mut surface = tiny_skia::Pixmap::new(pixels, pixels)?;
+    let mut surface = tiny_skia::Pixmap::new(pixels, height)?;
     let scale = pixels as f32 / size;
     resvg::render(
         &tree,
         tiny_skia::Transform::from_scale(scale, scale),
         &mut surface.as_mut(),
     );
-    let buffer = image::RgbaImage::from_fn(pixels, pixels, |column, row| {
+    let buffer = image::RgbaImage::from_fn(pixels, height, |column, row| {
         let color = surface.pixels()[(row * pixels + column) as usize].demultiply();
         image::Rgba([color.blue(), color.green(), color.red(), color.alpha()])
     });
