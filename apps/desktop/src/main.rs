@@ -238,7 +238,29 @@ fn main() -> Result<ExitCode> {
     };
     println!("{scenario} scale={scale} t=0ms frame={frame}");
     static FAILURE: OnceLock<anyhow::Error> = OnceLock::new();
+    let mut core = mt_app::Core::start((), |_| Ok(()))?;
+    let interrupt = core
+        .spawn("Ctrl+C", async {
+            tokio::signal::ctrl_c()
+                .await
+                .map_err(|error| error.to_string())
+        })
+        .map_err(|_| anyhow::anyhow!("Application stopped during startup"))?;
     gpui_platform::application().run(move |app| {
+        app.on_app_quit(move |_| {
+            if let Err(error) = core.shutdown() {
+                eprintln!("Shutdown failed: {error}");
+                let _ = FAILURE.set(error.into());
+            }
+            std::future::ready(())
+        })
+        .detach();
+        app.spawn(async move |app| match interrupt.await {
+            Ok(mt_app::Event::Finished(_)) => app.update(|app| app.quit()),
+            Ok(mt_app::Event::Failed(name, message)) => eprintln!("{name}: {message}"),
+            Err(_) => {} // Runtime shutdown cancels the listener.
+        })
+        .detach();
         app.spawn(async move |app| {
             let launch = async {
                 if scene {

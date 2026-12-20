@@ -9,6 +9,8 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+mt-app.workspace = true
+tokio = { version = "1", features = ["signal"] }
 anyhow = "1"
 futures.workspace = true
 gpui.workspace = true

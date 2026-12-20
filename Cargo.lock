@@ -4517,6 +4517,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "mt-app"
+version = "0.0.0"
+dependencies = [
+ "tokio",
+]
+
+[[package]]
 name = "mt-chat"
 version = "0.0.0"
 dependencies = [
@@ -4564,10 +4571,12 @@ dependencies = [
  "futures",
  "gpui",
  "gpui_platform",
+ "mt-app",
  "raw-window-handle",
  "resvg 0.45.1",
  "serde",
  "serde_json",
+ "tokio",
  "windows 0.62.2",
 ]
 
