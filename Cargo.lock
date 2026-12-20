@@ -4520,6 +4520,10 @@ dependencies = [
 name = "mt-app"
 version = "0.0.0"
 dependencies = [
+ "mt-model",
+ "serde",
+ "serde_json",
+ "tempfile",
  "tokio",
 ]
 

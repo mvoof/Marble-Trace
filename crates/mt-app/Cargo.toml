@@ -10,3 +10,7 @@ workspace = true
 
 [dependencies]
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "time"] }
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+tempfile = "3"
+serde = { workspace = true, features = ["derive"] }
+mt-model.workspace = true

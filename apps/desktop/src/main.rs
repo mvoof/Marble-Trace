@@ -1,4 +1,4 @@
-//! Windows composition prototype. No simulator, settings or profile access.
+//! Windows composition prototype. Isolated profile by default.
 mod disc;
 mod input_trace;
 mod meter;
@@ -133,6 +133,18 @@ samples=path.json accepts 1..240 [milliseconds, lat_accel, long_accel] readings.
 Lowercase modes replay the corner (0..239). Append -decimated to the mode for the alternate recording (0..119).
 Type q and press Enter in the console to quit, or press Ctrl+C.";
 
+fn profile_directory() -> Result<std::path::PathBuf> {
+    let mode = env::var_os("MARBLE_TRACE_GPUI_PROFILE").unwrap_or_else(|| "test".into());
+    match mode.to_str() {
+        Some("working") => Ok(std::path::PathBuf::from(
+            env::var_os("APPDATA").context("Missing APPDATA")?,
+        )
+        .join("com.voof.marble-trace")),
+        Some("test" | "measurement") => Ok(env::temp_dir().join("marble-trace-gpui").join(mode)),
+        _ => anyhow::bail!("Expected test, measurement or working profile"),
+    }
+}
+
 fn main() -> Result<ExitCode> {
     let mut args = env::args().skip(1);
     let first = args.next();
@@ -238,7 +250,11 @@ fn main() -> Result<ExitCode> {
     };
     println!("{scenario} scale={scale} t=0ms frame={frame}");
     static FAILURE: OnceLock<anyhow::Error> = OnceLock::new();
-    let mut core = mt_app::Core::start((), |_| Ok(()))?;
+    let profile = mt_app::profile::Profile::open(&profile_directory()?)?;
+    if let Err(error) = profile.settings() {
+        eprintln!("Settings locked: {error}");
+    }
+    let mut core = mt_app::Core::start(profile, mt_app::profile::Profile::close)?;
     let interrupt = core
         .spawn("Ctrl+C", async {
             tokio::signal::ctrl_c()

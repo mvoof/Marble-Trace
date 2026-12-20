@@ -1,6 +1,6 @@
 ﻿# Native Standings prototype for Windows
 
-From the repository root run `cargo run -p mt-desktop` or `npm run gpui:dev` on the primary monitor. The transparent window passes clicks through and never reads the user profile. The executable contains the demo data, fonts and icons. It runs without a simulator, Node, WebView or a server.
+From the repository root run `cargo run -p mt-desktop` or `npm run gpui:dev` on the primary monitor. The transparent window passes clicks through and uses an isolated test profile by default. See [profile selection](../../crates/mt-app/README.md#settings). The executable contains the demo data, fonts and icons. It runs without a simulator, Node, WebView or a server.
 
 ```powershell
 cargo build --locked -p mt-desktop
