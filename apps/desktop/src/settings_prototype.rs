@@ -41,9 +41,11 @@ struct Settings {
     scroll: ScrollHandle,
 }
 
-pub fn open(app: &mut App, hud: WindowHandle<Panel>, zoom: f32) -> Result<()> {
-    app.text_system()
-        .add_fonts(vec![Cow::Borrowed(include_bytes!("../assets/exo2.ttf"))])?;
+pub async fn open(app: &mut AsyncApp, hud: WindowHandle<Panel>, zoom: f32) -> Result<()> {
+    app.update(|app| {
+        app.text_system()
+            .add_fonts(vec![Cow::Borrowed(include_bytes!("../assets/exo2.ttf"))])
+    })?;
     app.open_window(
         WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds::new(
@@ -53,11 +55,11 @@ pub fn open(app: &mut App, hud: WindowHandle<Panel>, zoom: f32) -> Result<()> {
             window_min_size: Some(size(px(620.), px(360.))),
             ..Default::default()
         },
-        |window, app| {
+        move |window, app| {
             window.set_window_title("Marble Trace · Widgets");
             app.new(|context| {
                 let focus: Vec<_> = (0..=LANGUAGE).map(|_| context.focus_handle()).collect();
-                window.focus(&focus[0]);
+                window.focus(&focus[0], context);
                 Settings {
                     hud,
                     hidden: [false; 16],
@@ -70,7 +72,8 @@ pub fn open(app: &mut App, hud: WindowHandle<Panel>, zoom: f32) -> Result<()> {
                 }
             })
         },
-    )?;
+    )
+    .await?;
     Ok(())
 }
 
@@ -148,7 +151,7 @@ impl Settings {
             .focus(|style| style.border_color(rgb(WHITE)))
             .hover(|style| style.bg(rgb(RAISED)))
             .on_click(context.listener(move |view, _, window, context| {
-                window.focus(&view.focus[index]);
+                window.focus(&view.focus[index], context);
                 view.activate(index, context);
             }))
     }
@@ -165,7 +168,7 @@ impl Settings {
                     1
                 };
                 let next = (current + step) % self.focus.len();
-                window.focus(&self.focus[next]);
+                window.focus(&self.focus[next], context);
                 if next < SCALE {
                     let top = if next == 0 {
                         px(0.)

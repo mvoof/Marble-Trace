@@ -204,6 +204,11 @@ pub struct Map {
 }
 
 impl Map {
+    pub fn vectors(&self) -> Option<[String; 2]> {
+        let track = self.track.as_ref()?;
+        Some([track.surface(self.frame == 3), track.markers(self.frame)])
+    }
+
     pub fn new(frame: u8, scale: f32) -> Self {
         let mut options = disc::fonts();
         for font in [

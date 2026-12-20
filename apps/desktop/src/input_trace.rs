@@ -152,7 +152,7 @@ impl Trace {
         );
         for (channel, color) in COLORS.iter().chain(["white"].iter()).enumerate() {
             let steering = channel == 3;
-            if steering && self.layout == Layout::Graph {
+            if self.history().len() < 2 || (steering && self.layout == Layout::Graph) {
                 break;
             }
             let opacity = if steering { 0.7 } else { 1. };
@@ -191,7 +191,17 @@ impl Trace {
                 r#"<g transform="translate({left} 0)">
             <rect y="8" width="18" height="3" fill="{max}"/>
             <rect y="13" width="18" height="94" fill="white" opacity=".1"/>
-            <rect y="{top}" width="18" height="{height}" fill="{color}"/>
+            "#
+            );
+            if height > 0. {
+                let _ = write!(
+                    scene,
+                    r#"<rect y="{top}" width="18" height="{height}" fill="{color}"/>"#
+                );
+            }
+            let _ = write!(
+                scene,
+                r#"
             <rect y="109" width="18" height="3" fill="{min}"/></g>"#
             );
         }
@@ -220,7 +230,7 @@ impl Trace {
         scene.push_str("</g>");
     }
 
-    fn scene(&self) -> String {
+    pub fn scene(&self) -> String {
         let width = self.panel_width();
         let center = width - 60.;
         let shape = if self.layout == Layout::Graph {
@@ -317,6 +327,14 @@ impl Render for Trace {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn empty_history_and_released_pedals_have_no_degenerate_shapes() {
+        let scene = Trace::new("HeavyBraking", 0, 1., None).unwrap().scene();
+        assert!(!scene.contains("<polyline"));
+        assert!(!scene.contains(r#"height="0""#));
+        assert!(scene.contains(COLORS[1]));
+    }
 
     #[test]
     fn intermediate_brake_survives_seek_and_replay() {

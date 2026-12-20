@@ -1,4 +1,4 @@
-use gpui::RenderImage;
+use gpui::{ImageFrame, RenderImage};
 use resvg::{tiny_skia, usvg};
 use std::sync::Arc;
 pub fn fonts() -> usvg::Options<'static> {
@@ -11,6 +11,7 @@ pub fn fonts() -> usvg::Options<'static> {
     }
     options
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn raster(
     svg: String,
     options: &usvg::Options<'_>,
@@ -37,21 +38,25 @@ pub fn raster_panel(
         tiny_skia::Transform::from_scale(scale, scale),
         &mut surface.as_mut(),
     );
-    let buffer = image::RgbaImage::from_fn(pixels, height, |column, row| {
-        let color = surface.pixels()[(row * pixels + column) as usize].demultiply();
-        image::Rgba([color.blue(), color.green(), color.red(), color.alpha()])
-    });
-    Some(Arc::new(RenderImage::new(vec![image::Frame::new(buffer)])))
+    let mut buffer = Vec::with_capacity(surface.data().len());
+    for pixel in surface.pixels() {
+        let color = pixel.demultiply();
+        buffer.extend_from_slice(&[color.blue(), color.green(), color.red(), color.alpha()]);
+    }
+    let frame = ImageFrame::from_bgra(pixels, height, buffer, std::time::Duration::ZERO).ok()?;
+    Some(Arc::new(RenderImage::from_frames([frame])))
 }
 
 // Replacing the Arc alone leaves its tile in the DirectX sprite atlas.
 // Keep the previous image until render has access to its owning window.
+#[cfg(not(target_arch = "wasm32"))]
 #[derive(Default)]
 pub struct Layer {
     pub image: Option<Arc<RenderImage>>,
     pixels: Option<u32>,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl Layer {
     pub fn invalidate(&mut self) {
         self.pixels = None;

@@ -1,6 +1,8 @@
 //! Layout prototype for the four captured Standings views. All geometry is in
 //! logical pixels. The fixture scale and user zoom are independent of Windows DPI.
-use anyhow::{bail, ensure, Context as _, Result};
+use anyhow::Result;
+#[cfg(not(target_arch = "wasm32"))]
+use anyhow::{bail, ensure, Context as _};
 use gpui::{div, img, prelude::*, px, rgb, rgba, App, Context, Div, Image, ImageFormat, Window};
 use serde::Deserialize;
 use std::{borrow::Cow, sync::Arc};
@@ -24,14 +26,14 @@ pub fn load_fonts(app: &App) -> Result<()> {
     ])
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, serde::Serialize)]
 struct Bar {
     #[serde(rename = "box")]
     bounds: [f32; 4],
     text: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Row {
     #[serde(rename = "box")]
@@ -40,13 +42,13 @@ struct Row {
     radio: bool,
     class_color: String,
     class_id: u32,
-    #[serde(skip)]
+    #[serde(default)]
     class_best: bool,
     flag: Option<String>,
     cells: Vec<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, serde::Serialize)]
 struct Capture {
     panel: [f32; 4],
     grid: String,
@@ -56,12 +58,14 @@ struct Capture {
     footer: Bar,
 }
 
+#[derive(Deserialize, serde::Serialize)]
 struct Track {
     label: String,
     left: f32,
     width: f32,
 }
 
+#[derive(Deserialize, serde::Serialize)]
 pub struct Panel {
     data: Capture,
     tracks: Vec<Track>,
@@ -70,6 +74,7 @@ pub struct Panel {
     scale: f32,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn lap_ms(value: &str) -> Option<u32> {
     let (minutes, rest) = value.split_once(':')?;
     let (seconds, millis) = rest.split_once('.')?;
@@ -81,6 +86,13 @@ fn lap_ms(value: &str) -> Option<u32> {
 }
 
 impl Panel {
+    #[cfg(target_arch = "wasm32")]
+    pub fn fit(&mut self, zoom: f32) {
+        self.scale = self.data.rows[0].bounds[3] / 25. * zoom;
+        self.zoom = zoom;
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn load(scenario: &str, frame: u8, zoom: f32) -> Result<Self> {
         macro_rules! capture {
             ($name:literal) => {
@@ -145,6 +157,7 @@ impl Panel {
         })
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn configure(&mut self, headers: bool, hidden: &[bool], zoom: f32) -> Result<()> {
         let mut next = Self::load("default", self.frame, zoom)?;
         ensure!(
@@ -370,10 +383,16 @@ impl Panel {
                 ),
                 "DRIVER" => {
                     let space = px((if row.radio { 170. } else { 190. }) * self.scale);
-                    let visible = app
+                    let (visible, _) = app
                         .text_system()
                         .line_wrapper(gpui::font(INTER), px(13. * self.scale))
-                        .truncate_line(value.to_owned().into(), space, "…", &mut Vec::new());
+                        .truncate_line(
+                            value.to_owned().into(),
+                            space,
+                            "…",
+                            &[],
+                            gpui::TruncateFrom::End,
+                        );
                     let mut name = cell.child(
                         self.text(&visible, 13., INTER, WHITE)
                             .w(space)
@@ -564,19 +583,19 @@ fn flag(code: &str) -> Arc<Image> {
         }}
     }
     Arc::new(Image::from_bytes(
-        ImageFormat::Png,
+        ImageFormat::PNG,
         flags!("au", "be", "br", "ca", "de", "fi", "gb", "jp", "nl", "us").to_vec(),
     ))
 }
 
 fn mic() -> Arc<Image> {
     Arc::new(Image::from_bytes(
-        ImageFormat::Png,
+        ImageFormat::PNG,
         include_bytes!("../assets/mic.png").to_vec(),
     ))
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
 

@@ -1,45 +1,28 @@
 use anyhow::{bail, ensure, Result};
 use gpui::Window;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-use windows::{
-    core::BOOL,
-    Win32::{
-        Foundation::{HWND, LPARAM, RECT, WPARAM},
-        Graphics::Gdi::{EnumDisplayMonitors, HDC, HMONITOR},
-        UI::{HiDpi::GetDpiForWindow, WindowsAndMessaging::*},
-    },
+use windows::Win32::{
+    Foundation::{HWND, LPARAM, RECT, WPARAM},
+    Graphics::Gdi::{GetMonitorInfoW, HMONITOR, MONITORINFO},
+    UI::{HiDpi::GetDpiForWindow, WindowsAndMessaging::*},
 };
 
-// GPUI 0.2.2 assigns display IDs in EnumDisplayMonitors order. Use the same
-// physical rectangles to avoid rounding logical origins at mixed DPI.
-unsafe extern "system" fn collect_monitor(
-    _: HMONITOR,
-    _: HDC,
-    rect: *mut RECT,
-    data: LPARAM,
-) -> BOOL {
-    if rect.is_null() || data.0 == 0 {
-        return false.into();
-    }
-    // SAFETY: EnumDisplayMonitors passes the live Vec from show synchronously.
-    let monitors = unsafe { &mut *(data.0 as *mut Vec<RECT>) };
-    // SAFETY: the OS supplies a valid rectangle for this callback.
-    monitors.push(unsafe { *rect });
-    true.into()
-}
-
-pub fn show(window: &Window, index: u32) -> Result<()> {
+pub fn show(window: &Window, monitor: u64) -> Result<()> {
     let RawWindowHandle::Win32(handle) = HasWindowHandle::window_handle(window)?.as_raw() else {
         bail!("Expected a Win32 window");
     };
     let hwnd = HWND(handle.hwnd.get() as _);
-    let mut monitors = Vec::<RECT>::new();
-    let data = LPARAM(&mut monitors as *mut _ as isize);
-    // SAFETY: the callback borrows monitors only during this call.
-    unsafe { EnumDisplayMonitors(None, None, Some(collect_monitor), data) }.ok()?;
-    let Some(bounds) = monitors.get(index as usize) else {
-        bail!("Monitor {index} disconnected");
+    // GPUI's Windows DisplayId contains the HMONITOR. Keep physical coordinates at mixed DPI.
+    let mut info = MONITORINFO {
+        cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+        ..Default::default()
     };
+    ensure!(
+        // SAFETY: the display handle comes from GPUI and info is writable for this call.
+        unsafe { GetMonitorInfoW(HMONITOR(monitor as _), &mut info) }.as_bool(),
+        "Monitor disconnected"
+    );
+    let bounds = info.rcMonitor;
     // A zero Win32 style implicitly adds WS_CAPTION even for GPUI PopUp.
     // SAFETY: the popup is still hidden and owned by this UI thread.
     unsafe { SetWindowLongW(hwnd, GWL_STYLE, WS_POPUP.0 as i32) };
@@ -90,7 +73,7 @@ pub fn show(window: &Window, index: u32) -> Result<()> {
     unsafe { GetWindowRect(hwnd, &mut actual) }?;
     // SAFETY: the GPUI window is still borrowed.
     let dpi = unsafe { GetDpiForWindow(hwnd) };
-    println!("Monitor {index}, {dpi} DPI, {actual:?}");
-    ensure!(&actual == bounds, "Expected {bounds:?}");
+    println!("Monitor {monitor}, {dpi} DPI, {actual:?}");
+    ensure!(actual == bounds, "Expected {bounds:?}");
     Ok(())
 }

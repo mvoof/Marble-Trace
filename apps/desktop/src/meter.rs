@@ -139,6 +139,10 @@ pub struct Meter {
     cached: crate::disc::Layer,
 }
 impl Meter {
+    pub fn vector(&self) -> String {
+        scene(&self.state, self.mode, self.size.into())
+    }
+
     pub fn new(name: &str, frame: u8, scale: f32) -> Option<Self> {
         use Mode::*;
         let decimated = name.ends_with("-decimated");
@@ -236,12 +240,7 @@ impl Render for Meter {
     fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let pixels = (self.size * window.scale_factor()).round() as u32;
         if self.cached.prepare(window, pixels) {
-            self.cached.image = disc::raster(
-                scene(&self.state, self.mode, self.size.into()),
-                &self.options,
-                self.size,
-                pixels,
-            );
+            self.cached.image = disc::raster(self.vector(), &self.options, self.size, pixels);
         }
         div()
             .size_full()

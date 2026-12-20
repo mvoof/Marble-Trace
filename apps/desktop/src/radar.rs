@@ -83,7 +83,7 @@ impl Render for Radar {
     }
 }
 
-fn scene(frame: u8, size: f32) -> String {
+pub fn scene(frame: u8, size: f32) -> String {
     let radius = size / 2.;
     let mut svg = format!(
         r##"<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="-{radius} -{radius} {size} {size}">

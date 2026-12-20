@@ -3,6 +3,7 @@ mod disc;
 mod input_trace;
 mod meter;
 mod overlay;
+mod proof_frame;
 mod radar;
 mod scene;
 mod settings_prototype;
@@ -12,8 +13,7 @@ use standings::Panel;
 
 use anyhow::{ensure, Context as _, Result};
 use gpui::{
-    prelude::*, App, Application, Timer, WindowBackgroundAppearance, WindowBounds, WindowKind,
-    WindowOptions,
+    prelude::*, AsyncApp, WindowBackgroundAppearance, WindowBounds, WindowKind, WindowOptions,
 };
 use std::{env, process::ExitCode, sync::OnceLock, time::Duration};
 
@@ -37,17 +37,18 @@ impl Playback for Panel {
     }
 }
 
-fn open<T: Playback>(
-    app: &mut App,
+async fn open<T: Playback>(
+    app: &mut AsyncApp,
     index: Option<usize>,
     view: T,
     live: bool,
 ) -> Result<gpui::WindowHandle<T>> {
-    let display = match index {
-        Some(index) => app.displays().get(index).cloned(),
-        None => app.primary_display(),
-    }
-    .context("Monitor unavailable")?;
+    let display = app
+        .update(|app| match index {
+            Some(index) => app.displays().get(index).cloned(),
+            None => app.primary_display(),
+        })
+        .context("Monitor unavailable")?;
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(display.bounds())),
         display_id: Some(display.id()),
@@ -62,9 +63,11 @@ fn open<T: Playback>(
         window_background: WindowBackgroundAppearance::Transparent,
         ..Default::default()
     };
-    standings::load_fonts(app)?;
+    app.update(|app| standings::load_fonts(app))?;
     let timestamps = view.timestamps();
-    let panel = app.open_window(options, |_, app| app.new(|_| view))?;
+    let panel = app
+        .open_window(options, move |_, app| app.new(|_| view))
+        .await?;
     panel.update(app, |_, window, _| {
         println!("GPU {:?}", window.gpu_specs());
         overlay::show(window, display.id().into())
@@ -79,7 +82,9 @@ fn open<T: Playback>(
                 if frame == 0 {
                     cycle = timestamp;
                 }
-                Timer::after(timestamp.saturating_sub(start.elapsed())).await;
+                app.background_executor()
+                    .timer(timestamp.saturating_sub(start.elapsed()))
+                    .await;
                 if panel
                     .update(app, |view, _, context| {
                         view.advance(frame, context);
@@ -110,7 +115,7 @@ fn open<T: Playback>(
     });
     app.spawn(async move |app| {
         if receiver.await.is_ok() {
-            let _ = app.update(|app| app.quit());
+            app.update(|app| app.quit());
         }
     })
     .detach();
@@ -131,6 +136,12 @@ Type q and press Enter in the console to quit, or press Ctrl+C.";
 fn main() -> Result<ExitCode> {
     let mut args = env::args().skip(1);
     let first = args.next();
+    if first.as_deref() == Some("--web-frame") {
+        let destination = args.next().context("Expected frame JSON path")?;
+        let frame = scene::web_frame()?;
+        std::fs::write(destination, serde_json::to_vec(&frame)?)?;
+        return Ok(ExitCode::SUCCESS);
+    }
     if matches!(first.as_deref(), Some("--help" | "-h")) {
         println!("{USAGE}");
         return Ok(ExitCode::SUCCESS);
@@ -227,29 +238,38 @@ fn main() -> Result<ExitCode> {
     };
     println!("{scenario} scale={scale} t=0ms frame={frame}");
     static FAILURE: OnceLock<anyhow::Error> = OnceLock::new();
-    Application::new().run(move |app| {
-        let result = if scene {
-            scene::Scene::new(app, frame, reference)
-                .and_then(|view| open(app, monitor, view, live).map(drop))
-        } else if let Some(view) = map {
-            open(app, monitor, view, live).map(drop)
-        } else if let Some(view) = trace {
-            let play = live && view.is_sequence();
-            open(app, monitor, view, play).map(drop)
-        } else if let Some(view) = meter {
-            open(app, monitor, view, live).map(drop)
-        } else {
-            match panel {
-                Some(view) if scenario == "settings" => open(app, monitor, view, live)
-                    .and_then(|hud| settings_prototype::open(app, hud, scale)),
-                Some(view) => open(app, monitor, view, live).map(drop),
-                None => open(app, monitor, radar::Radar::new(frame, scale), live).map(drop),
+    gpui_platform::application().run(move |app| {
+        app.spawn(async move |app| {
+            let launch = async {
+                if scene {
+                    let view = app.update(|app| scene::Scene::new(app, frame, reference))?;
+                    open(app, monitor, view, live).await.map(drop)
+                } else if let Some(view) = map {
+                    open(app, monitor, view, live).await.map(drop)
+                } else if let Some(view) = trace {
+                    let play = live && view.is_sequence();
+                    open(app, monitor, view, play).await.map(drop)
+                } else if let Some(view) = meter {
+                    open(app, monitor, view, live).await.map(drop)
+                } else {
+                    match panel {
+                        Some(view) if scenario == "settings" => {
+                            let hud = open(app, monitor, view, live).await?;
+                            settings_prototype::open(app, hud, scale).await
+                        }
+                        Some(view) => open(app, monitor, view, live).await.map(drop),
+                        None => open(app, monitor, radar::Radar::new(frame, scale), live)
+                            .await
+                            .map(drop),
+                    }
+                }
+            };
+            if let Err(error) = launch.await {
+                let _ = FAILURE.set(error);
+                app.update(|app| app.quit());
             }
-        };
-        if let Err(error) = result {
-            let _ = FAILURE.set(error);
-            app.quit();
-        }
+        })
+        .detach();
     });
     if let Some(error) = FAILURE.get() {
         eprintln!("{error:#}");
