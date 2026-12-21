@@ -13,6 +13,8 @@ use mt_source::raw::{RawValue, RawValues, RawVarMeta, SessionTreeParser};
 use mt_source::{PitCommander, SessionParser, SourceFrame, SourceReadResult, TelemetrySource};
 
 pub struct IracingSource {
+    #[cfg(feature = "dev")]
+    capture: Option<crate::observations::Capture>,
     connection: Box<IRsdkConnection>,
     last_session_version: i32,
     /// What this car declares. Read once — the sim fixes the variable list for
@@ -85,6 +87,8 @@ impl IracingSource {
                 let declared = DeclaredVars::new(names);
 
                 Some(Self {
+                    #[cfg(feature = "dev")]
+                    capture: crate::observations::Capture::requested(),
                     connection: conn,
                     last_session_version: -1,
                     declared,
@@ -120,7 +124,13 @@ impl TelemetrySource for IracingSource {
 
     /// Reads a single frame blocking up to `timeout_ms`.
     fn read_frame(&mut self, timeout_ms: u32) -> SourceReadResult<SourceFrame> {
-        match self.connection.read_frame(timeout_ms) {
+        let read = self.connection.read_frame(timeout_ms);
+        #[cfg(feature = "dev")]
+        if let Some(capture) = &mut self.capture {
+            capture.record(&read, &self.var_meta);
+        }
+
+        match read {
             kerb::ReadResult::Frame(raw_frame) => {
                 let mut frame = SourceFrame::from_iracing(&raw_frame);
                 self.declared.mask_car_status(&mut frame.car_status);

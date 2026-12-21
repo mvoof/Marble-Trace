@@ -471,7 +471,7 @@ fn pace_formation_from_iracing(raw: i32) -> PaceFormation {
 /// place that knows what those numbers mean.
 ///
 /// @see https://sajax.github.io/irsdkdocs/telemetry/carleftright/
-fn spotter_from_iracing(raw: i32) -> SpotterState {
+pub(crate) fn spotter_from_iracing(raw: i32) -> SpotterState {
     match raw {
         0 => SpotterState::Off,
         1 => SpotterState::Clear,
