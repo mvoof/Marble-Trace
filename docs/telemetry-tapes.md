@@ -22,8 +22,7 @@ release build ignores every tape and perf variable.
   Its header names the sim. Frame `atMs` is elapsed capture time in milliseconds.
   Session YAML follows the tick that read it. Older frames can lack pacing or
   radio. Keep these private. ReplaySource has no pit commander. An invalid
-  path in the Tauri launcher can fall back to a live connection, so check the
-  REPLAY indicator before testing. For offline checks use the test below.
+  path keeps the dev launcher disconnected. For offline checks use the test below.
 - **Before adaptation**, set `$env:MARBLE_TRACE_OBSERVATIONS = 'D:/tapes'`
   in a dev build with an existing directory and connect to live iRacing.
   Each connection creates a new `iracing-*.observations.jsonl`. Leave
@@ -45,7 +44,8 @@ names, account IDs or free text. Array indices only link slots within a session.
 Position and LapFraction are CarIdxPosition and CarIdxLapDistPct in slot order.
 Pit is OnPitRoad, Spotter is the CarLeftRight code. Speed (m/s), FuelLevel (L),
 Throttle (fraction) and RPM (rev/min) feed the measured Dynamics samples.
-Null means unavailable (undeclared or nonfinite). Kerb defaults cannot be
+An omitted Dynamics channel in a Snapshot is unsupported. Null means
+unavailable for this read. Kerb defaults cannot be
 distinguished from actual readings once decoded.
 
 Each read has monotonic microseconds since capture start (`at_us`), SessionNum
@@ -137,8 +137,8 @@ The main window's status reads **`REPLAY: <tape>`** while it plays.
 To start partway in, add `MARBLE_TRACE_REPLAY_FROM=<seconds>`. Frames before it
 are skipped; the last session YAML recorded before it is kept.
 
-**No `REPLAY:` in the status?** The tape was not opened and the app fell back
-to the live sim. The log says why — `Tape … cannot be replayed: …` — in
+**No `REPLAY:` in the status?** If the tape cannot open, the dev app stays
+disconnected until it can read the file. The log says why — `Tape … cannot be replayed: …` — in
 `%APPDATA%\com.voof.marble-trace\logs\marble-trace.log`. Nine times out of ten
 it is the path (see above).
 

@@ -1,6 +1,9 @@
 //! Owns the kerb connection. !Send — lives entirely on the telemetry thread.
 
+#[cfg(feature = "dev")]
+use crate::observations::Capture;
 use kerb::iracing::IRsdkConnection;
+use kerb::ReadResult;
 use kerb::{Connection, SimConnection, SimType as KerbSimType, TelemetryValue};
 use tracing::{debug, warn};
 
@@ -14,7 +17,7 @@ use mt_source::{PitCommander, SessionParser, SourceFrame, SourceReadResult, Tele
 
 pub struct IracingSource {
     #[cfg(feature = "dev")]
-    capture: Option<crate::observations::Capture>,
+    capture: Option<Capture>,
     connection: Box<IRsdkConnection>,
     last_session_version: i32,
     /// What this car declares. Read once — the sim fixes the variable list for
@@ -88,7 +91,7 @@ impl IracingSource {
 
                 Some(Self {
                     #[cfg(feature = "dev")]
-                    capture: crate::observations::Capture::requested(),
+                    capture: Capture::requested(),
                     connection: conn,
                     last_session_version: -1,
                     declared,
@@ -131,15 +134,15 @@ impl TelemetrySource for IracingSource {
         }
 
         match read {
-            kerb::ReadResult::Frame(raw_frame) => {
+            ReadResult::Frame(raw_frame) => {
                 let mut frame = SourceFrame::from_iracing(&raw_frame);
                 self.declared.mask_car_status(&mut frame.car_status);
                 self.declared.mask_radio(&mut frame.radio);
 
                 SourceReadResult::Frame(frame)
             }
-            kerb::ReadResult::NotReady => SourceReadResult::NotReady,
-            kerb::ReadResult::Disconnected => SourceReadResult::Disconnected,
+            ReadResult::NotReady => SourceReadResult::NotReady,
+            ReadResult::Disconnected => SourceReadResult::Disconnected,
         }
     }
 

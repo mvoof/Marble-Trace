@@ -1,5 +1,8 @@
 #![cfg(feature = "dev")]
+use mt_model::sim::cars::SpotterState;
+use mt_model::sim::live::Support;
 use mt_sim_iracing::observations::*;
+use std::str;
 
 const SCENE: &[u8] = include_bytes!("traffic.jsonl");
 
@@ -52,7 +55,6 @@ fn recording_round_trips_and_rejects_incomplete_or_unknown_streams() {
 
 #[test]
 fn traffic_inputs_cover_map_graph_radar_and_service() {
-    use mt_model::sim::cars::SpotterState;
     let mut samples = Vec::new();
     replay(SCENE, 0, |_, state| {
         samples.push((
@@ -87,7 +89,7 @@ fn traffic_inputs_cover_map_graph_radar_and_service() {
 
 #[test]
 fn rewind_requires_a_snapshot_and_clears_future_values() {
-    let scene = std::str::from_utf8(SCENE)
+    let scene = str::from_utf8(SCENE)
         .unwrap()
         .replace("\"session\":2", "\"session\":1");
     let patch = scene.replace(
@@ -102,4 +104,16 @@ fn rewind_requires_a_snapshot_and_clears_future_values() {
     })
     .unwrap();
     assert!(visited);
+}
+
+#[test]
+fn snapshot_distinguishes_undeclared_from_missing() {
+    replay(SCENE, 10000, |event, state| {
+        assert_eq!(state.dynamics.engine_speed.support, Support::Unsupported);
+        if event.tick == Some(3) {
+            assert_eq!(state.dynamics.speed.support, Support::Supported);
+            assert!(state.dynamics.speed.value().is_none());
+        }
+    })
+    .unwrap();
 }

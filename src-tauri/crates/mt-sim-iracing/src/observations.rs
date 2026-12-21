@@ -2,8 +2,13 @@
 use crate::frame_map::spotter_from_iracing;
 use mt_model::sim::{cars::SpotterState, live::*};
 use serde::{Deserialize, Serialize};
-use std::io::{self, BufRead};
+mod capture;
+pub(crate) use capture::Capture;
+use std::io::{self, BufRead, Write};
+use std::sync::mpsc::{sync_channel, SyncSender};
+use std::thread::{Builder, JoinHandle};
 use std::time::Duration;
+use tracing::warn;
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Copy)]
 pub enum Source {
@@ -88,6 +93,13 @@ impl State {
             received: Duration::from_micros(event.at_us),
             simulation,
         });
+        if event.kind == Kind::Snapshot {
+            update.speed = Change::Unsupported;
+            update.throttle = Change::Unsupported;
+            update.fuel = Change::Unsupported;
+            update.engine_speed = Change::Unsupported;
+        }
+
         for field in &event.fields {
             match field {
                 Field::Speed(value) => {
@@ -186,13 +198,6 @@ pub fn replay(
     ))
 }
 
-mod capture;
-pub(crate) use capture::Capture;
-
-use std::io::Write;
-use std::sync::mpsc::{sync_channel, SyncSender};
-use std::thread::JoinHandle;
-
 const QUEUE_SIZE: usize = 256;
 
 pub struct Recorder<Sink: Write + Send + 'static> {
@@ -210,7 +215,7 @@ fn line(sink: &mut impl Write, record: &impl Serialize) -> io::Result<()> {
 impl<Sink: Write + Send + 'static> Recorder<Sink> {
     pub fn start(mut sink: Sink, source: Source) -> io::Result<Self> {
         let (sender, receiver) = sync_channel::<Observation>(QUEUE_SIZE);
-        let worker = std::thread::Builder::new()
+        let worker = Builder::new()
             .name("iracing-observations".into())
             .spawn(move || {
                 line(
@@ -279,7 +284,7 @@ impl<Sink: Write + Send + 'static> Drop for Recorder<Sink> {
     fn drop(&mut self) {
         if self.worker.is_some() {
             if let Err(error) = self.close() {
-                tracing::warn!("Observation recording failed: {error}");
+                warn!("Observation recording failed: {error}");
             }
         }
     }
