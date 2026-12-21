@@ -1,6 +1,7 @@
 //! The seam between a sim and the app: the `TelemetrySource` an adapter
 //! implements, the frame it fills, and tapes that stand in for a sim.
 
+pub mod live;
 pub mod raw;
 #[cfg(feature = "dev")]
 pub mod replay;

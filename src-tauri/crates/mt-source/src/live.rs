@@ -1,0 +1,254 @@
+//! Run scans, updates and final command dispatch on the source owner thread.
+use mt_model::sim::live::*;
+use std::collections::HashMap;
+
+pub enum Continuity {
+    New,
+    Confirmed(Entry),
+}
+
+#[derive(Default)]
+struct State {
+    slots: HashMap<String, Entry>,
+    roster: HashMap<Entry, Occupant>,
+    serial: u64,
+    data: HashMap<Entry, Dynamics>,
+    last: Option<Stamp>,
+    roles: Roles,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mode {
+    Auto,
+    Manual(Game),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Presence {
+    Ready,
+    Paused,
+    Loading,
+    Interrupted,
+    Closed,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Selection {
+    Idle,
+    Choose,
+    Waiting(Game),
+    Selected(Game, Presence),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Target {
+    game: Game,
+    epoch: u64,
+}
+
+#[derive(Default)]
+pub struct Live {
+    state: State,
+    generation: u64,
+    connection: u64,
+    connected: bool,
+    selected: Option<Game>,
+    ready: bool,
+    epoch: u64,
+}
+
+impl Live {
+    pub fn selected(&self) -> Option<Game> {
+        self.selected
+    }
+
+    /// One snapshot of probes. A missing probe never confirms process exit.
+    pub fn scan(&mut self, mode: Mode, probes: &[(Game, Presence)]) -> Selection {
+        let presence = |game| {
+            probes
+                .iter()
+                .find(|probe| probe.0 == game)
+                .map_or(Presence::Interrupted, |probe| probe.1)
+        };
+        let mut available = [Game::IRacing, Game::Lmu, Game::AcEvo]
+            .into_iter()
+            .filter(|game| {
+                matches!(
+                    presence(*game),
+                    Presence::Ready | Presence::Paused | Presence::Loading
+                )
+            });
+        let next = match mode {
+            Mode::Manual(game) => Some(game),
+            Mode::Auto => self
+                .selected
+                .filter(|game| self.connected && presence(*game) != Presence::Closed)
+                .or_else(|| {
+                    let single = available.next()?;
+                    available.next().is_none().then_some(single)
+                }),
+        };
+        let ready = next.is_some_and(|game| presence(game) == Presence::Ready);
+        if self.selected != next || self.ready != ready {
+            self.epoch += 1;
+        }
+        if self.selected != next
+            || next.is_some_and(|game| presence(game) == Presence::Closed && self.connected)
+        {
+            self.connection += 1;
+            self.reset();
+        }
+        self.connected = next.is_some_and(|game| match presence(game) {
+            Presence::Closed => false,
+            Presence::Interrupted => self.selected == next && self.connected,
+            _ => true,
+        });
+        self.selected = next;
+        self.ready = ready;
+        match next {
+            None if probes.iter().any(|probe| {
+                matches!(
+                    probe.1,
+                    Presence::Ready | Presence::Paused | Presence::Loading
+                )
+            }) =>
+            {
+                Selection::Choose
+            }
+            None => Selection::Idle,
+            Some(game) if matches!(presence(game), Presence::Interrupted | Presence::Closed) => {
+                Selection::Waiting(game)
+            }
+            Some(game) => Selection::Selected(game, presence(game)),
+        }
+    }
+
+    pub fn target(&self) -> Option<Target> {
+        self.selected.filter(|_| self.ready).map(|game| Target {
+            game,
+            epoch: self.epoch,
+        })
+    }
+
+    pub fn dispatch(&self, target: Target, send: impl FnOnce(Game)) -> bool {
+        if self.target() != Some(target) {
+            return false;
+        }
+        send(target.game);
+        true
+    }
+}
+
+impl Live {
+    fn reset(&mut self) {
+        self.generation += 1;
+        self.epoch += 1;
+        self.state = State::default();
+    }
+
+    pub fn connection(&self) -> Option<Connection> {
+        self.connected.then_some(Connection(self.connection))
+    }
+    pub fn session(&self) -> Session {
+        Session(self.generation)
+    }
+    pub fn new_session(&mut self, target: Target) -> Option<Target> {
+        if self.target() != Some(target) {
+            return None;
+        }
+        self.reset();
+        self.target()
+    }
+
+    pub fn roles(&self) -> &Roles {
+        &self.state.roles
+    }
+    pub fn set_roles(&mut self, target: Target, roles: Roles) -> bool {
+        if self.target() != Some(target)
+            || [roles.own, roles.controlled, roles.observed, roles.reference]
+                .into_iter()
+                .flatten()
+                .any(|entry| !self.state.roster.contains_key(&entry))
+        {
+            return false;
+        }
+        self.state.roles = roles;
+        true
+    }
+
+    pub fn roster(&self) -> &HashMap<Entry, Occupant> {
+        &self.state.roster
+    }
+    pub fn register(
+        &mut self,
+        target: Target,
+        slot: &str,
+        occupant: Occupant,
+        continuity: Continuity,
+    ) -> Option<Entry> {
+        if self.target() != Some(target) {
+            return None;
+        }
+        let current = self.state.slots.get(slot).copied();
+        let entry = match continuity {
+            Continuity::Confirmed(entry) if Some(entry) == current => entry,
+            Continuity::Confirmed(_) => return None,
+            Continuity::New => {
+                if let Some(old) = current {
+                    self.state.roster.remove(&old);
+                    self.state.data.remove(&old);
+                    let roles = &mut self.state.roles;
+                    for role in [
+                        &mut roles.own,
+                        &mut roles.controlled,
+                        &mut roles.observed,
+                        &mut roles.reference,
+                    ] {
+                        if *role == Some(old) {
+                            *role = None;
+                        }
+                    }
+                }
+                self.state.serial += 1;
+                let entry = Entry {
+                    session: self.session(),
+                    serial: self.state.serial,
+                };
+                self.state.slots.insert(slot.to_owned(), entry);
+                entry
+            }
+        };
+        self.state.roster.insert(entry, occupant);
+        Some(entry)
+    }
+}
+
+impl Live {
+    pub fn data(&self, entry: Entry) -> Option<&Dynamics> {
+        self.state.data.get(&entry)
+    }
+    /// Submit groups in receipt order. A backwards simulation clock starts a new timeline.
+    pub fn apply(&mut self, target: Target, entry: Entry, update: Update) -> bool {
+        if self.target() != Some(target) || !self.state.roster.contains_key(&entry) {
+            return false;
+        }
+        let mut stamp = update.at;
+        if let Some(last) = self.state.last {
+            if stamp.received < last.received {
+                return false;
+            }
+            if stamp
+                .simulation
+                .zip(last.simulation)
+                .is_some_and(|(now, previous)| now < previous)
+            {
+                self.state.data.clear();
+                self.epoch += 1;
+            }
+            stamp.simulation = stamp.simulation.or(last.simulation);
+        }
+        self.state.last = Some(stamp);
+        self.state.data.entry(entry).or_default().merge(update);
+        true
+    }
+}
