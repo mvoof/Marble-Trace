@@ -4,38 +4,49 @@ use anyhow::Result;
 use gpui::{prelude::*, *};
 use std::borrow::Cow;
 
-const COLUMNS: [[&str; 2]; 16] = [
-    ["Position", "Позиция"],
-    ["Car Number", "Номер машины"],
-    ["Position Change (+/-)", "Изменение позиции (+/-)"],
-    ["Country Flag", "Флаг страны"],
-    ["Driver", "Пилот"],
-    ["License Badge", "Значок лицензии"],
-    ["iRating", "iRating"],
-    ["±iR", "±iR"],
-    ["Laps Completed", "Пройдено кругов"],
-    ["Gap", "Отрыв"],
-    ["Interval", "Интервал"],
-    ["Last Lap", "Последний круг"],
-    ["Lap Delta", "Дельта круга"],
-    ["Best Lap", "Лучший круг"],
-    ["Vehicle Brand Logo", "Логотип марки автомобиля"],
-    ["Tire Compound", "Тип шин"],
+use mt_design::{theme::*, Catalog, Language};
+use mt_ui::{
+    color::{Choice, ColorPicker},
+    control, digits,
+    input::{field, init, number_field, InputEvent, InputState},
+    label, line, menu, swatch, switch, table, table_row,
+};
+const COLUMNS: [&str; 16] = [
+    "common.showPosition",
+    "standings.showCarNumber",
+    "standings.showPosChange",
+    "common.showCountryFlag",
+    "common.showDriverName",
+    "common.showLicBadge",
+    "common.showIRating",
+    "standings.showIrChange",
+    "standings.showLapsCompleted",
+    "standings.showGap",
+    "standings.showInterval",
+    "standings.showLastLap",
+    "standings.showLapDelta",
+    "standings.showBestLap",
+    "standings.showBrand",
+    "standings.showTire",
 ];
+const MIN_PERCENT: u16 = 50;
+const MAX_PERCENT: u16 = 200;
 const SCALES: [u16; 5] = [75, 90, 100, 110, 125];
 const SCALE: usize = COLUMNS.len() + 1;
 const LANGUAGE: usize = SCALE + 1;
-const EDGE: u32 = 0x2a2c32;
-const MUTED: u32 = 0x8b8e98;
-const WHITE: u32 = 0xe0e0e0;
-const RAISED: u32 = 0x1c1d22;
-
+const NAME: usize = LANGUAGE + 1;
+const COLOR: usize = NAME + 1;
+const PERCENT: usize = COLOR + 1;
 struct Settings {
     hud: WindowHandle<Panel>,
     hidden: [bool; 16],
     headers: bool,
     zoom: f32,
-    language: usize,
+    catalog: Catalog,
+    name: Entity<InputState>,
+    percent: Entity<InputState>,
+    color: u32,
+    picker: Option<Entity<ColorPicker>>,
     menu: Option<usize>,
     focus: Vec<FocusHandle>,
     scroll: ScrollHandle,
@@ -43,8 +54,14 @@ struct Settings {
 
 pub async fn open(app: &mut AsyncApp, hud: WindowHandle<Panel>, zoom: f32) -> Result<()> {
     app.update(|app| {
-        app.text_system()
-            .add_fonts(vec![Cow::Borrowed(include_bytes!("../assets/exo2.ttf"))])
+        init(app);
+        app.text_system().add_fonts(vec![
+            Cow::Borrowed(include_bytes!("../assets/exo2.ttf")),
+            Cow::Borrowed(include_bytes!(
+                "../../../public/fonts/NotoSansSC-Regular.otf"
+            )),
+            Cow::Borrowed(include_bytes!("../assets/jetbrains-mono400.ttf")),
+        ])
     })?;
     app.open_window(
         WindowOptions {
@@ -58,14 +75,47 @@ pub async fn open(app: &mut AsyncApp, hud: WindowHandle<Panel>, zoom: f32) -> Re
         move |window, app| {
             window.set_window_title("Marble Trace · Widgets");
             app.new(|context| {
-                let focus: Vec<_> = (0..=LANGUAGE).map(|_| context.focus_handle()).collect();
+                let mut focus: Vec<_> = (0..=PERCENT).map(|_| context.focus_handle()).collect();
+                let name = context.new(|cx| InputState::new(window, cx).default_value("Standings"));
+                focus[NAME] = name.focus_handle(context);
+                let percent = context.new(|cx| {
+                    InputState::new(window, cx)
+                        .default_value(format!("{:.0}", zoom * 100.))
+                        .min(f64::from(MIN_PERCENT))
+                        .max(f64::from(MAX_PERCENT))
+                        .step(1.)
+                });
+                focus[PERCENT] = percent.focus_handle(context);
+                context
+                    .subscribe_in(
+                        &percent,
+                        window,
+                        |view: &mut Settings, field, event, window, cx| {
+                            if !matches!(event, InputEvent::PressEnter { .. } | InputEvent::Blur) {
+                                return;
+                            }
+                            if let Ok(value) = field.read(cx).value().parse::<u16>() {
+                                let zoom = f32::from(value.clamp(MIN_PERCENT, MAX_PERCENT)) / 100.;
+                                if zoom != view.zoom {
+                                    view.zoom = zoom;
+                                    view.update_hud(cx);
+                                }
+                            }
+                            view.sync_percent(window, cx);
+                        },
+                    )
+                    .detach();
                 window.focus(&focus[0], context);
                 Settings {
                     hud,
                     hidden: [false; 16],
                     headers: true,
                     zoom,
-                    language: 0,
+                    catalog: Catalog::new(Language::En),
+                    color: 0x4ade80,
+                    picker: None,
+                    name,
+                    percent,
                     menu: None,
                     focus,
                     scroll: ScrollHandle::new(),
@@ -77,9 +127,6 @@ pub async fn open(app: &mut AsyncApp, hud: WindowHandle<Panel>, zoom: f32) -> Re
     Ok(())
 }
 
-fn line() -> Div {
-    div().flex().items_center().gap(px(10.))
-}
 fn icon(svg: &str, size: f32, scale: f32) -> Div {
     div().size(px(size)).children(
         disc::raster(
@@ -91,30 +138,50 @@ fn icon(svg: &str, size: f32, scale: f32) -> Div {
         .map(|image| img(image).size_full()),
     )
 }
-fn switch(on: bool, large: bool) -> Div {
-    let height = if large { 22. } else { 16. };
-    line()
-        .w(px(if large { 44. } else { 28. }))
-        .h(px(height))
-        .px(px(2.))
-        .rounded_full()
-        .bg(rgb(if on { WHITE } else { 0x414349 }))
-        .when(on, |row| row.justify_end())
-        .child(div().size(px(height - 4.)).rounded_full().bg(rgb(0xffffff)))
-}
-
 impl Settings {
-    fn activate(&mut self, index: usize, context: &mut Context<Self>) {
+    fn activate(&mut self, index: usize, window: &mut Window, context: &mut Context<Self>) {
         match index {
-            LANGUAGE => self.language ^= 1,
+            LANGUAGE => {
+                let index = Language::ALL
+                    .iter()
+                    .position(|language| *language == self.catalog.language())
+                    .unwrap_or_default();
+                self.catalog = Catalog::new(Language::ALL[(index + 1) % Language::ALL.len()]);
+                println!("locale={}", self.catalog.language().tag());
+            }
+            COLOR => {
+                let picker = context.new(|cx| {
+                    ColorPicker::new(
+                        self.catalog
+                            .text("widgets:settingsPanels.common.playerRowColor"),
+                        Catalog::new(self.catalog.language()),
+                        self.color,
+                        window,
+                        cx,
+                    )
+                });
+                context
+                    .subscribe_in(&picker, window, |view, _, choice, window, cx| {
+                        if let Choice::Save(color) = choice {
+                            view.color = *color;
+                        }
+                        view.picker = None;
+                        window.focus(&view.focus[COLOR], cx);
+                        cx.notify();
+                    })
+                    .detach();
+                self.picker = Some(picker);
+            }
+
             SCALE => {
                 if let Some(selected) = self.menu.take() {
                     self.zoom = SCALES[selected] as f32 / 100.;
+                    self.sync_percent(window, context);
                 } else {
                     self.menu = Some(
                         SCALES
                             .iter()
-                            .position(|value| *value as f32 == self.zoom * 100.)
+                            .position(|value| f32::from(*value) == (self.zoom * 100.).round())
                             .unwrap_or(2),
                     );
                     context.notify();
@@ -122,9 +189,21 @@ impl Settings {
                 }
             }
             0 => self.headers = !self.headers,
+            NAME | PERCENT => return,
             _ => self.hidden[index - 1] ^= true,
         }
         self.menu = None;
+        if index <= SCALE {
+            self.update_hud(context);
+        }
+        context.notify();
+    }
+    fn sync_percent(&self, window: &mut Window, context: &mut Context<Self>) {
+        self.percent.update(context, |state, cx| {
+            state.set_value(format!("{:.0}", self.zoom * 100.), window, cx);
+        });
+    }
+    fn update_hud(&self, context: &mut Context<Self>) {
         if let Err(error) = self
             .hud
             .update(context, |panel, _, context| {
@@ -138,48 +217,56 @@ impl Settings {
         }
         println!(
             "headers={} hidden={:?} zoom={} language={}",
-            self.headers, self.hidden, self.zoom, self.language
+            self.headers,
+            self.hidden,
+            self.zoom,
+            self.catalog.language().tag()
         );
         context.notify();
     }
     fn control(&self, index: usize, row: Div, context: &mut Context<Self>) -> Stateful<Div> {
-        row.id(("setting", index))
-            .track_focus(&self.focus[index])
-            .cursor_pointer()
-            .border_1()
-            .border_color(transparent_black())
-            .focus(|style| style.border_color(rgb(WHITE)))
-            .hover(|style| style.bg(rgb(RAISED)))
-            .on_click(context.listener(move |view, _, window, context| {
+        control(("setting", index), &self.focus[index], row).on_click(context.listener(
+            move |view, event, window, context| {
+                // Settings::key handles key-down. GPUI synthesizes another click on key-up.
+                if matches!(event, ClickEvent::Keyboard(_)) {
+                    return;
+                }
                 window.focus(&view.focus[index], context);
-                view.activate(index, context);
-            }))
+                view.activate(index, window, context);
+            },
+        ))
     }
     fn key(&mut self, event: &KeyDownEvent, window: &mut Window, context: &mut Context<Self>) {
+        if self.picker.is_some() {
+            return;
+        }
         let Some(current) = self.focus.iter().position(|item| item.is_focused(window)) else {
             return;
         };
         match event.keystroke.key.as_str() {
+            "enter" | "space"
+                if !matches!(current, NAME | PERCENT) && !event.keystroke.modifiers.modified() =>
+            {
+                if !event.is_held {
+                    self.activate(current, window, context);
+                }
+                context.stop_propagation();
+                return;
+            }
             "tab" => {
+                context.stop_propagation();
                 self.menu = None;
                 let step = if event.keystroke.modifiers.shift {
-                    LANGUAGE
+                    PERCENT
                 } else {
                     1
                 };
                 let next = (current + step) % self.focus.len();
                 window.focus(&self.focus[next], context);
                 if next < SCALE {
-                    let top = if next == 0 {
-                        px(0.)
-                    } else {
-                        px(118. + (next - 1) as f32 * 32.)
-                    };
-                    let bottom = top + px(if next == 0 { 118. } else { 32. });
-                    let offset = self.scroll.offset();
-                    let height = self.scroll.bounds().size.height;
+                    // The title precedes the focusable rows and may wrap in translation.
                     self.scroll
-                        .set_offset(point(px(0.), offset.y.min(height - bottom).max(-top)));
+                        .scroll_to_item(if next == 0 { 0 } else { next + 1 });
                 }
             }
             "escape" => self.menu = None,
@@ -200,7 +287,7 @@ impl Settings {
 
 impl Render for Settings {
     fn render(&mut self, window: &mut Window, context: &mut Context<Self>) -> impl IntoElement {
-        let lang = self.language;
+        let catalog = &self.catalog;
         let dpi = window.scale_factor();
         let mut header = line()
             .h(px(52.))
@@ -211,41 +298,45 @@ impl Render for Settings {
             .child("Marble Trace")
             .gap(px(20.));
         for (svg, title) in [
-            (include_str!("../assets/House.svg"), ["Home", "Главная"]),
-            (
-                include_str!("../assets/LayoutGrid.svg"),
-                ["Widgets", "Виджеты"],
-            ),
-            (
-                include_str!("../assets/Layers.svg"),
-                ["Layouts", "Раскладки"],
-            ),
+            (include_str!("../assets/House.svg"), "home"),
+            (include_str!("../assets/LayoutGrid.svg"), "widgets"),
+            (include_str!("../assets/Layers.svg"), "layouts"),
         ] {
             header = header.child(
                 line()
                     .rounded(px(8.))
                     .p(px(8.))
-                    .when(title[0] == "Widgets", |item| item.bg(rgb(RAISED)))
+                    .when(title == "widgets", |item| item.bg(rgb(RAISED)))
                     .child(icon(svg, 16., dpi))
-                    .child(title[lang]),
+                    .child(catalog.text(&format!("appHeader.sections.{title}"))),
             );
         }
-        header = header.child(div().flex_1()).child(self.control(
-            LANGUAGE,
-            line().p(px(6.)).child(["RU", "EN"][lang]),
-            context,
-        ));
+        header = header.child(div().flex_1()).child(
+            self.control(
+                LANGUAGE,
+                line()
+                    .p(px(6.))
+                    .child(catalog.language().tag().to_uppercase()),
+                context,
+            ),
+        );
         let mut list = div()
             .w(px(236.))
             .flex_none()
-            .bg(rgb(0x111216))
+            .bg(rgb(SIDEBAR))
             .p(px(12.))
             .text_color(rgb(MUTED))
             .id("widgets")
             .overflow_y_scroll();
+        let sort = format!(
+            "{}    {}",
+            catalog.text("widgetsPage.sort.tier"),
+            catalog.text("widgetsPage.sort.az")
+        );
+        let all = catalog.text("widgetsPage.allWidgets");
         for title in [
-            ["Importance     A–Z", "По важности     А–Я"][lang],
-            ["All widgets", "Все виджеты"][lang],
+            &sort[..],
+            &all[..],
             "Input Trace",
             "Proximity Radar",
             "Radar Bar",
@@ -289,40 +380,42 @@ impl Render for Settings {
                     .when(title == "Standings", |item| {
                         item.bg(rgb(RAISED)).text_color(rgb(WHITE))
                     })
-                    .child(title),
+                    .child(label(title.to_owned())),
             );
         }
         let title = div()
+            .min_w_0()
             .flex_1()
             .child(
                 div()
                     .text_size(px(14.))
-                    .child(["Column Headers", "Заголовки колонок"][lang]),
+                    .child(catalog.text("widgets:settingsPanels.standings.showColumnHeaders")),
             )
-            .child(div().text_size(px(12.)).text_color(rgb(MUTED)).child(
-                [
-                    "Show labels above each data column.",
-                    "Показывать подписи над каждой колонкой данных.",
-                ][lang],
-            ));
+            .child(
+                div()
+                    .text_size(px(12.))
+                    .text_color(rgb(MUTED))
+                    .child(catalog.text("widgets:settingsPanels.standings.showColumnHeadersDesc")),
+            );
         let mut card = div()
-            .bg(rgb(0x15161a))
+            .bg(rgb(CARD))
             .rounded(px(10.))
             .border_1()
-            .border_color(rgb(0x1d1f25))
+            .border_color(rgb(ELEVATED))
             .child(
                 line()
                     .h(px(46.))
                     .px(px(16.))
                     .border_b_1()
                     .border_color(rgb(EDGE))
-                    .child(["Columns", "Колонки"][lang]),
+                    .child(catalog.text("widgetSettings.groups.columns")),
             )
             .child(
                 self.control(
                     0,
                     line()
                         .mx(px(16.))
+                        .px(px(8.))
                         .py(px(14.))
                         .child(title)
                         .child(switch(self.headers, true)),
@@ -331,93 +424,96 @@ impl Render for Settings {
             );
         let grip = include_str!("../assets/GripVertical.svg");
         for (index, names) in COLUMNS.iter().enumerate() {
-            let row = line()
-                .mx(px(16.))
-                .h(px(30.))
-                .mb(px(2.))
-                .rounded(px(5.))
-                .px(px(8.))
-                .bg(rgb(RAISED))
+            let row = table_row()
                 .child(icon(grip, 14., dpi))
-                .child(div().flex_1().child(names[lang]))
+                .child(label(
+                    catalog.text(&format!("widgets:settingsPanels.{names}")),
+                ))
                 .child(switch(!self.hidden[index], false));
             card = card.child(self.control(index + 1, row, context));
         }
-        let scroll = div()
-            .flex_1()
-            .min_h_0()
-            .id("columns")
-            .track_scroll(&self.scroll)
-            .overflow_y_scroll()
-            .child(card.pb(px(14.)));
+        let scroll = table("columns", &self.scroll, card.pb(px(14.)));
         let picker = self.control(
             SCALE,
             line()
-                .w(px(110.))
+                .w(px(36.))
                 .h(px(32.))
                 .rounded(px(6.))
                 .px(px(10.))
                 .justify_between()
                 .bg(rgb(RAISED))
-                .child(format!("{:.0}%", self.zoom * 100.))
                 .child(icon(include_str!("../assets/ChevronDown.svg"), 14., dpi)),
             context,
         );
         let mut content = div()
+            .min_w_0()
             .relative()
             .flex_1()
             .flex()
             .flex_col()
             .p(px(16.))
             .gap(px(12.))
-            .child(div().text_size(px(24.)).child("Standings"))
+            .child(
+                line().child(field(&self.name, window, context)).child(
+                    self.control(
+                        COLOR,
+                        line()
+                            .rounded(px(5.))
+                            .p(px(4.))
+                            .child(swatch(self.color))
+                            .child(digits(format!("#{:06X}", self.color))),
+                        context,
+                    ),
+                ),
+            )
             .child(scroll)
             .child(
                 line()
                     .justify_between()
-                    .child(["Scale", "Масштаб"][lang])
-                    .child(picker),
+                    .child(catalog.text("widgets:settingsPanels.gMeter.scale"))
+                    .child(
+                        line()
+                            .child(div().w(px(78.)).child(number_field(
+                                &self.percent,
+                                window,
+                                context,
+                            )))
+                            .child("%")
+                            .child(picker),
+                    ),
             );
         if let Some(selected) = self.menu {
-            let mut popup = div()
-                .absolute()
-                .bottom(px(52.))
-                .right(px(16.))
-                .w(px(110.))
-                .rounded(px(8.))
-                .p(px(4.))
-                .bg(rgb(RAISED))
-                .shadow_lg()
-                .occlude();
-            for (index, value) in SCALES.iter().enumerate() {
-                popup = popup.child(
-                    line()
-                        .id(("zoom", index))
-                        .cursor_pointer()
-                        .h(px(30.))
-                        .px(px(8.))
-                        .rounded(px(4.))
-                        .when(index == selected, |item| item.bg(rgb(0x414349)))
-                        .hover(|style| style.bg(rgb(EDGE)))
-                        .child(format!("{value}%"))
-                        .on_click(context.listener(move |view, _, _, context| {
-                            view.menu = Some(index);
-                            view.activate(SCALE, context);
-                        })),
-                );
-            }
+            let popup = menu(
+                "zoom",
+                SCALES.iter().map(|value| format!("{value}%")),
+                selected,
+                context,
+                |view, index, window, cx| {
+                    view.menu = Some(index);
+                    view.activate(SCALE, window, cx);
+                },
+            )
+            .absolute()
+            .bottom(px(52.))
+            .right(px(16.))
+            .w(px(110.));
             content = content.child(popup);
         }
         div()
             .size_full()
             .flex()
             .flex_col()
-            .font_family("Exo 2")
+            .font_family(if catalog.language() == Language::Zh {
+                "Noto Sans SC"
+            } else {
+                "Exo 2"
+            })
             .text_size(px(13.))
-            .bg(rgb(0x0d0e12))
+            .bg(rgb(BACKGROUND))
             .text_color(rgb(WHITE))
-            .on_key_down(context.listener(Self::key))
+            .capture_key_down(context.listener(Self::key))
             .child(header)
             .child(div().flex().flex_1().min_h_0().child(list).child(content))
+            .children(self.picker.clone())
     }
 }

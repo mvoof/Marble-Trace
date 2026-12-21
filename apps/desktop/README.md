@@ -64,3 +64,31 @@ Run `npm run gpui:dev -- 0 radar live` for the repeating 14-frame proof. Use `np
 Run `npm run gpui:dev -- 0 track-map live 1`. Replace `live` with a frame number to pause. The final argument scales the 600 px panel from 0.5 to 2. Press q and Enter to exit.
 
 Frames 0 and 1 wait for the line and record 45% of a lap. Frames 2–4 show Default, WithSectors and WithPaceCar. Frames 5–6 sample the outlined incident zones 550 ms apart. Frame 7 turns the oval clockwise by 90°. Frames 8–10 isolate car 23 at 99%, 100% and 101% before the next track clears the panel. The prototype uses the preview oval and the September 7 snapshot in Storybook paint order.
+
+## Native controls and localization
+
+Run `cargo run --locked -p mt-desktop -- 0 settings 0` with the test profile.
+Quit with `q` and Enter in the terminal. The settings scene uses in-memory examples.
+The column switches and scale control update the Standings HUD. The text field and
+colour sample demonstrate editing without changing a profile.
+
+- Press Space twice on Column Headers. The focus outline has 8 px of padding on each side.
+- Tab through 16 rows and once more to open the scale menu with Enter. Down and Enter select 110%.
+- Tab to the language button. Enter cycles through RU, ZH, DE, ES, FR, PT-BR and EN.
+- Tab to the text field. Select all with Ctrl+A, type a long name and select characters with Shift+Left.
+  Change display scaling with the field focused. Check the selection, caret and value.
+- Tab and Enter open the colour dialog. Enter a six-digit hex value and press Enter to save.
+  Reopen it and press Escape to cancel. Tab to the percentage field, type 125 and press Enter.
+
+The example in `src/settings_prototype.rs` uses the dark palette in `mt_design::theme`.
+Initialize GPUI Kit Base once with `mt_ui::input::init`. Keep each `InputState` in the
+owning view and reuse its focus handle. The workspace patch resolves GPUI Kit Base's
+crates.io GPUI to the same git revision as the desktop and web apps. The styled
+gpui-component 1.1.0 uses a private FontFeatures constructor on that revision.
+
+`mt_design::Catalog` reads embedded Fluent files in `crates/mt-design/locales`.
+Use `catalog.text("appHeader.sections.home")`, `catalog.count("widgetsPage.widgetsCount", 22)`
+or `catalog.format(key, &args)` with `mt_design::FluentArgs`. Prefix widget keys with
+`widgets:`. Missing messages fall back to English, then the key. Run
+`cargo test --locked -p mt-design` to compare all seven languages against the
+Tauri JSON reference during migration.

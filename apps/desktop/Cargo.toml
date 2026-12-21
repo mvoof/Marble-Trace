@@ -20,3 +20,5 @@ windows = { workspace = true, features = ["Win32_UI_HiDpi"] }
 serde.workspace = true
 serde_json.workspace = true
 resvg = { version = "0.45", default-features = false, features = ["text"] }
+mt-design.workspace = true
+mt-ui.workspace = true
