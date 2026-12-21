@@ -1,4 +1,7 @@
 //! Native telemetry, independent of the legacy serialized SimType.
+use std::collections::HashMap;
+use std::time::Duration;
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum Game {
     IRacing,
@@ -9,11 +12,15 @@ pub enum Game {
 macro_rules! local_ids {
     ($($name:ident),*) => {$(
         #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
-        pub struct $name(pub u64);
+        pub struct $name(pub Session, pub u64);
     )*};
 }
 // Interpret local keys only inside their enclosing Session.
-local_ids!(Connection, Event, Session, Driver, Team, CarModel, Class, Track, Layout);
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+pub struct Connection(pub u64);
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+pub struct Session(pub u64);
+local_ids!(Event, Driver, Team, CarModel, Class, Track, Layout);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct Entry {
@@ -39,13 +46,11 @@ pub struct Occupant {
 #[derive(Default, Debug)]
 pub struct Roles {
     pub user: Option<Driver>,
-    pub own: Option<Entry>,
+    pub user_entry: Option<Entry>,
     pub controlled: Option<Entry>,
     pub observed: Option<Entry>,
     pub reference: Option<Entry>,
 }
-
-use std::time::Duration;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Support {
@@ -88,7 +93,7 @@ pub enum Change<Value> {
 pub struct Sample<Value> {
     pub support: Support,
     pub reading: Reading<Value>,
-    pub at: Option<Stamp>,
+    pub stamp: Option<Stamp>,
 }
 
 impl<Value> Default for Sample<Value> {
@@ -96,7 +101,7 @@ impl<Value> Default for Sample<Value> {
         Self {
             support: Support::Unknown,
             reading: Reading::Missing,
-            at: None,
+            stamp: None,
         }
     }
 }
@@ -108,7 +113,7 @@ impl<Value: Copy> Sample<Value> {
             _ => None,
         }
     }
-    fn update(&mut self, change: Change<Value>, at: Stamp) {
+    fn update(&mut self, change: Change<Value>, stamp: Stamp) {
         let (support, reading) = match change {
             Change::Unchanged => return,
             Change::Unsupported => (Support::Unsupported, Reading::Missing),
@@ -117,7 +122,7 @@ impl<Value: Copy> Sample<Value> {
         *self = Self {
             support,
             reading,
-            at: Some(at),
+            stamp: Some(stamp),
         };
     }
 }
@@ -150,7 +155,7 @@ macro_rules! signals {
             }
         )*
 
-        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
         pub enum Signal { $($signal),* }
 
         #[derive(Default, Debug)]
@@ -160,35 +165,35 @@ macro_rules! signals {
 
         #[derive(Debug)]
         pub struct Update {
-            pub at: Stamp,
+            pub stamp: Stamp,
             $(pub $field: Change<$unit>),*
         }
 
         impl Update {
-            pub fn at(at: Stamp) -> Self {
-                Self { at, $($field: Change::Unchanged),* }
+            pub fn stamp(stamp: Stamp) -> Self {
+                Self { stamp, $($field: Change::Unchanged),* }
             }
         }
 
         impl Dynamics {
             pub fn merge(&mut self, update: Update) {
-                $(self.$field.update(update.$field, update.at);)*
+                $(self.$field.update(update.$field, update.stamp);)*
             }
 
             pub fn support(&self, signal: Signal) -> Support {
                 match signal { $(Signal::$signal => self.$field.support),* }
             }
 
-            pub fn catalogue(&self, verified: &[Signal]) -> impl Iterator<Item = Capability> {
-                [$(
-                    Capability {
-                        signal: Signal::$signal,
-                        name: stringify!($field),
-                        unit: $symbol,
-                        support: self.$field.support,
-                        verified: verified.contains(&Signal::$signal),
-                    }
-                ),*].into_iter()
+        }
+
+        impl Signal {
+            pub const ALL: &[Self] = &[$(Self::$signal),*];
+
+            fn describe(self, support: Support, verified: bool) -> Capability {
+                let (name, unit) = match self {
+                    $(Self::$signal => (stringify!($field), $symbol)),*
+                };
+                Capability { signal: self, name, unit, support, verified }
             }
         }
     };
@@ -198,7 +203,7 @@ signals! {
     Speed, speed: MetresPerSecond => "m/s",
     Fuel, fuel: Litres => "L",
     Throttle, throttle: PedalFraction => "1",
-    EngineSpeed, rpm: RevolutionsPerMinute => "rev/min",
+    EngineSpeed, engine_speed: RevolutionsPerMinute => "rev/min",
 }
 
 impl Dynamics {
@@ -213,5 +218,39 @@ impl Dynamics {
             }
         }
         result
+    }
+}
+
+/// One matrix per adapter configuration. Entries survive seeks and session resets.
+#[derive(Default)]
+pub struct Catalogue {
+    evidence: HashMap<(Game, Signal), (Support, bool)>,
+}
+
+impl Catalogue {
+    pub fn declare(&mut self, game: Game, signal: Signal, support: Support, verified: bool) {
+        self.evidence.insert((game, signal), (support, verified));
+    }
+
+    pub fn map(&self, game: Game) -> impl Iterator<Item = Capability> + '_ {
+        Signal::ALL.iter().map(move |signal| {
+            let (support, verified) = self
+                .evidence
+                .get(&(game, *signal))
+                .copied()
+                .unwrap_or_default();
+            signal.describe(support, verified)
+        })
+    }
+}
+
+impl Roles {
+    pub fn entries_mut(&mut self) -> [&mut Option<Entry>; 4] {
+        [
+            &mut self.user_entry,
+            &mut self.controlled,
+            &mut self.observed,
+            &mut self.reference,
+        ]
     }
 }

@@ -5,7 +5,7 @@ pub fn scenario() -> impl Iterator<Item = Update> {
     [(0, 100), (10, 110), (20, 110), (30, 50)]
         .into_iter()
         .map(|(received, simulation)| {
-            let mut update = Update::at(Stamp {
+            let mut update = Update::stamp(Stamp {
                 received: Duration::from_millis(received),
                 simulation: Some(Duration::from_millis(simulation)),
             });
@@ -16,11 +16,13 @@ pub fn scenario() -> impl Iterator<Item = Update> {
                     Origin::Measured,
                 ),
             });
-            if received == 0 {
+            if received % 20 == 0 {
                 update.fuel = Change::Set(Reading::Current(
-                    Litres::new(12.).unwrap(),
+                    Litres::new(if received == 0 { 12. } else { 11. }).unwrap(),
                     Origin::Estimated,
                 ));
+            }
+            if received == 0 {
                 update.throttle = Change::Unsupported;
             }
             update

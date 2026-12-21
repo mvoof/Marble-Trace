@@ -72,12 +72,7 @@ impl Live {
         };
         let mut available = [Game::IRacing, Game::Lmu, Game::AcEvo]
             .into_iter()
-            .filter(|game| {
-                matches!(
-                    presence(*game),
-                    Presence::Ready | Presence::Paused | Presence::Loading
-                )
-            });
+            .filter(|game| presence(*game).available());
         let next = match mode {
             Mode::Manual(game) => Some(game),
             Mode::Auto => self
@@ -106,15 +101,7 @@ impl Live {
         self.selected = next;
         self.ready = ready;
         match next {
-            None if probes.iter().any(|probe| {
-                matches!(
-                    probe.1,
-                    Presence::Ready | Presence::Paused | Presence::Loading
-                )
-            }) =>
-            {
-                Selection::Choose
-            }
+            None if probes.iter().any(|probe| probe.1.available()) => Selection::Choose,
             None => Selection::Idle,
             Some(game) if matches!(presence(game), Presence::Interrupted | Presence::Closed) => {
                 Selection::Waiting(game)
@@ -163,11 +150,13 @@ impl Live {
     pub fn roles(&self) -> &Roles {
         &self.state.roles
     }
-    pub fn set_roles(&mut self, target: Target, roles: Roles) -> bool {
+    pub fn set_roles(&mut self, target: Target, mut roles: Roles) -> bool {
         if self.target() != Some(target)
-            || [roles.own, roles.controlled, roles.observed, roles.reference]
+            || roles.user.is_some_and(|driver| driver.0 != self.session())
+            || roles
+                .entries_mut()
                 .into_iter()
-                .flatten()
+                .filter_map(|role| *role)
                 .any(|entry| !self.state.roster.contains_key(&entry))
         {
             return false;
@@ -189,22 +178,28 @@ impl Live {
         if self.target() != Some(target) {
             return None;
         }
+        if [
+            occupant.driver.map(|driver| driver.0),
+            occupant.team.map(|team| team.0),
+            occupant.model.map(|model| model.0),
+            occupant.class.map(|class| class.0),
+        ]
+        .into_iter()
+        .flatten()
+        .any(|session| session != self.session())
+        {
+            return None;
+        }
         let current = self.state.slots.get(slot).copied();
         let entry = match continuity {
             Continuity::Confirmed(entry) if Some(entry) == current => entry,
             Continuity::Confirmed(_) => return None,
             Continuity::New => {
-                if let Some(old) = current {
-                    self.state.roster.remove(&old);
-                    self.state.data.remove(&old);
-                    let roles = &mut self.state.roles;
-                    for role in [
-                        &mut roles.own,
-                        &mut roles.controlled,
-                        &mut roles.observed,
-                        &mut roles.reference,
-                    ] {
-                        if *role == Some(old) {
+                if let Some(previous) = current {
+                    self.state.roster.remove(&previous);
+                    self.state.data.remove(&previous);
+                    for role in self.state.roles.entries_mut() {
+                        if *role == Some(previous) {
                             *role = None;
                         }
                     }
@@ -227,12 +222,13 @@ impl Live {
     pub fn data(&self, entry: Entry) -> Option<&Dynamics> {
         self.state.data.get(&entry)
     }
-    /// Submit groups in receipt order. A backwards simulation clock starts a new timeline.
+    /// Submit groups in receipt order. A rewind rejects the crossing group.
+    /// Register the roster again before resubmitting it with the fresh target.
     pub fn apply(&mut self, target: Target, entry: Entry, update: Update) -> bool {
         if self.target() != Some(target) || !self.state.roster.contains_key(&entry) {
             return false;
         }
-        let mut stamp = update.at;
+        let mut stamp = update.stamp;
         if let Some(last) = self.state.last {
             if stamp.received < last.received {
                 return false;
@@ -240,15 +236,22 @@ impl Live {
             if stamp
                 .simulation
                 .zip(last.simulation)
-                .is_some_and(|(now, previous)| now < previous)
+                .is_some_and(|(current, previous)| current < previous)
             {
-                self.state.data.clear();
-                self.epoch += 1;
+                // The roster may now refer to a future driver or slot occupant.
+                self.reset();
+                return false;
             }
             stamp.simulation = stamp.simulation.or(last.simulation);
         }
         self.state.last = Some(stamp);
         self.state.data.entry(entry).or_default().merge(update);
         true
+    }
+}
+
+impl Presence {
+    fn available(self) -> bool {
+        matches!(self, Self::Ready | Self::Paused | Self::Loading)
     }
 }

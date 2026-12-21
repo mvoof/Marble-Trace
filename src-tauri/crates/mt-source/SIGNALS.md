@@ -24,7 +24,9 @@ channel's local timestamp. Start a new session explicitly on reset.
 Stale retains its origin but is excluded from current values. Freshness limits
 remain signal-specific and unmeasured.
 
-Use Dynamics::catalogue with verified signals from the current test matrix.
+Use Catalogue::declare for each adapter configuration and Catalogue::map for each game.
+Keep this evidence across seeks. Live::apply rejects a group crossing a rewind.
+Refresh the target and roster before resubmitting that group.
 Re-evaluate requires with the feature's current inputs when configuration or
 capabilities change. No verification follows from reading a struct definition.
 
