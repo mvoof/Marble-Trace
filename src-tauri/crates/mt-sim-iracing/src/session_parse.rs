@@ -7,6 +7,7 @@
 use std::collections::HashMap;
 
 use serde::Deserialize;
+use serde_yaml_ng::Value;
 
 use super::car_classes::{apply_class_badges, normalize_class_color};
 use super::radio::{parse_radio_info, RawRadioInfo};
@@ -140,8 +141,7 @@ pub(crate) fn parse_with_ids(yaml: &str) -> Option<(ParsedSession, HashMap<i32, 
         .iter()
         .flatten()
         .filter_map(|car| {
-            let positive =
-                |value: &serde_yaml_ng::Value| value.as_u64().filter(|number| *number > 0);
+            let positive = |value: &Value| value.as_u64().filter(|number| *number > 0);
             Some((
                 car.car_idx?,
                 Identity {
@@ -504,9 +504,9 @@ struct RawDriverInfo {
 #[serde(rename_all = "PascalCase")]
 struct RawDriver {
     #[serde(default, rename = "UserID")]
-    user_id: serde_yaml_ng::Value,
+    user_id: Value,
     #[serde(default, rename = "TeamID")]
-    team_id: serde_yaml_ng::Value,
+    team_id: Value,
     car_idx: Option<i32>,
     user_name: Option<String>,
     team_name: Option<String>,

@@ -1,11 +1,20 @@
 use crate::frame_map::DeclaredVars;
+use crate::pit_command::IracingPitCommander;
 use crate::session_parse::{parse_with_ids, Identity};
 use crate::source::IracingSource;
+use kerb::iracing::IracingFrame;
 use mt_model::sim::live::*;
 use mt_source::{live::*, ParsedSession, SourceFrame};
 use mt_source::{raw::RawVarMeta, PitCommander, SourceReadResult, TelemetrySource};
 use std::collections::{HashMap, HashSet};
+use std::env::var_os;
+use std::mem::take;
 use std::time::{Duration, Instant};
+
+const SPEED: &str = "Speed";
+const FUEL: &str = "FuelLevel";
+const THROTTLE: &str = "Throttle";
+const ENGINE_SPEED: &str = "RPM";
 
 #[derive(Default, Clone, Copy)]
 pub struct Context {
@@ -56,10 +65,10 @@ impl Projection {
     pub fn catalogue(&self) -> Catalogue {
         let mut catalogue = Catalogue::default();
         for (signal, name) in [
-            (Signal::Speed, "Speed"),
-            (Signal::Fuel, "FuelLevel"),
-            (Signal::EngineSpeed, "RPM"),
-            (Signal::Throttle, "Throttle"),
+            (Signal::Speed, SPEED),
+            (Signal::Fuel, FUEL),
+            (Signal::EngineSpeed, ENGINE_SPEED),
+            (Signal::Throttle, THROTTLE),
         ] {
             let support = if self.channels.is_empty() {
                 Support::Unknown
@@ -87,7 +96,7 @@ impl Projection {
 
     fn refresh(&mut self, live: &mut Live, target: Target) {
         let session = live.session();
-        let mut previous = std::mem::take(&mut self.entries);
+        let mut previous = take(&mut self.entries);
         if let Some(roster) = &self.roster {
             let snapshot = &roster.parsed.snapshot;
             for car in &snapshot.cars {
@@ -242,22 +251,22 @@ impl Projection {
     fn update(&self, frame: Option<&SourceFrame>, stamp: Stamp) -> Update {
         let mut update = Update::stamp(stamp);
         update.speed = self.sample(
-            "Speed",
+            SPEED,
             frame.map(|frame| frame.car_dynamics.speed),
             MetresPerSecond::new,
         );
         update.fuel = self.sample(
-            "FuelLevel",
+            FUEL,
             frame.map(|frame| frame.car_status.fuel_level),
             Litres::new,
         );
         update.throttle = self.sample(
-            "Throttle",
+            THROTTLE,
             frame.map(|frame| frame.car_inputs.throttle),
             PedalFraction::new,
         );
         update.engine_speed = self.sample(
-            "RPM",
+            ENGINE_SPEED,
             frame.map(|frame| frame.car_dynamics.rpm),
             RevolutionsPerMinute::new,
         );
@@ -288,7 +297,7 @@ impl Projection {
 }
 
 impl Context {
-    pub(crate) fn from_frame(frame: &kerb::iracing::IracingFrame, vars: &DeclaredVars) -> Self {
+    pub(crate) fn from_frame(frame: &IracingFrame, vars: &DeclaredVars) -> Self {
         Self {
             camera: vars.contains("CamCarIdx").then_some(frame.cam_car_idx),
             driving: vars.contains("IsOnTrack")
@@ -321,7 +330,7 @@ pub struct Native<'owner> {
 impl<'owner> Native<'owner> {
     pub fn connect(live: &'owner mut Live, clock: Instant) -> Option<Self> {
         if live.selected().is_some_and(|game| game != Game::IRacing)
-            || std::env::var_os("MARBLE_TRACE_REPLAY").is_some()
+            || var_os("MARBLE_TRACE_REPLAY").is_some()
         {
             return None;
         }
@@ -398,9 +407,8 @@ impl<'owner> Native<'owner> {
     ) -> Result<(), String> {
         let mut result = Err("inactive iRacing driver".to_owned());
         if self.live.roles().controlled.is_some() && !self.source.session_changed() {
-            self.live.dispatch(target, |_| {
-                result = send(&crate::pit_command::IracingPitCommander)
-            });
+            self.live
+                .dispatch(target, |_| result = send(&IracingPitCommander));
         }
         result
     }

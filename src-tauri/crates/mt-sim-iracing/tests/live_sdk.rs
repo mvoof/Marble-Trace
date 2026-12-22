@@ -3,11 +3,13 @@
 #![cfg(feature = "dev")]
 
 use mt_model::sim::enums::SimType;
+use mt_model::sim::live::Dynamics;
 use mt_sim_iracing::native::Native;
 use mt_sim_iracing::observations::{replay, Kind, Source, State};
 use mt_source::live::Live;
 use mt_source::tape::{TapeHeader, TapeReader, TapeRecord, TapeWriter};
 use mt_source::{SourceFrame, SourceReadResult};
+use std::env::var_os;
 use std::fs::{self, File};
 use std::io::BufReader;
 use std::path::PathBuf;
@@ -43,7 +45,7 @@ impl Drop for RecordingDirectory {
     }
 }
 
-fn compare_dynamics(inputs: &mt_model::sim::live::Dynamics, frame: &SourceFrame) {
+fn compare_dynamics(inputs: &Dynamics, frame: &SourceFrame) {
     assert_eq!(
         inputs.speed.value().map(|value| value.get()),
         Some(f64::from(frame.car_dynamics.speed))
@@ -84,12 +86,12 @@ fn compare(state: &State, frame: &SourceFrame) {
 #[test]
 #[ignore = "requires an active iRacing session and a new temporary directory"]
 fn reconnect_and_compare_sdk_recordings() {
-    assert!(std::env::var_os("MARBLE_TRACE_REPLAY").is_none());
+    assert!(var_os("MARBLE_TRACE_REPLAY").is_none());
     let mut live = Live::default();
     let clock = Instant::now();
     let mut connection = None;
     for attempt in 1..=2 {
-        let path = PathBuf::from(std::env::var_os("MARBLE_TRACE_OBSERVATIONS").unwrap());
+        let path = PathBuf::from(var_os("MARBLE_TRACE_OBSERVATIONS").unwrap());
         fs::create_dir(&path).unwrap();
         let directory = RecordingDirectory(path);
         let previous = live.session();
@@ -105,12 +107,14 @@ fn reconnect_and_compare_sdk_recordings() {
         }
         let tape = directory.0.join("adapted.gz");
         let writer = TapeWriter::create(&tape, &TapeHeader::new(SimType::IRacing)).unwrap();
+        let mut controlled = 0;
         let mut frames = 0;
         let start = Instant::now();
         while start.elapsed() < Duration::from_secs(2) {
             match source.read_frame(100) {
                 SourceReadResult::Frame(frame) => {
                     if let Some(entry) = source.live().roles().controlled {
+                        controlled += 1;
                         compare_dynamics(source.live().data(entry).unwrap(), &frame);
                     }
                     writer.push(TapeRecord::Frame {
@@ -140,6 +144,7 @@ fn reconnect_and_compare_sdk_recordings() {
         assert!(live.target().is_none());
         drop(writer);
         assert!(frames > 1);
+        assert!(controlled > 0, "join the session as a driver");
         let observations = fs::read_dir(&directory.0)
             .unwrap()
             .map(|file| file.unwrap().path())

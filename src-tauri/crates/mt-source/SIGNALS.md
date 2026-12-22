@@ -46,6 +46,9 @@ Measure it when integrating the processing loop. The live probe did not
 restart the game or exercise spectator, replay, driver swap or car changes.
 Those transitions use scripted frames in tests/native.rs. IsReplayPlaying
 indicates playback only. A paused replay alone cannot establish control.
+Roles.user remains unset because this adapter has no verified independent
+account ID. DriverCarIdx and PlayerCarIdx identify a slot. Its current UserID
+can belong to a teammate. Roles.reference belongs to the calculation owner.
 
 | Entry signal | Unit     | iRacing    | LMU                                                  | AC EVO                                |
 | ------------ | -------- | ---------- | ---------------------------------------------------- | ------------------------------------- |

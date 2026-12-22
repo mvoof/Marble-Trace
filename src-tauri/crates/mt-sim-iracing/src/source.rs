@@ -8,6 +8,7 @@ use kerb::{Connection, SimConnection, SimType as KerbSimType, TelemetryValue};
 use tracing::{debug, warn};
 
 use super::frame_map::{DeclaredVars, FromIracing};
+use super::native::Context;
 use super::pit_command::IracingPitCommander;
 use super::session_parse;
 use mt_model::contract::capabilities::Capabilities;
@@ -18,7 +19,7 @@ use mt_source::{PitCommander, SessionParser, SourceFrame, SourceReadResult, Tele
 pub struct IracingSource {
     #[cfg(feature = "dev")]
     capture: Option<Capture>,
-    pub(crate) context: crate::native::Context,
+    pub(crate) context: Context,
     connection: Box<IRsdkConnection>,
     last_session_version: i32,
     /// What this car declares. Read once — the sim fixes the variable list for
@@ -137,7 +138,7 @@ impl TelemetrySource for IracingSource {
 
         match read {
             ReadResult::Frame(raw_frame) => {
-                self.context = crate::native::Context::from_frame(&raw_frame, &self.declared);
+                self.context = Context::from_frame(&raw_frame, &self.declared);
                 let mut frame = SourceFrame::from_iracing(&raw_frame);
                 self.declared.mask_car_status(&mut frame.car_status);
                 self.declared.mask_radio(&mut frame.radio);
