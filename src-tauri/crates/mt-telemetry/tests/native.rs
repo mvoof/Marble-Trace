@@ -1,3 +1,4 @@
+use mt_model::contract::capabilities::Capabilities;
 use mt_model::sim::live::{
     Change, Entry, Game, Litres, MetresPerSecond, Occupant, Origin, Reading, Roles, Stamp, Update,
 };
@@ -264,7 +265,7 @@ fn history_survives_without_subscribers_and_resets_on_rewind() {
     for lap in [0, 1, 1, 2] {
         frame.lap_timing.lap = Some(lap);
         frame.lap_timing.lap_last_lap_time = Some(if lap < 2 { -1. } else { 90. });
-        clock.tick_session(&live, &frame, Some(&parsed));
+        clock.tick_session(&live, &frame, Some(&parsed), Capabilities::all());
     }
     let mut screen = clock.subscribe(Demand {
         products: Products::default().with(LapLog),
@@ -274,7 +275,7 @@ fn history_survives_without_subscribers_and_resets_on_rewind() {
         products: Products::default().with(Proximity),
         ..Default::default()
     });
-    clock.tick_session(&live, &frame, Some(&parsed));
+    clock.tick_session(&live, &frame, Some(&parsed), Capabilities::all());
     let batch = screen.take().unwrap();
     let results = &batch.view.computed.as_ref().unwrap().0;
     assert!(results.output(Proximity).is_none());
@@ -287,7 +288,7 @@ fn history_survives_without_subscribers_and_resets_on_rewind() {
     assert!(other.output(Proximity).is_some());
     assert!(other.output(LapLog).is_none());
     live.new_session(live.target().unwrap()).unwrap();
-    clock.tick_session(&live, &frame, Some(&parsed));
+    clock.tick_session(&live, &frame, Some(&parsed), Capabilities::all());
     let batch = screen.take().unwrap();
     assert!(batch.reset);
     let Some(ComputedOutput::LapLog(log)) = batch.view.computed.as_ref().unwrap().0.output(LapLog)
@@ -348,7 +349,7 @@ fn camera_switch_keeps_player_reference_and_team_identity() {
                 ..Default::default()
             }
         ));
-        clock.tick_session(&live, &frame, Some(&parsed));
+        clock.tick_session(&live, &frame, Some(&parsed), Capabilities::all());
         let batch = screen.take().unwrap();
         let results = &batch.view.computed.as_ref().unwrap().0;
         let table = results.field.as_ref().unwrap();
@@ -392,7 +393,7 @@ fn paused_simulation_does_not_confirm_a_stopped_car() {
         .chain((1..=20).map(|step| (f64::from(step) / 10., usize::from(step >= 13))))
     {
         frame.session.session_time = Some(time);
-        clock.tick_session(&live, &frame, Some(&parsed));
+        clock.tick_session(&live, &frame, Some(&parsed), Capabilities::all());
         let batch = screen.take().unwrap();
         let Some(ComputedOutput::Incidents(incidents)) =
             batch.view.computed.as_ref().unwrap().0.output(Incidents)
@@ -400,5 +401,143 @@ fn paused_simulation_does_not_confirm_a_stopped_car() {
             panic!("missing incidents")
         };
         assert_eq!(incidents.incidents.len(), expected, "at {time}");
+    }
+}
+
+#[test]
+fn replacing_a_rival_does_not_complete_the_previous_entries_pit_traversal() {
+    use mt_computations::{ComputedOutput, ProcessorId::TrackShape};
+    use mt_model::sim::session::CarEntry;
+    use mt_telemetry::native::Products;
+    let (mut live, _) = driver().unwrap();
+    let target = live.target().unwrap();
+    let mut clock = Clock::default();
+    let mut parsed = mt_source::ParsedSession {
+        snapshot: Default::default(),
+        weather_forecast: Vec::new(),
+    };
+    parsed.snapshot.player_car_idx = 1;
+    parsed.snapshot.cars.push(CarEntry {
+        car_idx: 2,
+        ..Default::default()
+    });
+    let mut frame = SourceFrame::default();
+    let mut screen = clock.subscribe(Demand {
+        products: Products::default().with(TrackShape),
+        ..Default::default()
+    });
+    for (replace, pit, expected) in [
+        (true, true, false),
+        (true, false, false),
+        (false, true, false),
+        (false, false, true),
+    ] {
+        if replace {
+            live.register(target, "2", Occupant::default(), Continuity::New)
+                .unwrap();
+        }
+        frame.car_idx.car_idx_on_pit_road = vec![false, false, pit];
+        frame.car_idx.car_idx_lap_dist_pct = vec![-1., -1., if pit { 0.90 } else { 0.05 }];
+        clock.tick_session(&live, &frame, Some(&parsed), Capabilities::all());
+        let batch = screen.take().unwrap();
+        let results = &batch.view.computed.as_ref().unwrap().0;
+        assert_eq!(
+            results
+                .outputs
+                .iter()
+                .any(|(_, output)| matches!(output.as_ref(), ComputedOutput::PitLanePct { .. })),
+            expected
+        );
+    }
+}
+
+#[test]
+fn team_handover_preserves_laps_but_changing_player_car_does_not() {
+    use mt_computations::{ComputedOutput, ProcessorId::LapLog};
+    use mt_model::sim::live::Driver;
+    use mt_telemetry::native::Products;
+    let (mut live, player) = driver().unwrap();
+    let target = live.target().unwrap();
+    live.register(target, "2", Occupant::default(), Continuity::New)
+        .unwrap();
+    let mut clock = Clock::default();
+    let mut parsed = mt_source::ParsedSession {
+        snapshot: Default::default(),
+        weather_forecast: Vec::new(),
+    };
+    parsed.snapshot.player_car_idx = 1;
+    let mut frame = SourceFrame::default();
+    for lap in [0, 1, 1, 2] {
+        frame.lap_timing.lap = Some(lap);
+        frame.lap_timing.lap_last_lap_time = Some(if lap < 2 { -1. } else { 90. });
+        clock.tick_session(&live, &frame, Some(&parsed), Capabilities::all());
+    }
+    let mut screen = clock.subscribe(Demand {
+        products: Products::default().with(LapLog),
+        ..Default::default()
+    });
+    live.register(
+        target,
+        "1",
+        Occupant {
+            driver: Some(Driver(live.session(), 42)),
+            ..Default::default()
+        },
+        Continuity::Confirmed(player),
+    )
+    .unwrap();
+    for (slot, count) in [(1, 1), (2, 0)] {
+        parsed.snapshot.player_car_idx = slot;
+        clock.tick_session(&live, &frame, Some(&parsed), Capabilities::all());
+        let batch = screen.take().unwrap();
+        let Some(ComputedOutput::LapLog(log)) =
+            batch.view.computed.as_ref().unwrap().0.output(LapLog)
+        else {
+            panic!("missing history")
+        };
+        assert_eq!(log.history.len(), count);
+    }
+}
+
+#[test]
+fn revoked_capabilities_drop_cached_and_current_outputs() {
+    use mt_computations::ProcessorId::*;
+    use mt_telemetry::native::Products;
+    let (live, _) = driver().unwrap();
+    let mut clock = Clock::default();
+    let parsed = mt_source::ParsedSession {
+        snapshot: Default::default(),
+        weather_forecast: Vec::new(),
+    };
+    let mut frame = SourceFrame::default();
+    frame.session.session_time = Some(0.);
+    let products = Products::default()
+        .with(DriverEntries)
+        .with(Proximity)
+        .with(Incidents);
+    let mut screen = clock.subscribe(Demand {
+        products,
+        ..Default::default()
+    });
+    for capabilities in [
+        Capabilities::all(),
+        Capabilities::empty(),
+        Capabilities::RADAR,
+    ] {
+        clock.tick_session(&live, &frame, Some(&parsed), capabilities);
+        let batch = screen.take().unwrap();
+        let results = &batch.view.computed.as_ref().unwrap().0;
+        assert_eq!(
+            results.output(Proximity).is_some(),
+            capabilities.contains(Capabilities::RADAR)
+        );
+        assert_eq!(
+            results.output(Incidents).is_some(),
+            capabilities.contains(Capabilities::STANDINGS)
+        );
+        assert_eq!(
+            results.field.is_some(),
+            capabilities.contains(Capabilities::STANDINGS)
+        );
     }
 }

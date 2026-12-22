@@ -251,6 +251,7 @@ pub struct TrackShapeProcessor {
     pit_in_pcts_by_car: HashMap<usize, f32>,
     /// Consecutive 60 Hz ticks the player has been clear of the pit lane.
     off_pit_ticks: u32,
+    simulation_time: Option<f64>,
 }
 
 impl Default for TrackShapeProcessor {
@@ -268,6 +269,7 @@ impl Default for TrackShapeProcessor {
             prev_track_surface: Vec::new(),
             pit_in_pcts_by_car: HashMap::new(),
             off_pit_ticks: 0,
+            simulation_time: None,
         }
     }
 }
@@ -286,6 +288,59 @@ impl Processor for TrackShapeProcessor {
     }
 
     fn compute(&mut self, ctx: &ComputeContext) -> Option<ComputedOutput> {
+        self.advance(ctx, None)
+    }
+
+    fn compute_native(&mut self, ctx: &ComputeContext, _requested: bool) -> Option<ComputedOutput> {
+        let current = ctx.session_time.filter(|time| time.is_finite());
+        let delta = current
+            .zip(self.simulation_time)
+            .map_or(0., |(now, last)| (now - last) as f32);
+        self.simulation_time = current;
+        self.advance(ctx, Some(delta))
+    }
+
+    fn forget_slot(&mut self, slot: i32) {
+        let Ok(index) = usize::try_from(slot) else {
+            return;
+        };
+        self.pit_in_pcts_by_car.remove(&index);
+        if let Some(flag) = self.prev_on_pit_road.get_mut(index) {
+            *flag = false;
+        }
+        if let Some(surface) = self.prev_track_surface.get_mut(index) {
+            *surface = TrackSurface::NotInWorld;
+        }
+    }
+    fn reset(&mut self) {
+        self.state.reset();
+        self.last_track_id = None;
+        self.simulation_time = None;
+        self.status_tick = 0;
+        self.last_lap_dist_pct = -1.0;
+        self.prev_on_pit_road.clear();
+        self.prev_track_surface.clear();
+        self.pit_in_pcts_by_car.clear();
+        self.off_pit_ticks = 0;
+    }
+
+    fn command(&mut self, command: &ProcessorCommand) {
+        match *command {
+            ProcessorCommand::ForceTrackStart => self.force_start = true,
+            ProcessorCommand::ClearTrackShape => self.reset_track_shape = true,
+            ProcessorCommand::ResetPitLane => self.reset_pit_pcts = true,
+            ProcessorCommand::TrackCached(track_id) => self.track_cached = Some(track_id),
+            _ => {}
+        }
+    }
+}
+
+impl TrackShapeProcessor {
+    fn advance(
+        &mut self,
+        ctx: &ComputeContext,
+        simulation_delta: Option<f32>,
+    ) -> Option<ComputedOutput> {
         let track_id = ctx.session.track_id;
         let on_pit_road = ctx.car_status.on_pit_road.unwrap_or(false);
 
@@ -439,13 +494,16 @@ impl Processor for TrackShapeProcessor {
         }
 
         let just_completed = if self.state.recording {
-            let now = Instant::now();
-            let dt = self
-                .state
-                .prev_time
-                .map(|t| now.duration_since(t).as_secs_f32())
-                .unwrap_or(DT_FALLBACK_SECONDS);
-            self.state.prev_time = Some(now);
+            let dt = simulation_delta.unwrap_or_else(|| {
+                let now = Instant::now();
+                let dt = self
+                    .state
+                    .prev_time
+                    .map(|t| now.duration_since(t).as_secs_f32())
+                    .unwrap_or(DT_FALLBACK_SECONDS);
+                self.state.prev_time = Some(now);
+                dt
+            });
             self.state.tick_with_dt(speed, yaw, lap_dist_pct, dt)
         } else {
             false
@@ -472,27 +530,6 @@ impl Processor for TrackShapeProcessor {
         }
 
         None
-    }
-
-    fn reset(&mut self) {
-        self.state.reset();
-        self.last_track_id = None;
-        self.status_tick = 0;
-        self.last_lap_dist_pct = -1.0;
-        self.prev_on_pit_road.clear();
-        self.prev_track_surface.clear();
-        self.pit_in_pcts_by_car.clear();
-        self.off_pit_ticks = 0;
-    }
-
-    fn command(&mut self, command: &ProcessorCommand) {
-        match *command {
-            ProcessorCommand::ForceTrackStart => self.force_start = true,
-            ProcessorCommand::ClearTrackShape => self.reset_track_shape = true,
-            ProcessorCommand::ResetPitLane => self.reset_pit_pcts = true,
-            ProcessorCommand::TrackCached(track_id) => self.track_cached = Some(track_id),
-            _ => {}
-        }
     }
 }
 
@@ -802,6 +839,36 @@ mod tests {
         }
     }
 
+    #[test]
+    fn native_geometry_integrates_simulation_time_only() {
+        let mut processor = make_processor();
+        let session = make_session(1);
+        let dynamics = make_dynamics(20., 0.);
+        let lap_timing = make_lap_timing(0.5);
+        let car_status = make_car_status();
+        let car_idx = make_car_idx();
+        let start_positions = HashMap::new();
+        let chassis = Default::default();
+        let environment = Default::default();
+        let car_inputs = make_car_inputs();
+        let mut context = make_ctx(MakeCtxArgs {
+            dynamics: &dynamics,
+            lap_timing: &lap_timing,
+            car_status: &car_status,
+            session: &session,
+            car_idx: &car_idx,
+            start_positions: &start_positions,
+            car_inputs: &car_inputs,
+            chassis: &chassis,
+            environment: &environment,
+        });
+        processor.command(&ProcessorCommand::ForceTrackStart);
+        for time in [10., 10.02, 10.02, 10.02, 10.05] {
+            context.session_time = Some(time);
+            processor.compute_native(&context, true);
+        }
+        assert!((processor.state.y - 1.).abs() < 0.0001);
+    }
     #[test]
     fn initial_state_is_idle() {
         let proc = make_processor();

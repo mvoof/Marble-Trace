@@ -1,8 +1,8 @@
-﻿# Native computations
+# Native computations
 
 Use `Demand.products` with `Products::default().with(ProcessorId::DriverEntries)` and chain additional processors. Read `batch.view.computed` after each delivery. A missing snapshot means the session or source is unavailable, or this screen requested no computations. Read all matching outputs for TrackShape because recording, completed geometry and pit markers can coexist. Each screen gets its own selection of shared blocks.
 
-The iRacing adapter provides the same capability flags as the Tauri source. No other adapter is enabled here. The owner merges the source group and updates the grid, identities and active reference before sequential execution. All processors read one immutable context. A completed lap affects the active reference on the next tick. The last stage joins the first roster record for each slot, drops unknown rows and derives table summaries. No user units or rounding are applied.
+The iRacing adapter provides the same capability flags as the Tauri source. No other adapter is enabled here. The owner merges the source group and updates the grid, identities and active reference before sequential execution. The processors read one immutable context. Relative reuses the standings history when both capabilities exist. Rating projections and relative sorting run only on demand. A completed lap affects the active reference on the next tick. The last stage joins the first roster record for each slot, drops unknown rows and derives table summaries. No user units or rounding are applied.
 
 ## Feature matrix
 
@@ -25,11 +25,11 @@ Rows follow registry order. All require a parsed session. A gate names an additi
 | SafetyRating  | Standings gate, incidents, laps, track and licence                  | Rating forecast                                                                                         | Estimated                             |
 | TrackShape    | Track, lap position, motion and pit state                           | Recording progress, shape, pit markers and map positions                                                | Computed shape and measured positions |
 
-All stateful processors run without screens. Proximity runs on demand. The incident algorithm expects one sample per 100 ms of simulation, so repeated frames in the same interval hold the result. Skipped intervals are never filled with invented samples. The other processors run on source frames. The display scheduler only gates publication. Driver control changes reset personal analysis. Confirmed team entries retain field and lap history. Slot reuse clears the old car’s standings, speed, pit and incident state. New session generations, including rewinds, start with a fresh registry. Camera changes keep the player as reference per [issue 789](https://github.com/mvoof/Marble-Trace/issues/789).
+Stateful histories advance without screens. Proximity runs on demand. The incident algorithm expects one sample per 100 ms of simulation, so repeated frames in the same interval hold the result. Skipped intervals are never filled with invented samples. The other processors run on source frames. The display scheduler only gates publication. Driver identity changes reset personal analysis. Changing the player entry also resets lap, fuel and stop history. Native track geometry integrates simulation time. Confirmed team entries retain field and lap history. Slot reuse clears the old car’s standings, speed, pit and incident state. New session generations, including rewinds, start with a fresh registry. Camera changes keep the player as reference per [issue 789](https://github.com/mvoof/Marble-Trace/issues/789).
 
 ## Repeatable checks
 
-Run `cargo test -p mt-telemetry --test native` for small fixtures covering two classes across the line, a camera switch, driver names, empty history, pauses and late subscriptions. The finish latch, lapped field and pit timing fixtures live under `mt-computations/src/field`. These test inputs are independent of widget preview data.
+Run `cargo test -p mt-telemetry --test native` for small fixtures covering two classes across the line, a camera switch, a team handover, switching entries, pit slot reuse, missing measurements, pauses and late subscriptions. The finish latch, lapped field and pit timing fixtures live under `mt-computations/src/field`. These test inputs are independent of widget preview data.
 
 For local v1 recordings use PowerShell in the repository root.
 

@@ -53,6 +53,7 @@ fn compare_recording() {
     let mut compared = 0;
     let mut counts = [0usize; 14];
     while compared < limit {
+        // In v1 a Session follows the Frame it describes. Hold that frame until the next one.
         let next = match tape.next_record() {
             Some(TapeRecord::Session { yaml }) => {
                 assert!(projection.session(&yaml));
@@ -111,7 +112,7 @@ fn compare_recording() {
             session_state: frame.session.session_state,
             session_flags: frame.session.session_flags,
         };
-        clock.tick_session(&live, &frame, projection.parsed());
+        clock.tick_session(&live, &frame, projection.parsed(), Capabilities::all());
         let batch = screen.take().unwrap();
         let results = &batch.view.computed.as_ref().unwrap().0;
         for rate in [TickRate::OverlayClock, TickRate::Hz10, TickRate::Hz4] {

@@ -1126,11 +1126,14 @@ impl Processor for DriverEntriesProcessor {
     }
 
     fn compute(&mut self, ctx: &ComputeContext) -> Option<ComputedOutput> {
+        self.compute_native(ctx, true)
+    }
+    fn compute_native(&mut self, ctx: &ComputeContext, ratings: bool) -> Option<ComputedOutput> {
         let mut frame = compute(
             ctx.car_idx,
             ctx.session,
             ctx.start_positions,
-            true,
+            ratings,
             ctx.session_state,
             &self.state,
         );

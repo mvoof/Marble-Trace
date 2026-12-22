@@ -161,6 +161,13 @@ pub trait Processor: Send {
     fn rate(&self) -> TickRate;
     fn compute(&mut self, ctx: &ComputeContext) -> Option<ComputedOutput>;
     fn reset(&mut self);
+    fn compute_native(
+        &mut self,
+        context: &ComputeContext,
+        _requested: bool,
+    ) -> Option<ComputedOutput> {
+        self.compute(context)
+    }
     fn forget_slot(&mut self, _slot: i32) {}
     fn command(&mut self, _command: &ProcessorCommand) {}
     /// Writes this processor's part of the memory; most have none.
@@ -195,13 +202,13 @@ impl Default for ProcessorRegistry {
 }
 
 impl ProcessorRegistry {
-    /// Native processors read the same immutable input. None consumes another
-    /// processor's current output. Reference changes apply on the next tick.
+    /// Relative uses the field history when available. Reference changes apply on the next tick.
     pub fn run_native(
         &mut self,
         capabilities: Capabilities,
         context: &ComputeContext,
-        due: impl Fn(ProcessorId) -> bool,
+        requested: impl Fn(ProcessorId) -> bool,
+        sample_incidents: bool,
         mut collect: impl FnMut(ProcessorId, ComputedOutput),
     ) {
         for processor in &mut self.processors {
@@ -210,10 +217,31 @@ impl ProcessorRegistry {
                 processor.reset();
                 continue;
             }
-            if !due(identity) {
-                continue;
+            let publish = requested(identity);
+            match identity {
+                ProcessorId::Proximity if !publish => continue,
+                ProcessorId::Incidents if !sample_incidents => continue,
+                ProcessorId::Relative if capabilities.contains(Capabilities::STANDINGS) => continue,
+                _ => {}
             }
-            if let Some(output) = processor.compute(context) {
+            if let Some(output) = processor.compute_native(context, publish) {
+                if let ComputedOutput::DriverEntries(field) = &output {
+                    if requested(ProcessorId::Relative)
+                        && capabilities.contains(Capabilities::RELATIVE)
+                        && !context.session.cars.is_empty()
+                    {
+                        let mut relative =
+                            field::relative::compute(&field.entries, field.player_car_idx);
+                        // Relative has no rating projections in the Tauri contract.
+                        for row in &mut relative.entries {
+                            row.estimated_ir_delta_live = None;
+                            row.estimated_ir_delta_official = None;
+                            row.player_ir_delta_live = None;
+                            row.player_ir_delta_official = None;
+                        }
+                        collect(ProcessorId::Relative, ComputedOutput::Relative(relative));
+                    }
+                }
                 collect(identity, output);
             }
         }

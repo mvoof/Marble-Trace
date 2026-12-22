@@ -72,7 +72,7 @@ impl Results {
         requested: Products,
     ) {
         use ProcessorId::*;
-        if requested.contains(TrackShape) || requested.contains(Relative) {
+        if requested.contains(TrackShape) || self.output(Relative).is_some() {
             let mut positions = frame.car_positions.clone();
             for distance in &mut positions.car_idx_lap_dist_pct {
                 if !distance.is_finite() {
@@ -194,7 +194,8 @@ impl PartialEq for Snapshot {
 pub(super) struct Computations {
     state: LoopState,
     session: Session,
-    target: Option<Target>,
+    player: Option<Entry>,
+    driver: Option<Driver>,
     incident_step: Option<i64>,
     slots: HashMap<i32, Entry>,
     retained: Vec<(ProcessorId, Arc<ComputedOutput>)>,
@@ -205,7 +206,8 @@ impl Computations {
         Self {
             state: LoopState::new(Default::default()),
             session: live.session(),
-            target: live.target(),
+            player: None,
+            driver: None,
             incident_step: None,
             slots: HashMap::new(),
             retained: Vec::new(),
@@ -218,15 +220,23 @@ impl Computations {
             *self = Self::new(live);
         }
         let state = &mut self.state;
-        if self.target != live.target() {
+        let player = live.entry_for_slot(&session.player_car_idx.to_string());
+        let driver = player.and_then(|entry| live.roster().get(&entry)?.driver);
+        let changed_car = self.player != player;
+        if changed_car || self.driver != driver {
             state.registry.reset_matching(|id| {
                 matches!(
                     id,
                     Coach | CornerSpeeds | LapDelta | TrackShape | ReferenceLap | SafetyRating
-                )
+                ) || (changed_car && matches!(id, Fuel | LapLog | PitStops))
             });
+            if changed_car {
+                state.references = Default::default();
+                self.retained.retain(|(id, _)| *id != ReferenceLap);
+            }
             state.pending_reference = Some(state.references.active().cloned());
-            self.target = live.target();
+            self.player = player;
+            self.driver = driver;
         }
         state.update_start_positions(session);
         for car in &session.cars {
@@ -240,24 +250,6 @@ impl Computations {
                     state.registry.forget_slot(slot);
                     state.start_positions.remove(&slot);
                     self.incident_step = None;
-                    if slot == session.player_car_idx {
-                        state.registry.reset_matching(|id| {
-                            matches!(
-                                id,
-                                Fuel | LapLog
-                                    | PitStops
-                                    | SafetyRating
-                                    | Coach
-                                    | CornerSpeeds
-                                    | LapDelta
-                                    | ReferenceLap
-                                    | TrackShape
-                            )
-                        });
-                        state.references = Default::default();
-                        state.pending_reference = Some(None);
-                        self.retained.retain(|(id, _)| *id != ReferenceLap);
-                    }
                 }
             }
         }
@@ -280,7 +272,7 @@ impl Computations {
         let step = frame
             .session
             .session_time
-            .filter(|time| time.is_finite())
+            .filter(|time| time.is_finite() && capabilities.contains(Capabilities::STANDINGS))
             .map(|time| (time * 10.).floor() as i64);
         let sample_incidents = step.is_some() && self.incident_step != step;
         self.incident_step = step;
@@ -317,18 +309,16 @@ impl Computations {
         state.registry.run_native(
             capabilities,
             &context,
-            |id| match id {
-                Proximity => requested.contains(id),
-                Incidents => sample_incidents,
-                _ => true,
-            },
+            |id| requested.contains(id),
+            sample_incidents,
             |id, output| {
                 if let ComputedOutput::ReferenceLap(lap) = &output {
                     recorded = Some(lap.clone());
                 }
                 if matches!(
                     output,
-                    ComputedOutput::Incidents(_)
+                    ComputedOutput::TrackRecording(_)
+                        | ComputedOutput::Incidents(_)
                         | ComputedOutput::ReferenceLap(_)
                         | ComputedOutput::TrackShape(_)
                         | ComputedOutput::PitLanePct { .. }

@@ -356,6 +356,9 @@ impl<'owner> Native<'owner> {
     pub fn parsed(&self) -> Option<&ParsedSession> {
         self.projection.parsed()
     }
+    pub fn capabilities(&self) -> mt_model::contract::capabilities::Capabilities {
+        self.source.capabilities()
+    }
     pub fn variables(&self) -> Vec<RawVarMeta> {
         self.source.raw_var_meta()
     }

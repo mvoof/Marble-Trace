@@ -220,7 +220,12 @@ impl Clock {
         Ok(())
     }
     pub fn tick(&mut self, live: &Live, frame: &SourceFrame) {
-        self.tick_session(live, frame, None);
+        self.tick_session(
+            live,
+            frame,
+            None,
+            mt_model::contract::capabilities::Capabilities::empty(),
+        );
     }
 
     pub fn tick_session(
@@ -228,6 +233,7 @@ impl Clock {
         live: &Live,
         frame: &SourceFrame,
         parsed: Option<&mt_source::ParsedSession>,
+        capabilities: mt_model::contract::capabilities::Capabilities,
     ) {
         let entry = live.roles().controlled;
         let target = live.target();
@@ -256,24 +262,22 @@ impl Clock {
             .fold(Products::default(), |union, screen| {
                 union.union(screen.demand.products)
             });
-        let computed = parsed
-            .filter(|_| target.is_some() && live.selected() == Some(Game::IRacing))
-            .and_then(|parsed| {
-                self.computations
-                    .get_or_insert_with(|| computations::Computations::new(live))
-                    .advance(
-                        live,
-                        frame,
-                        &parsed.snapshot,
-                        self.config.unwrap_or_default(),
-                        if due.publish {
-                            requested
-                        } else {
-                            Products::default()
-                        },
-                        mt_model::contract::capabilities::Capabilities::all(),
-                    )
-            });
+        let computed = parsed.filter(|_| target.is_some()).and_then(|parsed| {
+            self.computations
+                .get_or_insert_with(|| computations::Computations::new(live))
+                .advance(
+                    live,
+                    frame,
+                    &parsed.snapshot,
+                    self.config.unwrap_or_default(),
+                    if due.publish {
+                        requested
+                    } else {
+                        Products::default()
+                    },
+                    capabilities,
+                )
+        });
         if live.connection().is_none() {
             self.computations = None;
         }
