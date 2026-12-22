@@ -18,6 +18,7 @@ use mt_source::{PitCommander, SessionParser, SourceFrame, SourceReadResult, Tele
 pub struct IracingSource {
     #[cfg(feature = "dev")]
     capture: Option<Capture>,
+    pub(crate) context: crate::native::Context,
     connection: Box<IRsdkConnection>,
     last_session_version: i32,
     /// What this car declares. Read once — the sim fixes the variable list for
@@ -92,6 +93,7 @@ impl IracingSource {
                 Some(Self {
                     #[cfg(feature = "dev")]
                     capture: Capture::requested(),
+                    context: Default::default(),
                     connection: conn,
                     last_session_version: -1,
                     declared,
@@ -135,6 +137,7 @@ impl TelemetrySource for IracingSource {
 
         match read {
             ReadResult::Frame(raw_frame) => {
+                self.context = crate::native::Context::from_frame(&raw_frame, &self.declared);
                 let mut frame = SourceFrame::from_iracing(&raw_frame);
                 self.declared.mask_car_status(&mut frame.car_status);
                 self.declared.mask_radio(&mut frame.radio);
@@ -161,8 +164,6 @@ impl TelemetrySource for IracingSource {
             self.last_session_version, current_version
         );
 
-        self.last_session_version = current_version;
-
         let Some(raw_yaml) = self.connection.session_yaml() else {
             warn!("session_yaml() returned None (version {})", current_version);
 
@@ -171,6 +172,7 @@ impl TelemetrySource for IracingSource {
 
         debug!("Fetched session YAML ({} bytes)", raw_yaml.len());
 
+        self.last_session_version = current_version;
         Some(raw_yaml)
     }
 

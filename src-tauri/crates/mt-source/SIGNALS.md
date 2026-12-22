@@ -3,8 +3,49 @@
 The inventory below describes the Tauri reference at e255d6588. The four
 entry signals in the native catalogue exercise the source boundary. All other
 rows are migration inputs with unknown native support until mapped and tested.
-No game has been live-verified against this contract. The synthetic scenario
-checks mechanics only. No rounded bundle values enter this model.
+The [iRacing adapter](../mt-sim-iracing/src/native.rs) was exercised on Windows
+on 2026-12-22. No rounded bundle values enter this model.
+
+### Reproduce the iRacing check
+
+Join a session as a driver. From the workspace root, in a fresh PowerShell
+without MARBLE_TRACE_REPLAY, run the following. The test creates a new
+directory, records temporary pairs and removes them after each connection.
+
+```powershell
+$env:MARBLE_TRACE_OBSERVATIONS = Join-Path $env:TEMP ("mt-sdk-"+[guid]::NewGuid())
+cargo test -p mt-sim-iracing --features dev --test live_sdk -- --ignored --nocapture
+Remove-Item Env:MARBLE_TRACE_OBSERVATIONS
+cargo test -p mt-sim-iracing -p mt-source --features dev
+```
+
+The same running game yielded 121 + 121 paired frames at 60.15 and 60.07 Hz,
+337 declarations and 61 roster entries. The test drops and reopens the SDK
+handle. It checks SessionTime (s), SessionNum, Speed (m/s), RPM (rev/min),
+FuelLevel (L), Throttle (fraction despite the % label), CarIdxPosition (rank),
+CarIdxLapDistPct (fraction including the raw absent sentinel), OnPitRoad
+(boolean) and CarLeftRight (spotter enum). Both arrays had 72 slots.
+This measures received frames, not independent channel rates. These results
+apply to one configuration. Catalogue declarations remain unverified for
+arbitrary vehicles. Other fields below have mapping and fixture coverage only.
+
+| Data                                     | Source and verification                                                                                                                                                                                        |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| All tick groups below                    | [frame_map](../mt-sim-iracing/src/frame_map.rs) maps each SourceFrame member. Compare Native::variables with the SDK inventory and the adapted tape. DeclaredVars masks unavailable controls and radio.        |
+| Flags, classes, car logos                | [flags](../mt-sim-iracing/src/flags.rs), [car_classes](../mt-sim-iracing/src/car_classes.rs), [car_badges](../mt-sim-iracing/src/car_badges.rs) module tests. Keep model ID separate from class ID.            |
+| Session, results, roster, sectors, tyres | [session_parse](../mt-sim-iracing/src/session_parse.rs) on YAML version changes. Verify against parses_all_consumed_sections and native transition tests.                                                      |
+| Radio and weather                        | [radio](../mt-sim-iracing/src/radio.rs) and [weather](../mt-sim-iracing/src/weather.rs) parse session metadata and forecast. Transmission and measured conditions arrive on ticks. Run the module tests.       |
+| Pit orders and chat macros               | [pit_command](../mt-sim-iracing/src/pit_command.rs) maps 13 kinds and macro slots. Test SDK codes and empty orders offline. Native::dispatch requires a current driver target. No broadcasts during the probe. |
+| Disk logging                             | [app_ini](../mt-sim-iracing/src/app_ini.rs) tests only. Preserve the existing explicit offline opt-in for irsdkAutoLogDisk.                                                                                    |
+
+After source selection, retain Live and the same Instant across Native::connect
+calls. Read on the owner thread. Recheck the target before each command.
+NotReady suspends commands. Drop on Disconnected. Only a separate confirmed
+process exit warrants Presence::Closed. Session parsing here is synchronous.
+Measure it when integrating the processing loop. The live probe did not
+restart the game or exercise spectator, replay, driver swap or car changes.
+Those transitions use scripted frames in tests/native.rs. IsReplayPlaying
+indicates playback only. A paused replay alone cannot establish control.
 
 | Entry signal | Unit     | iRacing    | LMU                                                  | AC EVO                                |
 | ------------ | -------- | ---------- | ---------------------------------------------------- | ------------------------------------- |
@@ -38,9 +79,9 @@ seeks and session changes. Never reuse commands across owners. Observe process
 exit even if a game restarts quickly. Only the selected adapter reads frames.
 
 In iRacing CarEntry.car_idx is a temporary slot, car_id identifies a model,
-car_class_id a class. Team and driver names are labels. The legacy snapshot
-lacks stable driver and team keys. Confirm external IDs before storing them
-with Game. Keep track_id separate from track_config_name, sub_session_id
+car_class_id a class. Team and driver names are labels. The native parser keeps positive UserID and TeamID alongside the
+legacy snapshot as session-local keys. Confirm external IDs before storing
+them with Game. Keep track_id separate from track_config_name, sub_session_id
 separate from session_num. Preserve existing iRacing records unchanged.
 Resolve player_car_idx against the current roster. Do not infer the user,
 controlled car, camera subject or calculation reference from one another.

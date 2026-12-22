@@ -196,6 +196,10 @@ const CAR_STATUS_OPTIONAL_VARS: &[(&str, ClearCarStatusField)] = &[
 const RADIO_TRANSMIT_CAR_IDX_VAR: &str = "RadioTransmitCarIdx";
 
 impl DeclaredVars {
+    pub(crate) fn contains(&self, name: &str) -> bool {
+        self.0.contains(name)
+    }
+
     pub fn new(names: impl IntoIterator<Item = String>) -> Self {
         Self(names.into_iter().collect())
     }

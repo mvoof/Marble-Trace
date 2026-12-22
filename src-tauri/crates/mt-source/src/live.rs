@@ -133,6 +133,16 @@ impl Live {
         self.state = State::default();
     }
 
+    /// The SDK handle was discarded. Preserve selection until process exit
+    /// is confirmed, but never let a replacement handle inherit its state.
+    pub fn detach(&mut self, game: Game) {
+        if self.selected == Some(game) && self.connected {
+            self.ready = false;
+            self.connection += 1;
+            self.reset();
+        }
+    }
+
     pub fn connection(&self) -> Option<Connection> {
         self.connected.then_some(Connection(self.connection))
     }
@@ -168,6 +178,29 @@ impl Live {
     pub fn roster(&self) -> &HashMap<Entry, Occupant> {
         &self.state.roster
     }
+    /// Revoke queued actions when control moves without changing sessions.
+    pub fn revoke(&mut self, target: Target) -> Option<Target> {
+        if self.target() != Some(target) {
+            return None;
+        }
+        self.epoch += 1;
+        self.target()
+    }
+
+    pub fn retire(&mut self, target: Target, entry: Entry) -> bool {
+        if self.target() != Some(target) || self.state.roster.remove(&entry).is_none() {
+            return false;
+        }
+        self.state.slots.retain(|_, current| *current != entry);
+        self.state.data.remove(&entry);
+        for role in self.state.roles.entries_mut() {
+            if *role == Some(entry) {
+                *role = None;
+            }
+        }
+        true
+    }
+
     pub fn register(
         &mut self,
         target: Target,
