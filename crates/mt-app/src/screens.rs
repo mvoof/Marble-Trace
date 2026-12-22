@@ -1,11 +1,11 @@
 //! Layout state on the command owner. Only persistent choices enter the profile.
 use crate::profile::{
-    schema::{Layout, Monitor, Page, ProfileData, Widget},
+    schema::{Fields, Layout, Monitor, Page, ProfileData, Size, Template, Widget},
     Settings,
 };
 use serde::Deserialize;
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     io,
     time::{Duration, Instant},
 };
@@ -56,11 +56,26 @@ struct Press {
     start: Instant,
 }
 
+/// The widget manifest checks overrides and resolves content-dependent dimensions.
+pub type ResolveSettings = fn(&Widget, &mut Fields) -> Option<Size>;
+
 pub struct Screens {
+    resolvers: HashMap<String, ResolveSettings>,
     data: ProfileData,
     editor: Option<String>,
     target: Option<String>,
     presses: Vec<Press>,
+}
+
+impl Page {
+    fn blank(id: &str) -> Self {
+        Self {
+            id: id.into(),
+            name: String::new(),
+            hold_to_show: None,
+            extra: Default::default(),
+        }
+    }
 }
 
 impl Monitor {
@@ -86,19 +101,18 @@ impl Monitor {
     fn permanent(&self) -> &str {
         self.last_page_id
             .as_deref()
-            .or(self.start_page_id.as_deref())
             .filter(|page| self.has(page))
             .unwrap_or(&self.ordered()[0].id)
     }
     fn normalize(&mut self) {
         let pages = self.pages.get_or_insert_default();
         if pages.is_empty() {
-            pages.push(Page {
-                id: "first".into(),
-                name: String::new(),
-                hold_to_show: None,
-                extra: Default::default(),
-            })
+            pages.push(Page::blank("first"));
+        }
+        // Early v9 stored an initial page. It must not override later deletions.
+        let initial = self.start_page_id.take();
+        if self.last_page_id.is_none() {
+            self.last_page_id = initial.filter(|id| pages.iter().any(|page| page.id == *id));
         }
         for widget in &mut self.widgets {
             let requested = widget.page_id.as_deref().unwrap_or("first");
@@ -139,6 +153,7 @@ impl Screens {
             }
         }
         Ok(Self {
+            resolvers: HashMap::new(),
             editor: None,
             data,
             target: None,

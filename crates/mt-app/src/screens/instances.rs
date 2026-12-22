@@ -1,5 +1,5 @@
 use super::*;
-use crate::profile::schema::{Fields, Rect};
+use crate::profile::schema::Rect;
 
 const OFFSET: f64 = 24.;
 const CASCADE: f64 = 40.;
@@ -123,13 +123,42 @@ impl Screens {
         target.widgets.push(widget);
         Ok(())
     }
-    pub fn replace_settings(&mut self, id: &ScreenId, key: &str, settings: Fields) -> Result<()> {
-        self.screen_mut(id)?
+    /// Fill absent templates without replacing the user's saved overrides.
+    pub fn register_type(&mut self, kind: &str, shipped: Template, resolve: ResolveSettings) {
+        self.data
+            .widget_templates
+            .entry(kind.into())
+            .or_insert(shipped);
+        self.resolvers.insert(kind.into(), resolve);
+    }
+    pub fn reset_settings(&mut self, id: &ScreenId, key: &str) -> Result<()> {
+        self.replace_settings(id, key, Fields::new())
+    }
+    fn replace_settings(&mut self, id: &ScreenId, key: &str, mut settings: Fields) -> Result<()> {
+        let target = self.instance(id, key)?;
+        let size = self
+            .resolvers
+            .get(&target.r#type)
+            .and_then(|resolve| resolve(target, &mut settings));
+        if size.as_ref().is_some_and(|size| {
+            !size.width.is_finite()
+                || !size.height.is_finite()
+                || size.width <= 0.
+                || size.height <= 0.
+        }) {
+            return Err(Error::InvalidProfile);
+        }
+        let widget = self
+            .screen_mut(id)?
             .widgets
             .iter_mut()
             .find(|widget| widget.id == key)
-            .ok_or(Error::Missing)?
-            .settings = settings;
+            .ok_or(Error::Missing)?;
+        widget.settings = settings;
+        if let Some(size) = size {
+            widget.frame.width = size.width;
+            widget.frame.height = size.height;
+        }
         Ok(())
     }
     pub fn copy_settings(&mut self, id: &ScreenId, key: &str, source: &str) -> Result<()> {
@@ -240,10 +269,18 @@ impl Screens {
             }
             widget.clamp(&screen.bounds);
         }
+        let insert_after = existing
+            .filter(|source| source.enabled)
+            .map(|source| source.id.clone());
         let key = widget.id.clone();
         let widgets = &mut self.screen_mut(id)?.widgets;
         if let Some(entry) = widgets.iter_mut().find(|entry| entry.id == key) {
             *entry = widget
+        } else if let Some(index) = widgets
+            .iter()
+            .position(|entry| Some(&entry.id) == insert_after.as_ref())
+        {
+            widgets.insert(index + 1, widget);
         } else {
             widgets.push(widget)
         }

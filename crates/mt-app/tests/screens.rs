@@ -6,14 +6,26 @@ use serde_json::json;
 use std::time::{Duration, Instant};
 
 fn fixture() -> std::io::Result<Settings> {
-    let remote = json!({"name":"pad","kind":"remote","slug":"dash","background":"#123456",
- "bounds":{"x":2000,"y":0,"width":500,"height":300},
- "pages":[{"id":"first","name":""},{"id":"b","name":"B"},{"id":"c","name":"C"}],"widgets":[]});
-    Settings::checked(
-        json!({"app":{},"units":{"system":"metric"},"widgetTemplates":{"fuel":{"enabled":false,"size":{"width":120,"height":60},"settings":{"color":"red"}}},"activeLayoutId":"race","layouts":[
- {"id":"pit","name":"Pit","createdAt":1,"monitors":[remote]},
- {"id":"race","name":"Race","createdAt":2,"monitors":[{"name":"left","bounds":{"x":-500,"y":0,"width":500,"height":300},"widgets":[]},remote]}]}),
-    )
+    let remote = json!({
+        "name":"pad", "kind":"remote", "slug":"dash", "background":"#123456",
+        "bounds":{"x":2000,"y":0,"width":500,"height":300},
+        "pages":[{"id":"first","name":""},{"id":"b","name":"B"},{"id":"c","name":"C"}],
+        "widgets":[]
+    });
+    let display = json!({
+        "name":"left", "bounds":{"x":-500,"y":0,"width":500,"height":300}, "widgets":[]
+    });
+    Settings::checked(json!({
+        "app":{}, "units":{"system":"metric"},
+        "widgetTemplates":{"fuel":{
+            "enabled":false, "size":{"width":120,"height":60}, "settings":{"color":"red"}
+        }},
+        "activeLayoutId":"race",
+        "layouts":[
+            {"id":"pit","name":"Pit","createdAt":1,"monitors":[remote]},
+            {"id":"race","name":"Race","createdAt":2,"monitors":[display,remote]}
+        ]
+    }))
 }
 
 #[test]
@@ -105,13 +117,7 @@ fn copies_are_independent_and_groups_are_page_local() {
     assert_eq!(widgets[1].frame.x, 214.);
     assert_eq!(widgets[1].frame.y, 144.);
     assert_eq!(screens.ordinal(&pad, &copy), Some((2, 2)));
-    screens
-        .replace_settings(
-            &pad,
-            &copy,
-            serde_json::from_value(json!({"color":"blue"})).unwrap(),
-        )
-        .unwrap();
+    screens.reset_settings(&pad, &copy).unwrap();
     assert_eq!(
         screens.screen(&pad).unwrap().widgets[0].settings["color"],
         "red"
@@ -119,10 +125,7 @@ fn copies_are_independent_and_groups_are_page_local() {
     screens.transfer(&pad, &copy, &left, "first").unwrap();
     screens.disable(&left, "first", "fuel").unwrap();
     screens.copy_settings(&pad, &first, &copy).unwrap();
-    assert_eq!(
-        screens.screen(&pad).unwrap().widgets[0].settings["color"],
-        "blue"
-    );
+    assert!(screens.screen(&pad).unwrap().widgets[0].settings.is_empty());
     assert_eq!(screens.remove_copy(&left, &copy), Err(Error::Original));
     let other = screens.enable(&pad, "b", "fuel").unwrap();
     assert_eq!(other, "fuel-3");
@@ -132,7 +135,7 @@ fn copies_are_independent_and_groups_are_page_local() {
     assert_eq!(screens.enable(&pad, "first", "fuel").unwrap(), first);
     let widgets = &screens.screen(&pad).unwrap().widgets;
     assert_eq!(widgets.len(), 2);
-    assert_eq!(widgets[0].settings["color"], "blue");
+    assert!(widgets[0].settings.is_empty());
     assert_eq!(widgets[1].settings["color"], "red");
 }
 
@@ -165,4 +168,64 @@ fn clone_is_independent_and_address_falls_back_in_layout_order() {
         screens.visible(&ScreenId::new("race", "pad"), Instant::now()),
         Some("first")
     );
+}
+
+#[test]
+fn legacy_start_is_consumed_once_and_cannot_reappear_after_deletion() {
+    let mut value = fixture().unwrap().value().clone();
+    value["layouts"][1]["monitors"][1]["startPageId"] = json!("c");
+    let mut screens = Screens::load(&Settings::checked(value).unwrap()).unwrap();
+    let pad = ScreenId::new("race", "pad");
+    screens.select(&pad, "b").unwrap();
+    screens.delete_page(&pad, "b").unwrap();
+    assert_eq!(screens.visible(&pad, Instant::now()), Some("first"));
+}
+
+#[test]
+fn releasing_the_newest_hold_restores_the_older_one_and_unbinding_cancels_pending() {
+    let mut screens = Screens::load(&fixture().unwrap()).unwrap();
+    let pad = ScreenId::new("race", "pad");
+    let now = Instant::now();
+    screens.press(&pad, "b", "wheel", "one", now).unwrap();
+    screens.press(&pad, "c", "wheel", "two", now).unwrap();
+    assert_eq!(screens.visible(&pad, now + HOLD_DELAY), Some("c"));
+    screens.release("wheel", "two");
+    assert_eq!(screens.visible(&pad, now + HOLD_DELAY), Some("b"));
+    screens
+        .press(&pad, "c", "wheel", "two", now + HOLD_DELAY)
+        .unwrap();
+    screens.unbind("two");
+    assert_eq!(screens.visible(&pad, now + HOLD_DELAY * 2), Some("b"));
+    screens.activate("pit").unwrap();
+    screens.activate("race").unwrap();
+    assert_eq!(screens.visible(&pad, now + HOLD_DELAY * 2), Some("first"));
+}
+
+#[test]
+fn shipped_templates_fill_gaps_and_manifest_resolves_reset_geometry() {
+    use mt_app::profile::schema::Size;
+    let mut screens = Screens::load(&fixture().unwrap()).unwrap();
+    let pad = ScreenId::new("race", "pad");
+    let template = || {
+        serde_json::from_value(json!({
+            "size":{"width":90,"height":40}, "enabled":false, "settings":{}
+        }))
+    };
+    screens.register_type("fuel", template().unwrap(), |_, _| None);
+    screens.register_type("timer", template().unwrap(), |_, _| {
+        Some(Size {
+            width: 80.,
+            height: 40.,
+            extra: Default::default(),
+        })
+    });
+    let timer = screens.enable(&pad, "first", "timer").unwrap();
+    screens.enable(&pad, "first", "fuel").unwrap();
+    let copy = screens.add_widget(&pad, "first", "timer").unwrap();
+    let widgets = &screens.screen(&pad).unwrap().widgets;
+    assert_eq!(widgets[0].frame.width, 90.);
+    assert_eq!(widgets[1].id, copy);
+    assert_eq!(widgets[2].settings["color"], "red");
+    screens.reset_settings(&pad, &timer).unwrap();
+    assert_eq!(screens.screen(&pad).unwrap().widgets[0].frame.width, 80.);
 }

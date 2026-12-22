@@ -40,12 +40,7 @@ impl Screens {
         if page.is_empty() || screen.has(page) {
             return Err(Error::Duplicate);
         }
-        screen.pages.get_or_insert_default().push(Page {
-            id: page.into(),
-            name: String::new(),
-            hold_to_show: None,
-            extra: Default::default(),
-        });
+        screen.pages.get_or_insert_default().push(Page::blank(page));
         screen.last_page_id = Some(page.into());
         Ok(())
     }
@@ -105,9 +100,6 @@ impl Screens {
             .retain(|entry| entry.id != page);
         if screen.last_page_id.as_deref() == Some(page) {
             screen.last_page_id = None;
-        }
-        if screen.start_page_id.as_deref() == Some(page) {
-            screen.start_page_id = None;
         }
         self.cancel_page(id, page);
         Ok(())
