@@ -159,7 +159,9 @@ fn run(requests: Receiver<Request>, shutdown: Receiver<()>) -> Activity {
                     handle(request, &mut clock, Some(&mut source));
                 }
                 match read {
-                    SourceReadResult::Frame(frame) => clock.tick(source.live(), &frame),
+                    SourceReadResult::Frame(frame) => {
+                        clock.tick_session(source.live(), &frame, source.parsed())
+                    }
                     SourceReadResult::NotReady => clock.tick(source.live(), &empty),
                     SourceReadResult::Disconnected => {
                         clock.tick(source.live(), &empty);

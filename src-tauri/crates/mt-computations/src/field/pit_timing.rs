@@ -82,6 +82,12 @@ pub struct PitLaneLoss {
 }
 
 impl PitTimingTracker {
+    pub(super) fn forget_slot(&mut self, slot: i32) {
+        self.open.remove(&slot);
+        self.last.remove(&slot);
+        self.previous.remove(&slot);
+    }
+
     /// Fills the per-car pit fields and returns what the lane costs.
     pub fn apply(
         &mut self,

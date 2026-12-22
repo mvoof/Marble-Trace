@@ -18,9 +18,12 @@ use std::{collections::VecDeque, sync::Arc, time::Instant};
 use tokio::sync::watch;
 
 const HISTORY: usize = 30;
+mod computations;
+pub use computations::{Products, Results, Row, Snapshot, Table};
 
 #[derive(Default, Clone, Copy)]
 pub struct Demand {
+    pub products: Products,
     pub motion: bool,
     pub fuel: bool,
     pub trace: bool,
@@ -29,6 +32,7 @@ pub struct Demand {
 
 #[derive(Default, Debug, PartialEq)]
 pub struct View {
+    pub computed: Option<Snapshot>,
     pub target: Option<Target>,
     pub entry: Option<Entry>,
     pub speed: Option<MetresPerSecond>,
@@ -165,6 +169,7 @@ impl Subscriber {
 
 #[derive(Default)]
 pub struct Clock {
+    computations: Option<computations::Computations>,
     screens: Vec<Subscriber>,
     schedule: EmitScheduler,
     config: Option<TelemetryConfig>,
@@ -215,6 +220,15 @@ impl Clock {
         Ok(())
     }
     pub fn tick(&mut self, live: &Live, frame: &SourceFrame) {
+        self.tick_session(live, frame, None);
+    }
+
+    pub fn tick_session(
+        &mut self,
+        live: &Live,
+        frame: &SourceFrame,
+        parsed: Option<&mt_source::ParsedSession>,
+    ) {
         let entry = live.roles().controlled;
         let target = live.target();
         let context = (live.session(), entry, target);
@@ -236,6 +250,33 @@ impl Clock {
                 .as_ref()
                 .map_or(1, |config| SOURCE_TICK_HZ / config.overlay_update_hz),
         );
+        let requested = self
+            .screens
+            .iter()
+            .fold(Products::default(), |union, screen| {
+                union.union(screen.demand.products)
+            });
+        let computed = parsed
+            .filter(|_| target.is_some() && live.selected() == Some(Game::IRacing))
+            .and_then(|parsed| {
+                self.computations
+                    .get_or_insert_with(|| computations::Computations::new(live))
+                    .advance(
+                        live,
+                        frame,
+                        &parsed.snapshot,
+                        self.config.unwrap_or_default(),
+                        if due.publish {
+                            requested
+                        } else {
+                            Products::default()
+                        },
+                        mt_model::contract::capabilities::Capabilities::all(),
+                    )
+            });
+        if live.connection().is_none() {
+            self.computations = None;
+        }
         let active = target.and(entry);
         let gear = active.map(|_| frame.car_dynamics.gear);
         let shift = gear.filter(|current| self.gear.is_some_and(|last| last != *current));
@@ -256,6 +297,9 @@ impl Clock {
             }
             if due.publish {
                 let mut view = View {
+                    computed: computed
+                        .as_ref()
+                        .and_then(|snapshot| snapshot.select(demand.products, requested)),
                     entry,
                     target,
                     ..Default::default()

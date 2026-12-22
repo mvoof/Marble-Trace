@@ -249,3 +249,156 @@ fn shift_detector_tracks_the_driver_even_with_no_monitors() {
     assert_eq!(batch.view.gear, Some(4));
     assert!(batch.shifts.is_empty());
 }
+
+#[test]
+fn history_survives_without_subscribers_and_resets_on_rewind() {
+    use mt_computations::{ComputedOutput, ProcessorId::*};
+    use mt_telemetry::native::Products;
+    let (mut live, _) = driver().unwrap();
+    let mut clock = Clock::default();
+    let parsed = mt_source::ParsedSession {
+        snapshot: Default::default(),
+        weather_forecast: Vec::new(),
+    };
+    let mut frame = SourceFrame::default();
+    for lap in [0, 1, 1, 2] {
+        frame.lap_timing.lap = Some(lap);
+        frame.lap_timing.lap_last_lap_time = Some(if lap < 2 { -1. } else { 90. });
+        clock.tick_session(&live, &frame, Some(&parsed));
+    }
+    let mut screen = clock.subscribe(Demand {
+        products: Products::default().with(LapLog),
+        ..Default::default()
+    });
+    let mut radar = clock.subscribe(Demand {
+        products: Products::default().with(Proximity),
+        ..Default::default()
+    });
+    clock.tick_session(&live, &frame, Some(&parsed));
+    let batch = screen.take().unwrap();
+    let results = &batch.view.computed.as_ref().unwrap().0;
+    assert!(results.output(Proximity).is_none());
+    let Some(ComputedOutput::LapLog(log)) = results.output(LapLog) else {
+        panic!("missing history")
+    };
+    assert_eq!(log.history[0].lap_time, Some(90.));
+    let other = radar.take().unwrap();
+    let other = &other.view.computed.as_ref().unwrap().0;
+    assert!(other.output(Proximity).is_some());
+    assert!(other.output(LapLog).is_none());
+    live.new_session(live.target().unwrap()).unwrap();
+    clock.tick_session(&live, &frame, Some(&parsed));
+    let batch = screen.take().unwrap();
+    assert!(batch.reset);
+    let Some(ComputedOutput::LapLog(log)) = batch.view.computed.as_ref().unwrap().0.output(LapLog)
+    else {
+        panic!("missing history")
+    };
+    assert!(log.history.is_empty());
+}
+
+#[test]
+fn camera_switch_keeps_player_reference_and_team_identity() {
+    use mt_computations::{ComputedOutput, ProcessorId::*};
+    use mt_model::sim::session::CarEntry;
+    use mt_telemetry::native::Products;
+    let (mut live, player) = driver().unwrap();
+    let target = live.target().unwrap();
+    let rival = live
+        .register(target, "2", Occupant::default(), Continuity::New)
+        .unwrap();
+    let mut clock = Clock::default();
+    let mut parsed = mt_source::ParsedSession {
+        snapshot: Default::default(),
+        weather_forecast: Vec::new(),
+    };
+    parsed.snapshot.player_car_idx = 1;
+    parsed.snapshot.track_length_m = 4000.;
+    parsed.snapshot.cars = vec![
+        CarEntry {
+            car_idx: 1,
+            car_class_id: 10,
+            user_name: "First".into(),
+            ..Default::default()
+        },
+        CarEntry {
+            car_idx: 2,
+            car_class_id: 15,
+            ..Default::default()
+        },
+    ];
+    let mut frame = SourceFrame::default();
+    frame.car_idx.car_idx_position = vec![0, 1, 2];
+    frame.car_idx.car_idx_best_lap_time = vec![-1., 92., 89., 0.];
+    frame.car_idx.car_idx_lap_dist_pct = vec![-1., 0.999, 0.001];
+    let mut screen = clock.subscribe(Demand {
+        products: Products::default()
+            .with(DriverEntries)
+            .with(Relative)
+            .with(Proximity),
+        ..Default::default()
+    });
+    for (observed, name) in [(player, "First"), (rival, "Second")] {
+        parsed.snapshot.cars[0].user_name = name.into();
+        assert!(live.set_roles(
+            target,
+            Roles {
+                user_entry: Some(player),
+                observed: Some(observed),
+                ..Default::default()
+            }
+        ));
+        clock.tick_session(&live, &frame, Some(&parsed));
+        let batch = screen.take().unwrap();
+        let results = &batch.view.computed.as_ref().unwrap().0;
+        let table = results.field.as_ref().unwrap();
+        assert_eq!(table.classes, 2);
+        assert_eq!(table.best_lap_seconds, Some(89.));
+        let row = &table.rows[table.player.unwrap()];
+        assert_eq!(row.entry, Some(player));
+        assert_eq!(row.car.user_name, name);
+        assert_eq!(row.car.lic_string, "R 0.00");
+        let Some(ComputedOutput::Relative(relative)) = results.output(Relative) else {
+            panic!("missing relative")
+        };
+        assert_eq!(relative.player_car_idx, 1);
+        let Some(ComputedOutput::Proximity(radar)) = results.output(Proximity) else {
+            panic!("missing radar")
+        };
+        assert_eq!(radar.nearby_cars[0].car_idx, 2);
+    }
+}
+
+#[test]
+fn paused_simulation_does_not_confirm_a_stopped_car() {
+    use mt_computations::{ComputedOutput, ProcessorId::Incidents};
+    use mt_model::sim::enums::TrackSurface;
+    use mt_telemetry::native::Products;
+    let (live, _) = driver().unwrap();
+    let mut clock = Clock::default();
+    let mut parsed = mt_source::ParsedSession {
+        snapshot: Default::default(),
+        weather_forecast: Vec::new(),
+    };
+    parsed.snapshot.track_length_m = 4000.;
+    let mut frame = SourceFrame::default();
+    frame.car_idx.car_idx_lap_dist_pct = vec![0.4];
+    frame.car_idx.car_idx_track_surface = vec![TrackSurface::OnTrack];
+    let mut screen = clock.subscribe(Demand {
+        products: Products::default().with(Incidents),
+        ..Default::default()
+    });
+    for (time, expected) in std::iter::repeat_n((0., 0), 120)
+        .chain((1..=20).map(|step| (f64::from(step) / 10., usize::from(step >= 13))))
+    {
+        frame.session.session_time = Some(time);
+        clock.tick_session(&live, &frame, Some(&parsed));
+        let batch = screen.take().unwrap();
+        let Some(ComputedOutput::Incidents(incidents)) =
+            batch.view.computed.as_ref().unwrap().0.output(Incidents)
+        else {
+            panic!("missing incidents")
+        };
+        assert_eq!(incidents.incidents.len(), expected, "at {time}");
+    }
+}

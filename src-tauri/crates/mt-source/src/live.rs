@@ -178,6 +178,10 @@ impl Live {
     pub fn roster(&self) -> &HashMap<Entry, Occupant> {
         &self.state.roster
     }
+
+    pub fn entry_for_slot(&self, slot: &str) -> Option<Entry> {
+        self.state.slots.get(slot).copied()
+    }
     /// Revoke queued actions when control moves without changing sessions.
     pub fn revoke(&mut self, target: Target) -> Option<Target> {
         if self.target() != Some(target) {

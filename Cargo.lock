@@ -4792,6 +4792,7 @@ dependencies = [
 name = "mt-app"
 version = "0.0.0"
 dependencies = [
+ "mt-computations",
  "mt-model",
  "mt-sim-iracing",
  "mt-source",

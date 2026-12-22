@@ -6,7 +6,7 @@
 
 pub(crate) mod actions;
 mod pit_lane;
-mod processors;
+pub(crate) mod processors;
 mod publish;
 mod raw_frames;
 mod references;

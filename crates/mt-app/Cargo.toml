@@ -17,3 +17,7 @@ mt-model.workspace = true
 mt-source.workspace = true
 mt-telemetry.workspace = true
 mt-sim-iracing.workspace = true
+
+[dev-dependencies]
+mt-computations.workspace = true
+mt-source = { workspace = true, features = ["dev"] }

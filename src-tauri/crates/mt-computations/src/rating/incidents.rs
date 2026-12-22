@@ -273,6 +273,10 @@ pub fn compute(
 }
 
 impl Processor for IncidentsProcessor {
+    fn forget_slot(&mut self, slot: i32) {
+        self.cars.remove(&slot);
+    }
+
     fn id(&self) -> ProcessorId {
         ProcessorId::Incidents
     }
