@@ -40,9 +40,17 @@ pub enum Admission {
     Stopped,
 }
 
+/// Counts application-level waits, not OS scheduler context switches.
+#[derive(Debug, Default)]
+pub struct Activity {
+    pub requests: u64,
+    pub reads: u64,
+    pub retry_timeouts: u64,
+}
+
 pub struct Telemetry {
     sender: Option<SyncSender<Request>>,
-    thread: Option<JoinHandle<()>>,
+    thread: Option<JoinHandle<Activity>>,
     stop: SyncSender<()>,
 }
 
@@ -90,16 +98,16 @@ impl Telemetry {
     ) -> Result<oneshot::Receiver<Result<(), String>>, Admission> {
         self.submit(|send| Request::Order(target, command, send))
     }
-    pub fn shutdown(mut self) -> thread::Result<()> {
+    pub fn shutdown(mut self) -> thread::Result<Activity> {
         self.finish()
     }
-    fn finish(&mut self) -> thread::Result<()> {
+    fn finish(&mut self) -> thread::Result<Activity> {
         let _ = self.stop.try_send(());
         self.sender.take();
         if let Some(thread) = self.thread.take() {
-            thread.join()?;
+            return thread.join();
         }
-        Ok(())
+        Ok(Activity::default())
     }
 }
 impl Drop for Telemetry {
@@ -126,7 +134,8 @@ fn handle(request: Request, clock: &mut Clock, source: Option<&mut Native<'_>>) 
     }
 }
 
-fn run(requests: Receiver<Request>, shutdown: Receiver<()>) {
+fn run(requests: Receiver<Request>, shutdown: Receiver<()>) -> Activity {
+    let mut activity = Activity::default();
     let origin = Instant::now();
     let mut live = Live::default();
     let mut clock = Clock::default();
@@ -135,13 +144,18 @@ fn run(requests: Receiver<Request>, shutdown: Receiver<()>) {
         if let Some(mut source) = Native::connect(&mut live, origin) {
             loop {
                 if shutdown.try_recv().is_ok() {
-                    return;
+                    return activity;
                 }
+                activity.reads += 1;
                 let read = source.read_frame(READ_TIMEOUT_MS);
                 if shutdown.try_recv().is_ok() {
-                    return;
+                    return activity;
                 }
                 for request in requests.try_iter().take(CAPACITY) {
+                    if shutdown.try_recv().is_ok() {
+                        return activity;
+                    }
+                    activity.requests += 1;
                     handle(request, &mut clock, Some(&mut source));
                 }
                 match read {
@@ -157,13 +171,20 @@ fn run(requests: Receiver<Request>, shutdown: Receiver<()>) {
         let retry = Instant::now() + RETRY;
         while Instant::now() < retry {
             if shutdown.try_recv().is_ok() {
-                return;
+                return activity;
             }
             match requests.recv_timeout(retry.saturating_duration_since(Instant::now())) {
-                Ok(request) => handle(request, &mut clock, None),
-                Err(RecvTimeoutError::Disconnected) => return,
-                Err(RecvTimeoutError::Timeout) => break,
+                Ok(request) => {
+                    activity.requests += 1;
+                    handle(request, &mut clock, None)
+                }
+                Err(RecvTimeoutError::Disconnected) => return activity,
+                Err(RecvTimeoutError::Timeout) => {
+                    activity.retry_timeouts += 1;
+                    break;
+                }
             }
         }
     }
+    activity
 }

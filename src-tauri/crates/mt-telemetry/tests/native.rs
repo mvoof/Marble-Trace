@@ -7,7 +7,17 @@ use mt_source::{
     SourceFrame,
 };
 use mt_telemetry::native::{Clock, Demand};
-use std::time::Duration;
+use mt_telemetry::settings::TelemetrySettings;
+use std::{
+    future::Future,
+    pin::pin,
+    sync::{
+        atomic::{AtomicUsize, Ordering},
+        Arc,
+    },
+    task::{Context, Wake, Waker},
+    time::Duration,
+};
 
 #[test]
 fn two_monitors_retain_a_one_tick_peak_without_waking_the_static_view() {
@@ -109,7 +119,7 @@ fn lag_reports_gaps_and_resumes_at_the_latest_complete_result() {
     let (live, _) = driver().unwrap();
     let mut clock = Clock::default();
     clock
-        .configure(mt_telemetry::settings::TelemetrySettings {
+        .configure(TelemetrySettings {
             car_length_m: 4.,
             overlay_update_hz: 30,
             pit_warning_laps: 1.,
@@ -125,13 +135,13 @@ fn lag_reports_gaps_and_resumes_at_the_latest_complete_result() {
     };
     let mut slow = clock.subscribe(demand);
     let mut fast = clock.subscribe(demand);
-    let mut wakes = 0;
+    let mut reads = 0;
     for index in 0..6001 {
         frame.car_dynamics.gear = index % 2;
         clock.tick(&live, &frame);
         if let Some(batch) = fast.take() {
             assert_eq!(batch.missed_samples, 0);
-            wakes += 1;
+            reads += 1;
         }
     }
     let batch = slow.take().unwrap();
@@ -139,10 +149,10 @@ fn lag_reports_gaps_and_resumes_at_the_latest_complete_result() {
     assert_eq!((batch.samples.len(), batch.missed_samples), (30, 5971));
     assert_eq!((batch.shifts.len(), batch.missed_shifts), (30, 5970));
     assert_eq!(batch.view.gear, Some(0));
-    assert_eq!(wakes, 3001);
+    assert_eq!(reads, 3001);
     assert!(slow.take().is_none());
     println!(
-        "6001 ticks, {wakes} fast reads, 1 slow read, {} retained payload bytes per full window",
+        "6001 ticks, {reads} fast reads, 1 slow read, {} retained payload bytes per full window",
         clock.retained_bytes() / 2
     );
     clock.tick(&live, &frame);
@@ -177,15 +187,6 @@ fn non_finite_inputs_do_not_escape() {
 
 #[test]
 fn one_pending_wake_per_monitor_until_the_renderer_reads() {
-    use std::{
-        future::Future,
-        pin::pin,
-        sync::{
-            atomic::{AtomicUsize, Ordering},
-            Arc,
-        },
-        task::{Context, Wake, Waker},
-    };
     #[derive(Default)]
     struct Count(AtomicUsize);
     impl Wake for Count {
@@ -203,11 +204,48 @@ fn one_pending_wake_per_monitor_until_the_renderer_reads() {
     let count = Arc::new(Count::default());
     let waker = Waker::from(count.clone());
     let mut context = Context::from_waker(&waker);
+    let mut idle = clock.subscribe(Demand::default());
+    let idle_count = Arc::new(Count::default());
+    let idle_waker = Waker::from(idle_count.clone());
+    let mut idle_context = Context::from_waker(&idle_waker);
+    clock.tick(&live, &frame);
+    assert!(idle.take().is_some());
+    assert!(screen.take().is_some());
+    let mut unchanged = pin!(idle.next());
+    assert!(unchanged.as_mut().poll(&mut idle_context).is_pending());
     let mut waiting = pin!(screen.next());
     assert!(waiting.as_mut().poll(&mut context).is_pending());
     for _ in 0..6000 {
         clock.tick(&live, &frame);
     }
+    assert_eq!(idle_count.0.load(Ordering::Relaxed), 0);
     assert_eq!(count.0.load(Ordering::Relaxed), 1);
     assert!(waiting.as_mut().poll(&mut context).is_ready());
+}
+
+#[test]
+fn shift_detector_tracks_the_driver_even_with_no_monitors() {
+    let (live, _) = driver().unwrap();
+    let mut clock = Clock::default();
+    let mut frame = SourceFrame::default();
+    frame.car_dynamics.gear = 2;
+    clock.tick(&live, &frame);
+    let mut screen = clock.subscribe(Demand {
+        shifts: true,
+        ..Default::default()
+    });
+    frame.car_dynamics.gear = 3;
+    clock.tick(&live, &frame);
+    assert_eq!(screen.take().unwrap().shifts, [3]);
+    drop(screen);
+    frame.car_dynamics.gear = 4;
+    clock.tick(&live, &frame);
+    let mut screen = clock.subscribe(Demand {
+        shifts: true,
+        ..Default::default()
+    });
+    clock.tick(&live, &frame);
+    let batch = screen.take().unwrap();
+    assert_eq!(batch.view.gear, Some(4));
+    assert!(batch.shifts.is_empty());
 }

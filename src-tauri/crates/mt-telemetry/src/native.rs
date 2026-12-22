@@ -236,13 +236,12 @@ impl Clock {
                 .as_ref()
                 .map_or(1, |config| SOURCE_TICK_HZ / config.overlay_update_hz),
         );
-        let gear = target.and(entry).map(|_| frame.car_dynamics.gear);
+        let active = target.and(entry);
+        let gear = active.map(|_| frame.car_dynamics.gear);
         let shift = gear.filter(|current| self.gear.is_some_and(|last| last != *current));
         self.gear = gear;
-        let data = target.and(entry).and_then(|entry| live.data(entry));
-        let sample = if target.and(entry).is_some()
-            && self.screens.iter().any(|screen| screen.demand.trace)
-        {
+        let data = active.and_then(|entry| live.data(entry));
+        let sample = if active.is_some() && self.screens.iter().any(|screen| screen.demand.trace) {
             valid_input(frame)
         } else {
             None

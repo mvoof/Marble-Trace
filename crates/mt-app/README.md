@@ -53,7 +53,9 @@ acquisition. The proof scenes continue to use their fixtures until widget
 integration. Call shutdown before dropping the shared runtime.
 
 subscribe, configure and order use a bounded FIFO with an explicit admission
-error and one reply per accepted request. Await replies outside the SDK thread.
+error and a dedicated oneshot for each accepted request. Await replies outside
+the SDK thread. Shutdown stops admission and cancels outstanding work. Treat
+a closed oneshot (RecvError) as cancellation, never as confirmation of an order.
 Use the target from the current view for orders. Never retry a rejected order
 against a fresh target automatically. Replace a subscription when demand
 changes and drop it when the screen closes.
