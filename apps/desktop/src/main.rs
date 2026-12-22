@@ -1,5 +1,6 @@
 //! Windows composition prototype. Isolated profile by default.
 mod disc;
+mod hud;
 mod input_trace;
 mod meter;
 mod overlay;
@@ -37,19 +38,8 @@ impl Playback for Panel {
     }
 }
 
-async fn open<T: Playback>(
-    app: &mut AsyncApp,
-    index: Option<usize>,
-    view: T,
-    live: bool,
-) -> Result<gpui::WindowHandle<T>> {
-    let display = app
-        .update(|app| match index {
-            Some(index) => app.displays().get(index).cloned(),
-            None => app.primary_display(),
-        })
-        .context("Monitor unavailable")?;
-    let options = WindowOptions {
+fn popup(display: &dyn gpui::PlatformDisplay) -> WindowOptions {
+    WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(display.bounds())),
         display_id: Some(display.id()),
         kind: WindowKind::PopUp,
@@ -62,7 +52,22 @@ async fn open<T: Playback>(
         is_minimizable: false,
         window_background: WindowBackgroundAppearance::Transparent,
         ..Default::default()
-    };
+    }
+}
+
+async fn open<T: Playback>(
+    app: &mut AsyncApp,
+    index: Option<usize>,
+    view: T,
+    live: bool,
+) -> Result<gpui::WindowHandle<T>> {
+    let display = app
+        .update(|app| match index {
+            Some(index) => app.displays().get(index).cloned(),
+            None => app.primary_display(),
+        })
+        .context("Monitor unavailable")?;
+    let options = popup(display.as_ref());
     app.update(|app| standings::load_fonts(app))?;
     let timestamps = view.timestamps();
     let panel = app
@@ -122,7 +127,7 @@ async fn open<T: Playback>(
     Ok(panel)
 }
 
-const USAGE: &str = "Usage: mt-desktop [monitor-index [scene|settings|default|minimal-columns|with-all-columns|tauri|radar|track-map|input-trace|g-meter [live|frame [scale 0.5..2]]]]
+const USAGE: &str = "Usage: mt-desktop --hud (all displays) or mt-desktop [monitor-index [scene|settings|default|minimal-columns|with-all-columns|tauri|radar|track-map|input-trace|g-meter [live|frame [scale 0.5..2]]]]
 track-map [live|frame 0..10] [scale] (waiting, recording, default, sectors, pace car, outlined zones, dim, rotated, crossing x3)
 input-trace [live|frame] [scale] [sequence|Showcase|HeavyBraking|TrailBraking|OnlyGraphic|NoTrace|SteeringLeft|SteeringRight] [chart-width 80..1200]
 sequence frames 0..209, stills frame 0.
@@ -158,7 +163,9 @@ fn main() -> Result<ExitCode> {
         println!("{USAGE}");
         return Ok(ExitCode::SUCCESS);
     }
+    let all = first.as_deref() == Some("--hud");
     let monitor = first
+        .filter(|_| !all)
         .map(|value| value.parse())
         .transpose()
         .context(USAGE)?;
@@ -254,6 +261,12 @@ fn main() -> Result<ExitCode> {
     if let Err(error) = profile.settings() {
         eprintln!("Settings locked: {error}");
     }
+    let screens = all.then(|| {
+        profile
+            .settings()
+            .ok()
+            .and_then(|settings| mt_app::screens::Screens::load(settings).ok())
+    });
     let mut core = mt_app::Core::start(profile, mt_app::profile::Profile::close)?;
     let interrupt = core
         .spawn("Ctrl+C", async {
@@ -279,7 +292,9 @@ fn main() -> Result<ExitCode> {
         .detach();
         app.spawn(async move |app| {
             let launch = async {
-                if scene {
+                if let Some(screens) = screens {
+                    hud::run(app, screens).await
+                } else if scene {
                     let view = app.update(|app| scene::Scene::new(app, frame, reference))?;
                     open(app, monitor, view, live).await.map(drop)
                 } else if let Some(view) = map {

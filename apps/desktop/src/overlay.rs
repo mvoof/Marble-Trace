@@ -7,11 +7,15 @@ use windows::Win32::{
     UI::{HiDpi::GetDpiForWindow, WindowsAndMessaging::*},
 };
 
-pub fn show(window: &Window, monitor: u64) -> Result<()> {
+pub fn handle(window: &Window) -> Result<HWND> {
     let RawWindowHandle::Win32(handle) = HasWindowHandle::window_handle(window)?.as_raw() else {
         bail!("Expected a Win32 window");
     };
-    let hwnd = HWND(handle.hwnd.get() as _);
+    Ok(HWND(handle.hwnd.get() as _))
+}
+
+pub fn show(window: &Window, monitor: u64) -> Result<()> {
+    let hwnd = handle(window)?;
     // GPUI's Windows DisplayId contains the HMONITOR. Keep physical coordinates at mixed DPI.
     let mut info = MONITORINFO {
         cbSize: std::mem::size_of::<MONITORINFO>() as u32,

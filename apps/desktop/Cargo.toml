@@ -16,7 +16,7 @@ futures.workspace = true
 gpui.workspace = true
 gpui_platform.workspace = true
 raw-window-handle = { version = "0.6", features = ["std"] }
-windows = { workspace = true, features = ["Win32_UI_HiDpi"] }
+windows = { workspace = true, features = ["Win32_UI_HiDpi", "Win32_UI_Shell", "Win32_System_RemoteDesktop"] }
 serde.workspace = true
 serde_json.workspace = true
 resvg = { version = "0.45", default-features = false, features = ["text"] }
