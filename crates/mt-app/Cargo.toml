@@ -14,3 +14,6 @@ serde_json = { workspace = true, features = ["float_roundtrip"] }
 tempfile = "3"
 serde = { workspace = true, features = ["derive"] }
 mt-model.workspace = true
+mt-source.workspace = true
+mt-telemetry.workspace = true
+mt-sim-iracing.workspace = true

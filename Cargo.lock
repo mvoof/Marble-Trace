@@ -4793,6 +4793,9 @@ name = "mt-app"
 version = "0.0.0"
 dependencies = [
  "mt-model",
+ "mt-sim-iracing",
+ "mt-source",
+ "mt-telemetry",
  "serde",
  "serde_json",
  "tempfile",
@@ -4963,6 +4966,7 @@ dependencies = [
  "serde",
  "serde_json",
  "specta",
+ "tokio",
  "tracing",
 ]
 

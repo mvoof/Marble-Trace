@@ -1,0 +1,169 @@
+//! The SDK handle and the mutable projection never leave their owner thread.
+use mt_model::pit::pit_command::PitCommandRequest;
+use mt_sim_iracing::native::Native;
+use mt_source::{
+    live::{Live, Target},
+    SourceFrame, SourceReadResult,
+};
+use mt_telemetry::{
+    native::{Clock, Demand, Screen},
+    settings::{SettingsError, TelemetrySettings},
+};
+use std::{
+    io,
+    sync::mpsc::{sync_channel, Receiver, RecvTimeoutError, SyncSender, TrySendError},
+    thread::{self, JoinHandle},
+    time::{Duration, Instant},
+};
+use tokio::sync::oneshot;
+
+const CAPACITY: usize = 32;
+const RETRY: Duration = Duration::from_secs(1);
+const READ_TIMEOUT_MS: u32 = 100;
+
+enum Request {
+    Subscribe(Demand, oneshot::Sender<Screen>),
+    Configure(
+        TelemetrySettings,
+        oneshot::Sender<Result<(), SettingsError>>,
+    ),
+    Order(
+        Target,
+        PitCommandRequest,
+        oneshot::Sender<Result<(), String>>,
+    ),
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Admission {
+    Full,
+    Stopped,
+}
+
+pub struct Telemetry {
+    sender: Option<SyncSender<Request>>,
+    thread: Option<JoinHandle<()>>,
+    stop: SyncSender<()>,
+}
+
+impl Telemetry {
+    pub fn start() -> io::Result<Self> {
+        let (sender, requests) = sync_channel(CAPACITY);
+        let (stop, shutdown) = sync_channel(1);
+        let thread = thread::Builder::new()
+            .name("native-telemetry".into())
+            .spawn(move || run(requests, shutdown))?;
+        Ok(Self {
+            sender: Some(sender),
+            thread: Some(thread),
+            stop,
+        })
+    }
+    fn submit<Reply>(
+        &self,
+        request: impl FnOnce(oneshot::Sender<Reply>) -> Request,
+    ) -> Result<oneshot::Receiver<Reply>, Admission> {
+        let (send, reply) = oneshot::channel();
+        self.sender
+            .as_ref()
+            .ok_or(Admission::Stopped)?
+            .try_send(request(send))
+            .map_err(|error| match error {
+                TrySendError::Full(_) => Admission::Full,
+                TrySendError::Disconnected(_) => Admission::Stopped,
+            })?;
+        Ok(reply)
+    }
+    pub fn subscribe(&self, demand: Demand) -> Result<oneshot::Receiver<Screen>, Admission> {
+        self.submit(|send| Request::Subscribe(demand, send))
+    }
+    pub fn configure(
+        &self,
+        settings: TelemetrySettings,
+    ) -> Result<oneshot::Receiver<Result<(), SettingsError>>, Admission> {
+        self.submit(|send| Request::Configure(settings, send))
+    }
+    pub fn order(
+        &self,
+        target: Target,
+        command: PitCommandRequest,
+    ) -> Result<oneshot::Receiver<Result<(), String>>, Admission> {
+        self.submit(|send| Request::Order(target, command, send))
+    }
+    pub fn shutdown(mut self) -> thread::Result<()> {
+        self.finish()
+    }
+    fn finish(&mut self) -> thread::Result<()> {
+        let _ = self.stop.try_send(());
+        self.sender.take();
+        if let Some(thread) = self.thread.take() {
+            thread.join()?;
+        }
+        Ok(())
+    }
+}
+impl Drop for Telemetry {
+    fn drop(&mut self) {
+        let _ = self.finish();
+    }
+}
+
+fn handle(request: Request, clock: &mut Clock, source: Option<&mut Native<'_>>) {
+    match request {
+        Request::Subscribe(demand, reply) => {
+            let _ = reply.send(clock.subscribe(demand));
+        }
+        Request::Configure(settings, reply) => {
+            let _ = reply.send(clock.configure(settings));
+        }
+        Request::Order(target, command, reply) => {
+            let result = match source {
+                Some(source) => source.dispatch(target, |sim| sim.send_pit_order(&[command])),
+                None => Err("source unavailable".into()),
+            };
+            let _ = reply.send(result);
+        }
+    }
+}
+
+fn run(requests: Receiver<Request>, shutdown: Receiver<()>) {
+    let origin = Instant::now();
+    let mut live = Live::default();
+    let mut clock = Clock::default();
+    let empty = SourceFrame::default();
+    while shutdown.try_recv().is_err() {
+        if let Some(mut source) = Native::connect(&mut live, origin) {
+            loop {
+                if shutdown.try_recv().is_ok() {
+                    return;
+                }
+                let read = source.read_frame(READ_TIMEOUT_MS);
+                if shutdown.try_recv().is_ok() {
+                    return;
+                }
+                for request in requests.try_iter().take(CAPACITY) {
+                    handle(request, &mut clock, Some(&mut source));
+                }
+                match read {
+                    SourceReadResult::Frame(frame) => clock.tick(source.live(), &frame),
+                    SourceReadResult::NotReady => clock.tick(source.live(), &empty),
+                    SourceReadResult::Disconnected => {
+                        clock.tick(source.live(), &empty);
+                        break;
+                    }
+                }
+            }
+        }
+        let retry = Instant::now() + RETRY;
+        while Instant::now() < retry {
+            if shutdown.try_recv().is_ok() {
+                return;
+            }
+            match requests.recv_timeout(retry.saturating_duration_since(Instant::now())) {
+                Ok(request) => handle(request, &mut clock, None),
+                Err(RecvTimeoutError::Disconnected) => return,
+                Err(RecvTimeoutError::Timeout) => break,
+            }
+        }
+    }
+}

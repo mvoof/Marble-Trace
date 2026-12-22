@@ -44,3 +44,29 @@ before recovering corrupt data. Explicit reset writes an empty native profile
 so Tauri settings are not reimported. Both preserve the previous native file
 in a unique .bak. For rollback, close GPUI and launch Tauri with its original
 file. Changes made in GPUI do not flow back to Tauri.
+
+## Native telemetry
+
+Start one telemetry::Telemetry for the selected iRacing source. Its dedicated
+thread opens, reads and drops Native. A replay environment disables live
+acquisition. The proof scenes continue to use their fixtures until widget
+integration. Call shutdown before dropping the shared runtime.
+
+subscribe, configure and order use a bounded FIFO with an explicit admission
+error and one reply per accepted request. Await replies outside the SDK thread.
+Use the target from the current view for orders. Never retry a rejected order
+against a fresh target automatically. Replace a subscription when demand
+changes and drop it when the screen closes.
+
+mt-telemetry::native::Clock consumes the merged Live state and corresponding
+SourceFrame at every source tick. Without an explicit configuration it follows
+the source. Validated telemetry settings retain the existing publication
+divisor. Every window has one Screen. Await next or poll take, then render the
+owned batch. On reset discard old history. On a nonzero missed count mark a
+gap before appending that stream's retained tail. The snapshot is complete
+for the requested fields. A shift carries the new gear. Samples and shifts
+are ordered independently. The 30 item history covers half a second at 60 Hz.
+
+Run cargo test -p mt-telemetry --test native -- --nocapture for the two-screen
+stall, storage and wake measurements. Storage counts allocated queue elements,
+excluding snapshots, channel overhead and the renderer's copy.
