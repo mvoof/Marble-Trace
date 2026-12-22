@@ -127,7 +127,7 @@ async fn open<T: Playback>(
     Ok(panel)
 }
 
-const USAGE: &str = "Usage: mt-desktop --hud (all displays) or mt-desktop [monitor-index [scene|settings|default|minimal-columns|with-all-columns|tauri|radar|track-map|input-trace|g-meter [live|frame [scale 0.5..2]]]]
+const USAGE: &str = "Usage: mt-desktop --hud [--demo] (all displays) or mt-desktop [monitor-index [scene|settings|default|minimal-columns|with-all-columns|tauri|radar|track-map|input-trace|g-meter [live|frame [scale 0.5..2]]]]
 track-map [live|frame 0..10] [scale] (waiting, recording, default, sectors, pace car, outlined zones, dim, rotated, crossing x3)
 input-trace [live|frame] [scale] [sequence|Showcase|HeavyBraking|TrailBraking|OnlyGraphic|NoTrace|SteeringLeft|SteeringRight] [chart-width 80..1200]
 sequence frames 0..209, stills frame 0.
@@ -177,6 +177,7 @@ fn main() -> Result<ExitCode> {
         .transpose()
         .context(USAGE)?
         .unwrap_or(1.);
+    let hud_demo = all && scenario == "--demo";
     let live = playback == "live";
     let reference = scenario == "scene" && playback == "reference";
     let frame = if live || reference {
@@ -242,10 +243,10 @@ fn main() -> Result<ExitCode> {
         None
     };
     let radar = scenario == "radar";
-    let panel = if scene || map.is_some() || radar || meter.is_some() || trace.is_some() {
+    let panel = if all || scene || map.is_some() || radar || meter.is_some() || trace.is_some() {
         None
     } else {
-        Some(Panel::load(
+        Some(crate::standings::load(
             if scenario == "settings" {
                 "default"
             } else {
@@ -293,7 +294,7 @@ fn main() -> Result<ExitCode> {
         app.spawn(async move |app| {
             let launch = async {
                 if let Some(screens) = screens {
-                    hud::run(app, screens).await
+                    hud::run(app, screens, hud_demo).await
                 } else if scene {
                     let view = app.update(|app| scene::Scene::new(app, frame, reference))?;
                     open(app, monitor, view, live).await.map(drop)

@@ -34,7 +34,19 @@ fn native_core_and_web_stay_independent() {
             .any(|line| line.starts_with("tauri") || line.starts_with("marble-trace ")));
     }
     assert!(!core.lines().any(|line| line.starts_with("gpui")));
-    assert!(!web.lines().any(|line| line.starts_with("mt-app ")));
+    for native_only in [
+        "mt-app ",
+        "mt-widgets ",
+        "mt-widget-settings-ui ",
+        "mt-sim-iracing ",
+    ] {
+        assert!(
+            !web.lines().any(|line| line.starts_with(native_only)),
+            "{native_only}"
+        );
+    }
+    assert!(desktop.lines().any(|line| line.starts_with("mt-screen ")));
+    assert!(web.lines().any(|line| line.starts_with("mt-screen ")));
     assert!(desktop.lines().any(|line| line.starts_with("mt-app ")));
     for tree in [&desktop, &web] {
         let revisions: std::collections::HashSet<_> = tree

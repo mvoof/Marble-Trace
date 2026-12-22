@@ -10,6 +10,8 @@ crate-type = ["cdylib", "rlib"]
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 gpui.workspace = true
+mt-screen.workspace = true
+mt-presentation.workspace = true
 gpui_platform.workspace = true
 wasm-bindgen = "0.2"
 anyhow = "1"

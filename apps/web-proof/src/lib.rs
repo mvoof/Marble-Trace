@@ -9,8 +9,8 @@ use wasm_bindgen::prelude::*;
 mod disc;
 #[path = "../../desktop/src/proof_frame.rs"]
 mod proof_frame;
-#[path = "../../desktop/src/standings.rs"]
-mod standings;
+use mt_presentation::{Appearance, Content, Item};
+use mt_screen::standings;
 
 #[wasm_bindgen]
 pub fn launch(auto: bool, control: bool, json: &str) -> Result<(), JsError> {
@@ -65,7 +65,7 @@ struct Screen {
 
 struct Scene {
     scale: f32,
-    table: gpui::Entity<standings::Panel>,
+    table: Item,
     map: [Arc<gpui::RenderImage>; 2],
     radar: Arc<gpui::RenderImage>,
     meter: Arc<gpui::RenderImage>,
@@ -107,7 +107,21 @@ impl Render for Screen {
             };
             self.scene = Some(Scene {
                 scale,
-                table: context.new(|_| frame.table),
+                table: Item {
+                    id: "standings".into(),
+                    frame: mt_presentation::Frame {
+                        left: (1010. - frame.table.data.panel[2]) * scale / 2.,
+                        top: (500. - frame.table.data.panel[3]) * scale / 2.,
+                        width: frame.table.data.panel[2] * scale,
+                        height: frame.table.data.panel[3] * scale,
+                    },
+                    appearance: Appearance {
+                        opacity: 1.,
+                        background: None,
+                        border: None,
+                    },
+                    content: Content::Standings(Arc::new(frame.table.0)),
+                },
                 map: frame.map.map(|svg| raster(svg, 600., 600.)),
                 radar: raster(frame.radar, 180., 180.),
                 meter: raster(frame.meter, 240., 240.),
@@ -126,7 +140,7 @@ impl Render for Screen {
         );
         proof_frame::layout(
             scene.scale,
-            scene.table.clone(),
+            mt_screen::compose(std::slice::from_ref(&scene.table), context),
             map,
             img(scene.radar.clone()).size_full(),
             img(scene.meter.clone()).size_full(),

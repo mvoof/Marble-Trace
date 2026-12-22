@@ -207,7 +207,8 @@ impl Settings {
         if let Err(error) = self
             .hud
             .update(context, |panel, _, context| {
-                panel.configure(self.headers, &self.hidden, self.zoom)?;
+                let original = crate::standings::load("default", panel.frame, 1.)?;
+                panel.configure(original.0, self.headers, &self.hidden, self.zoom)?;
                 context.notify();
                 Ok::<_, anyhow::Error>(())
             })

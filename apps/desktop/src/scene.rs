@@ -34,7 +34,7 @@ impl Scene {
 
     pub fn scaled(app: &mut App, frame: u8, reference: bool, scale: f32) -> Result<Self> {
         let [table, radar, meter, trace, map] = samples(frame);
-        let table = Panel::load("default", table, scale)?;
+        let table = crate::standings::load("default", table, scale)?;
         let meter = Meter::new(if reference { "Idle" } else { "fading" }, meter, scale)
             .context("Missing corner samples")?;
         let trace = if reference {
@@ -92,7 +92,7 @@ fn update<T: Playback>(entity: &Entity<T>, previous: u8, next: u8, app: &mut App
 pub fn web_frame() -> Result<crate::proof_frame::Frame> {
     let [table, radar, meter, _, map] = samples(0);
     Ok(crate::proof_frame::Frame {
-        table: Panel::load("default", table, 1.)?,
+        table: crate::standings::load("default", table, 1.)?,
         radar: crate::radar::scene(radar, 180.),
         meter: Meter::new("Idle", meter, 1.)
             .context("Missing meter")?

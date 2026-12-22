@@ -21,13 +21,25 @@ const HISTORY: usize = 30;
 mod computations;
 pub use computations::{Products, Results, Row, Snapshot, Table};
 
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Demand {
     pub products: Products,
     pub motion: bool,
     pub fuel: bool,
     pub trace: bool,
     pub shifts: bool,
+}
+
+impl Demand {
+    pub fn union(self, other: Self) -> Self {
+        Self {
+            products: self.products.union(other.products),
+            motion: self.motion || other.motion,
+            fuel: self.fuel || other.fuel,
+            trace: self.trace || other.trace,
+            shifts: self.shifts || other.shifts,
+        }
+    }
 }
 
 #[derive(Default, Debug, PartialEq)]

@@ -4865,7 +4865,11 @@ dependencies = [
  "gpui_platform",
  "mt-app",
  "mt-design",
+ "mt-presentation",
+ "mt-screen",
+ "mt-telemetry",
  "mt-ui",
+ "mt-widgets",
  "raw-window-handle",
  "resvg 0.45.1",
  "serde",
@@ -4906,6 +4910,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "mt-presentation"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "mt-remote"
 version = "0.0.0"
 dependencies = [
@@ -4918,6 +4931,16 @@ dependencies = [
  "serde_json",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "mt-screen"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "gpui",
+ "mt-presentation",
+ "serde",
 ]
 
 [[package]]
@@ -5006,10 +5029,28 @@ dependencies = [
  "gpui",
  "gpui_platform",
  "gpui_platform_web",
+ "mt-presentation",
+ "mt-screen",
  "resvg 0.45.1",
  "serde",
  "serde_json",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "mt-widgets"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "inventory",
+ "mt-app",
+ "mt-computations",
+ "mt-design",
+ "mt-model",
+ "mt-presentation",
+ "mt-telemetry",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

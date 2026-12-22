@@ -167,6 +167,21 @@ impl Screens {
         value["activeLayoutId"] = serde_json::to_value(&self.data.active_layout_id)?;
         Settings::checked(value)
     }
+    pub fn hide_all_widgets(&self) -> bool {
+        self.data
+            .app
+            .get("hideAllWidgets")
+            .and_then(serde_json::Value::as_bool)
+            .unwrap_or(false)
+    }
+
+    pub fn language(&self) -> Option<&str> {
+        self.data
+            .app
+            .get("language")
+            .and_then(serde_json::Value::as_str)
+    }
+
     pub fn layouts(&self) -> &[Layout] {
         &self.data.layouts
     }

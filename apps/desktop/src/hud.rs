@@ -1,12 +1,23 @@
-use crate::{
-    overlay, popup,
-    standings::{self, Panel},
-};
+use crate::{overlay, popup, standings};
+#[cfg(test)]
+use anyhow::Context as _;
 use anyhow::{ensure, Result};
-use futures::{channel::mpsc, StreamExt};
+use futures::{channel::mpsc, FutureExt, StreamExt};
 use gpui::{prelude::*, AsyncApp, WindowHandle};
-use mt_app::screens::{ScreenId, Screens};
-use std::{cell::RefCell, collections::HashMap, time::Duration};
+use mt_app::{
+    screens::{Direction, ScreenId, Screens},
+    telemetry::Telemetry,
+};
+use mt_design::{Catalog, Language};
+use mt_presentation::{Content, Frame, Item};
+use mt_telemetry::native::{Batch, Demand, Screen, View};
+use mt_widgets::{Input, Registry};
+use std::{
+    cell::RefCell,
+    collections::HashMap,
+    sync::Arc,
+    time::{Duration, Instant},
+};
 use windows::Win32::{
     Foundation::{HWND, LPARAM, LRESULT, WPARAM},
     Graphics::Gdi::{GetMonitorInfoW, HMONITOR, MONITORINFOEXW},
@@ -91,6 +102,8 @@ enum Event {
     Restore,
     Input(Mode),
     Timeout(u64),
+    Page(Direction),
+    Hide,
     Quit,
 }
 thread_local! {
@@ -186,77 +199,134 @@ fn input(hwnd: HWND, mode: Mode) -> Result<()> {
     Ok(())
 }
 
-struct Hud {
-    panels: Vec<Item>,
-}
-struct Item {
-    view: gpui::Entity<Panel>,
-    frame: Option<[f32; 4]>,
-}
-fn frames(screens: Option<&Screens>, name: &str) -> Vec<Option<[f32; 4]>> {
-    let Some((screens, layout)) =
-        screens.and_then(|screens| screens.active().map(|layout| (screens, layout)))
-    else {
-        return vec![None];
-    };
-    let id = ScreenId::new(&layout.id, name);
-    if !screens.screen(&id).is_some_and(|monitor| !monitor.remote()) {
-        return Vec::new();
-    }
-    screens
-        .projection(&id, std::time::Instant::now())
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|widget| widget.r#type == "standings")
-        .map(|widget| {
-            let frame = &widget.frame;
-            Some([
-                frame.x as f32,
-                frame.y as f32,
-                frame.width as f32,
-                frame.height as f32,
-            ])
-        })
-        .collect()
-}
-impl Hud {
-    fn new(app: &mut gpui::App, screens: Option<&Screens>, name: &str) -> Result<Self> {
-        let mut panels = Vec::new();
-        for frame in frames(screens, name) {
-            let view = Panel::load("default", 0, 1.)?;
-            panels.push(Item {
-                view: app.new(|_| view),
-                frame,
-            });
-        }
-        Ok(Self { panels })
-    }
-}
+#[derive(Default)]
+struct Hud(Vec<Item>);
+
 impl Render for Hud {
-    fn render(&mut self, _: &mut gpui::Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
-        use gpui::{div, px};
-        div()
-            .relative()
-            .size_full()
-            .overflow_hidden()
-            .children(self.panels.iter().map(|item| {
-                let container = match item.frame {
-                    Some([left, top, width, height]) => div()
-                        .absolute()
-                        .left(px(left))
-                        .top(px(top))
-                        .w(px(width))
-                        .h(px(height))
-                        .overflow_hidden(),
-                    None => div().size_full(),
-                };
-                container.child(item.view.clone())
-            }))
+    fn render(
+        &mut self,
+        _: &mut gpui::Window,
+        context: &mut gpui::Context<Self>,
+    ) -> impl IntoElement {
+        mt_screen::compose(&self.0, context)
+    }
+}
+
+struct Composition {
+    screens: Option<Screens>,
+    registry: Registry,
+    hidden: bool,
+    catalog: Catalog,
+    preview: Content,
+    demo: bool,
+}
+
+impl Composition {
+    fn new(mut screens: Option<Screens>, demo: bool) -> Result<Self> {
+        let registry = Registry::built_in().map_err(|error| anyhow::anyhow!("{error:?}"))?;
+        let hidden = screens.as_ref().is_some_and(Screens::hide_all_widgets);
+        let language = screens.as_ref().and_then(Screens::language);
+        let catalog = Catalog::new(
+            Language::ALL
+                .iter()
+                .copied()
+                .find(|candidate| Some(candidate.tag()) == language)
+                .unwrap_or(Language::En),
+        );
+        if let Some(screens) = screens.as_mut() {
+            registry.register(screens);
+        }
+        let preview = Content::Standings(Arc::new(standings::load("default", 0, 1.)?.0));
+        let demo = demo || screens.as_ref().and_then(Screens::active).is_none();
+        Ok(Self {
+            screens,
+            registry,
+            hidden,
+            catalog,
+            preview,
+            demo,
+        })
+    }
+
+    fn screen(&self, name: &str) -> Option<(&Screens, ScreenId)> {
+        let screens = self.screens.as_ref()?;
+        let id = ScreenId::new(&screens.active()?.id, name);
+        screens.screen(&id).filter(|screen| !screen.remote())?;
+        Some((screens, id))
+    }
+
+    fn items(
+        &self,
+        name: &str,
+        now: Instant,
+        view: Option<&View>,
+        viewport: gpui::Size<gpui::Pixels>,
+    ) -> Vec<Item> {
+        if let Some((screens, id)) = self.screen(name) {
+            let input = if self.demo {
+                Input::Preview(&self.preview)
+            } else if let Some(view) = view {
+                Input::Live(view)
+            } else {
+                return Vec::new();
+            };
+            return self
+                .registry
+                .project(screens, &id, now, self.hidden)
+                .prepare(input, &self.catalog);
+        }
+        if self.hidden || self.screens.as_ref().and_then(Screens::active).is_some() {
+            return Vec::new();
+        }
+        let Content::Standings(data) = &self.preview;
+        let width = data.data.panel[2].min(f32::from(viewport.width));
+        let height = data.data.panel[3].min(f32::from(viewport.height));
+        let frame = Frame {
+            left: (f32::from(viewport.width) - width) / 2.,
+            top: (f32::from(viewport.height) - height) / 2.,
+            width,
+            height,
+        };
+        let mut settings = mt_app::profile::schema::Fields::new();
+        settings.insert("showCountryFlag".into(), true.into());
+        self.registry
+            .preview("standings", &settings, frame, &self.preview, &self.catalog)
+            .into_iter()
+            .collect()
+    }
+
+    fn demand(&self, names: impl Iterator<Item = impl AsRef<str>>, now: Instant) -> Demand {
+        names.filter_map(|name| self.screen(name.as_ref())).fold(
+            Demand::default(),
+            |union, (screens, id)| {
+                union.union(
+                    self.registry
+                        .project(screens, &id, now, self.hidden)
+                        .demand(),
+                )
+            },
+        )
+    }
+
+    fn cycle(
+        &mut self,
+        names: impl Iterator<Item = impl AsRef<str>>,
+        direction: Direction,
+        now: Instant,
+    ) {
+        let ids: Vec<_> = names
+            .filter_map(|name| self.screen(name.as_ref()).map(|(_, id)| id))
+            .collect();
+        if let Some(screens) = self.screens.as_mut() {
+            for id in ids {
+                let _ = screens.cycle(&id, direction, now);
+            }
+        }
     }
 }
 
 type Panels = HashMap<String, WindowHandle<Hud>>;
-async fn restore(app: &mut AsyncApp, screens: Option<&Screens>, panels: &mut Panels) -> Result<()> {
+async fn restore(app: &mut AsyncApp, panels: &mut Panels) -> Result<()> {
     let displays = app.update(|app| app.displays());
     ensure!(!displays.is_empty(), "No displays available");
     let mut attached = Vec::new();
@@ -267,9 +337,10 @@ async fn restore(app: &mut AsyncApp, screens: Option<&Screens>, panels: &mut Pan
         let panel = if let Some(panel) = existing {
             panel
         } else {
-            let view = app.update(|app| Hud::new(app, screens, &target.name))?;
-            app.open_window(popup(display.as_ref()), move |_, app| app.new(|_| view))
-                .await?
+            app.open_window(popup(display.as_ref()), |_, app| {
+                app.new(|_| Hud::default())
+            })
+            .await?
         };
         let result = panel
             .update(app, |_, window, _| {
@@ -298,19 +369,27 @@ async fn restore(app: &mut AsyncApp, screens: Option<&Screens>, panels: &mut Pan
     });
     Ok(())
 }
-pub async fn run(app: &mut AsyncApp, screens: Option<Screens>) -> Result<()> {
+pub async fn run(app: &mut AsyncApp, screens: Option<Screens>, demo: bool) -> Result<()> {
     app.update(|app| standings::load_fonts(app))?;
     let (sender, mut receiver) = mpsc::unbounded();
     EVENTS.with_borrow_mut(|events| *events = Some(sender.clone()));
     let mut panels = Panels::new();
-    restore(app, screens.as_ref(), &mut panels).await?;
-    println!("HUD commands: passive, interact, move, restore, q");
+    let mut composition = Composition::new(screens, demo)?;
+    let telemetry = (!composition.demo).then(Telemetry::start).transpose()?;
+    let mut subscription = None;
+    let mut demand = Demand::default();
+    let mut view = None;
+    restore(app, &mut panels).await?;
+    println!("HUD commands: passive, interact, move, restore, next, previous, hide, q");
     let console = sender.clone();
     std::thread::spawn(move || {
         for line in std::io::stdin().lines().map_while(Result::ok) {
-            let event = match line.trim() {
+            let event = match line.trim().trim_start_matches('\u{feff}') {
                 "q" => Event::Quit,
                 "restore" => Event::Restore,
+                "next" => Event::Page(Direction::Next),
+                "previous" => Event::Page(Direction::Previous),
+                "hide" => Event::Hide,
                 "passive" => Event::Input(Mode::Passive),
                 "interact" => Event::Input(Mode::Interact),
                 "move" => Event::Input(Mode::Move),
@@ -323,7 +402,48 @@ pub async fn run(app: &mut AsyncApp, screens: Option<Screens>) -> Result<()> {
     });
     let mut retry_task = None;
     let mut generation = 0;
-    while let Some(event) = receiver.next().await {
+    loop {
+        let now = Instant::now();
+        let requested = composition.demand(panels.keys(), now);
+        if demand != requested {
+            demand = requested;
+            view = None;
+            subscription = if let Some(telemetry) =
+                telemetry.as_ref().filter(|_| demand != Demand::default())
+            {
+                let reply = telemetry
+                    .subscribe(demand)
+                    .map_err(|error| anyhow::anyhow!("{error:?}"))?;
+                Some(reply.await?)
+            } else {
+                None
+            };
+        }
+        for (name, panel) in &panels {
+            let _ = panel.update(app, |hud, window, context| {
+                let items = composition.items(name, now, view.as_deref(), window.viewport_size());
+                if items != hud.0 {
+                    hud.0 = items;
+                    window.refresh();
+                    context.notify();
+                }
+            });
+        }
+        let event = futures::select! {
+            event = receiver.next().fuse() => {
+                let Some(event) = event else { break };
+                event
+            },
+            batch = next_batch(&mut subscription).fuse() => {
+                if let Some(batch) = batch {
+                    view = Some(batch.view);
+                } else {
+                    subscription = None;
+                    view = None;
+                }
+                continue;
+            },
+        };
         let mode = match event {
             Event::Quit => {
                 app.update(|app| app.quit());
@@ -333,6 +453,14 @@ pub async fn run(app: &mut AsyncApp, screens: Option<Screens>) -> Result<()> {
             Event::Timeout(_) => Mode::Passive,
             Event::Input(mode) => mode,
             Event::Restore => Mode::Passive,
+            Event::Page(direction) => {
+                composition.cycle(panels.keys(), direction, Instant::now());
+                continue;
+            }
+            Event::Hide => {
+                composition.hidden = !composition.hidden;
+                continue;
+            }
         };
         generation += 1;
         let mut missing = Vec::new();
@@ -353,7 +481,7 @@ pub async fn run(app: &mut AsyncApp, screens: Option<Screens>) -> Result<()> {
                 app.background_executor()
                     .timer(Duration::from_millis(150))
                     .await;
-                match restore(app, screens.as_ref(), &mut panels).await {
+                match restore(app, &mut panels).await {
                     Ok(()) => break,
                     Err(error) if attempt < 2 => eprintln!("Retrying HUD restore: {error}"),
                     Err(error) => {
@@ -381,6 +509,13 @@ pub async fn run(app: &mut AsyncApp, screens: Option<Screens>) -> Result<()> {
         }
     }
     Ok(())
+}
+
+async fn next_batch(subscription: &mut Option<Screen>) -> Option<Batch> {
+    match subscription {
+        Some(screen) => screen.next().await,
+        None => std::future::pending().await,
+    }
 }
 
 #[test]
@@ -412,10 +547,26 @@ fn reconnect_uses_local_frames_of_the_active_physical_page() -> Result<()> {
         ]}]
     }))?;
     let screens = Screens::load(&settings).map_err(|error| anyhow::anyhow!("{error:?}"))?;
-    let expected = vec![Some([24., 12., 500., 300.])];
-    assert_eq!(frames(Some(&screens), "DISPLAY2"), expected);
-    assert!(frames(Some(&screens), "DISPLAY1").is_empty());
-    assert!(frames(Some(&screens), "DISPLAY3").is_empty());
-    assert_eq!(frames(Some(&screens), "DISPLAY2"), expected);
+    let composition = Composition::new(Some(screens), false)?;
+    let now = Instant::now();
+    let viewport = gpui::size(gpui::px(1280.), gpui::px(720.));
+    let (active, id) = composition.screen("DISPLAY2").context("Missing screen")?;
+    let items = composition
+        .registry
+        .project(active, &id, now, false)
+        .prepare(Input::Preview(&composition.preview), &composition.catalog);
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0].id, "one");
+    assert_eq!((items[0].frame.left, items[0].frame.top), (24., 12.));
+    assert!((items[0].frame.width - 500.).abs() < 0.001);
+    assert!(composition
+        .items("DISPLAY1", now, None, viewport)
+        .is_empty());
+    assert!(composition
+        .items("DISPLAY3", now, None, viewport)
+        .is_empty());
+    assert!(composition
+        .items("DISPLAY2", now, None, viewport)
+        .is_empty());
     Ok(())
 }
