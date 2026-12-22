@@ -1,0 +1,168 @@
+use mt_app::{
+    profile::{Profile, Settings},
+    screens::*,
+};
+use serde_json::json;
+use std::time::{Duration, Instant};
+
+fn fixture() -> std::io::Result<Settings> {
+    let remote = json!({"name":"pad","kind":"remote","slug":"dash","background":"#123456",
+ "bounds":{"x":2000,"y":0,"width":500,"height":300},
+ "pages":[{"id":"first","name":""},{"id":"b","name":"B"},{"id":"c","name":"C"}],"widgets":[]});
+    Settings::checked(
+        json!({"app":{},"units":{"system":"metric"},"widgetTemplates":{"fuel":{"enabled":false,"size":{"width":120,"height":60},"settings":{"color":"red"}}},"activeLayoutId":"race","layouts":[
+ {"id":"pit","name":"Pit","createdAt":1,"monitors":[remote]},
+ {"id":"race","name":"Race","createdAt":2,"monitors":[{"name":"left","bounds":{"x":-500,"y":0,"width":500,"height":300},"widgets":[]},remote]}]}),
+    )
+}
+
+#[test]
+fn holds_are_temporary_and_cycle_from_the_visible_page() {
+    let mut screens = Screens::load(&fixture().unwrap()).unwrap();
+    let start = Instant::now();
+    let at = |ms| start + Duration::from_millis(ms);
+    let pad = ScreenId::new("race", "pad");
+    assert_eq!(screens.remote("dash"), Some(pad.clone()));
+    screens.edit("pit").unwrap();
+    screens.press(&pad, "b", "wheel", "one", start).unwrap();
+    screens.press(&pad, "c", "keys", "two", at(10)).unwrap();
+    assert_eq!(screens.visible(&pad, at(249)), Some("first"));
+    assert_eq!(screens.visible(&pad, at(250)), Some("b"));
+    assert_eq!(screens.visible(&pad, at(260)), Some("c"));
+    screens.cycle(&pad, Direction::Previous, at(260)).unwrap();
+    screens.release("wheel", "one");
+    assert_eq!(screens.visible(&pad, at(261)), Some("c"));
+    screens.disconnect("keys");
+    assert_eq!(screens.visible(&pad, at(262)), Some("b"));
+    screens
+        .press(&pad, "first", "keys", "three", at(270))
+        .unwrap();
+    screens.activate("pit").unwrap();
+    assert_eq!(screens.remote("dash"), Some(ScreenId::new("pit", "pad")));
+    screens.activate("race").unwrap();
+    assert_eq!(screens.editor(), Some("pit"));
+    assert_eq!(screens.visible(&pad, at(600)), Some("b"));
+}
+
+#[test]
+fn legacy_profile_preserves_ownership_on_reorder_and_deletion() {
+    let root = tempfile::tempdir().unwrap();
+    let mut legacy = fixture().unwrap().value().clone();
+    legacy["schemaVersion"] = json!(9);
+    let pad = &mut legacy["layouts"][1]["monitors"][1];
+    pad["startPageId"] = json!("c");
+    pad["widgets"] = json!([{"id":"fuel","type":"fuel","enabled":true,"frame":{"x":2,"y":0,"width":120,"height":60},"settings":{"unknown":[1,2]},"future":true}]);
+    let bytes = serde_json::to_vec(&json!({"settings":legacy})).unwrap();
+    let path = root.path().join("settings.json");
+    std::fs::write(&path, &bytes).unwrap();
+    let mut profile = Profile::open(root.path()).unwrap();
+    let mut screens = Screens::load(profile.settings().unwrap()).unwrap();
+    let pad = ScreenId::new("race", "pad");
+    let now = Instant::now();
+    assert_eq!(screens.visible(&pad, now), Some("c"));
+    assert_eq!(screens.paging_target().unwrap(), pad);
+    screens.move_page(&pad, "first", 1).unwrap();
+    screens.press(&pad, "first", "wheel", "one", now).unwrap();
+    screens.press(&pad, "b", "wheel", "two", now).unwrap();
+    screens.release("wheel", "two");
+    assert_eq!(
+        screens.projection(&pad, now + HOLD_DELAY).unwrap()[0].id,
+        "fuel"
+    );
+    screens.delete_page(&pad, "first").unwrap();
+    assert!(screens.screen(&pad).unwrap().widgets.is_empty());
+    assert_eq!(screens.visible(&pad, now + HOLD_DELAY), Some("c"));
+    screens.delete_page(&pad, "c").unwrap();
+    assert_eq!(screens.delete_page(&pad, "b"), Err(Error::LastPage));
+    assert_eq!(screens.paging_target(), Err(Error::NoPagingTarget));
+    screens.add_page(&pad, "new").unwrap();
+    screens.press(&pad, "b", "wheel", "one", now).unwrap();
+    profile
+        .update(screens.settings(profile.settings().unwrap()).unwrap())
+        .unwrap();
+    profile.close().unwrap();
+    let profile = Profile::open(root.path()).unwrap();
+    let restored = Screens::load(profile.settings().unwrap()).unwrap();
+    assert_eq!(restored.visible(&pad, now + HOLD_DELAY), Some("new"));
+    assert_eq!(
+        restored.screen(&pad).unwrap().extra["background"],
+        "#123456"
+    );
+    assert_eq!(std::fs::read(path).unwrap(), bytes);
+    profile.close().unwrap();
+}
+
+#[test]
+fn copies_are_independent_and_groups_are_page_local() {
+    let mut screens = Screens::load(&fixture().unwrap()).unwrap();
+    let pad = ScreenId::new("race", "pad");
+    let left = ScreenId::new("race", "left");
+    let first = screens.enable(&pad, "first", "fuel").unwrap();
+    assert_eq!(screens.enable(&pad, "first", "fuel").unwrap(), first);
+    let copy = screens.duplicate(&pad, &first).unwrap();
+    assert_eq!(copy, "fuel-2");
+    let widgets = &screens.screen(&pad).unwrap().widgets;
+    assert_eq!(widgets[1].frame.x, 214.);
+    assert_eq!(widgets[1].frame.y, 144.);
+    assert_eq!(screens.ordinal(&pad, &copy), Some((2, 2)));
+    screens
+        .replace_settings(
+            &pad,
+            &copy,
+            serde_json::from_value(json!({"color":"blue"})).unwrap(),
+        )
+        .unwrap();
+    assert_eq!(
+        screens.screen(&pad).unwrap().widgets[0].settings["color"],
+        "red"
+    );
+    screens.transfer(&pad, &copy, &left, "first").unwrap();
+    screens.disable(&left, "first", "fuel").unwrap();
+    screens.copy_settings(&pad, &first, &copy).unwrap();
+    assert_eq!(
+        screens.screen(&pad).unwrap().widgets[0].settings["color"],
+        "blue"
+    );
+    assert_eq!(screens.remove_copy(&left, &copy), Err(Error::Original));
+    let other = screens.enable(&pad, "b", "fuel").unwrap();
+    assert_eq!(other, "fuel-3");
+    let added = screens.add_widget(&pad, "first", "fuel").unwrap();
+    assert_eq!(screens.ordinal(&pad, &added), Some((2, 2)));
+    assert_eq!(screens.remove_type(&pad, "first", "fuel").unwrap(), 1);
+    assert_eq!(screens.enable(&pad, "first", "fuel").unwrap(), first);
+    let widgets = &screens.screen(&pad).unwrap().widgets;
+    assert_eq!(widgets.len(), 2);
+    assert_eq!(widgets[0].settings["color"], "blue");
+    assert_eq!(widgets[1].settings["color"], "red");
+}
+
+#[test]
+fn clone_is_independent_and_address_falls_back_in_layout_order() {
+    let mut value = fixture().unwrap().value().clone();
+    value["layouts"][1]["monitors"][1]["backgroundImage"] = json!("pad.png");
+    let mut screens = Screens::load(&Settings::checked(value).unwrap()).unwrap();
+    screens.edit("pit").unwrap();
+    let skipped = screens
+        .clone_layout("race", "copy", 400, |_, _| None)
+        .unwrap();
+    assert_eq!(skipped, ["pad"]);
+    assert_eq!(screens.active().unwrap().id, "race");
+    assert_eq!(screens.editor(), Some("pit"));
+    let pad = ScreenId::new("copy", "pad");
+    assert_eq!(screens.layout("copy").unwrap().name, "Race (Copy)");
+    assert!(!screens
+        .screen(&pad)
+        .unwrap()
+        .extra
+        .contains_key("backgroundImage"));
+    screens.select(&pad, "b").unwrap();
+    screens.activate("copy").unwrap();
+    assert_eq!(screens.remote("dash"), Some(pad.clone()));
+    screens.remove_screen(&pad).unwrap();
+    assert_eq!(screens.remote("dash"), Some(ScreenId::new("pit", "pad")));
+    screens.activate("race").unwrap();
+    assert_eq!(
+        screens.visible(&ScreenId::new("race", "pad"), Instant::now()),
+        Some("first")
+    );
+}

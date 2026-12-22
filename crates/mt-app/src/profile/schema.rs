@@ -1,5 +1,5 @@
 use super::*;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 pub type Fields = serde_json::Map<String, Value>;
 
@@ -36,50 +36,79 @@ pub struct Template {
     pub design: Option<Size>,
     pub settings: Fields,
 }
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize, Serialize)]
 pub struct Size {
     pub width: f64,
     pub height: f64,
+    #[serde(flatten)]
+    pub extra: Fields,
 }
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize, Serialize)]
 pub struct Rect {
     pub x: f64,
     pub y: f64,
     pub width: f64,
     pub height: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub z: Option<f64>,
+    #[serde(flatten)]
+    pub extra: Fields,
 }
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Layout {
     pub id: String,
     pub name: String,
-    pub created_at: f64,
+    pub created_at: serde_json::Number,
     pub monitors: Vec<Monitor>,
+    #[serde(flatten)]
+    pub extra: Fields,
 }
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Monitor {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub slug: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_page_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub start_page_id: Option<String>,
     pub name: String,
     pub bounds: Rect,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub pages: Option<Vec<Page>>,
     pub widgets: Vec<Widget>,
+    #[serde(flatten)]
+    pub extra: Fields,
 }
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Page {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hold_to_show: Option<bool>,
     pub id: String,
     pub name: String,
+    #[serde(flatten)]
+    pub extra: Fields,
 }
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Widget {
     pub id: String,
     pub r#type: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub page_id: Option<String>,
     pub enabled: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub hotkeys: Option<bool>,
     pub frame: Rect,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub design: Option<Size>,
     pub settings: Fields,
+    #[serde(flatten)]
+    pub extra: Fields,
 }
 
 #[derive(Clone, Debug)]

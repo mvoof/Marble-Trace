@@ -116,4 +116,5 @@ fn slow_screen_receives_the_latest_complete_frame() {
 #[cfg(test)]
 mod graph;
 pub mod profile;
+pub mod screens;
 pub mod telemetry;

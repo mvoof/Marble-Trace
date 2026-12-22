@@ -1,0 +1,306 @@
+//! Layout state on the command owner. Only persistent choices enter the profile.
+use crate::profile::{
+    schema::{Layout, Monitor, Page, ProfileData, Widget},
+    Settings,
+};
+use serde::Deserialize;
+use std::{
+    collections::HashSet,
+    io,
+    time::{Duration, Instant},
+};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScreenId {
+    pub layout: String,
+    pub name: String,
+}
+impl ScreenId {
+    pub fn new(layout: &str, name: &str) -> Self {
+        Self {
+            layout: layout.into(),
+            name: name.into(),
+        }
+    }
+}
+#[derive(Clone, Copy)]
+pub enum Direction {
+    Next,
+    Previous,
+}
+impl Direction {
+    fn step(self, index: usize, len: usize) -> usize {
+        match self {
+            Self::Next => (index + 1) % len,
+            Self::Previous => (index + len - 1) % len,
+        }
+    }
+}
+#[derive(Debug, PartialEq)]
+pub enum Error {
+    InvalidProfile,
+    Missing,
+    Duplicate,
+    Inactive,
+    LastPage,
+    NoPagingTarget,
+    Original,
+}
+type Result<T> = std::result::Result<T, Error>;
+pub const HOLD_DELAY: Duration = Duration::from_millis(250);
+struct Press {
+    screen: ScreenId,
+    page: String,
+    device: String,
+    binding: String,
+    start: Instant,
+}
+
+pub struct Screens {
+    data: ProfileData,
+    editor: Option<String>,
+    target: Option<String>,
+    presses: Vec<Press>,
+}
+
+impl Monitor {
+    pub fn remote(&self) -> bool {
+        self.kind.as_deref() == Some("remote")
+    }
+    pub fn paging_key(&self) -> Option<String> {
+        if self.remote() {
+            self.slug
+                .as_ref()
+                .filter(|slug| !slug.is_empty())
+                .map(|slug| format!("remote:{slug}"))
+        } else {
+            Some(format!("display:{}", self.name))
+        }
+    }
+    fn ordered(&self) -> &[Page] {
+        self.pages.as_deref().unwrap_or_default()
+    }
+    fn has(&self, page: &str) -> bool {
+        self.ordered().iter().any(|entry| entry.id == page)
+    }
+    fn permanent(&self) -> &str {
+        self.last_page_id
+            .as_deref()
+            .or(self.start_page_id.as_deref())
+            .filter(|page| self.has(page))
+            .unwrap_or(&self.ordered()[0].id)
+    }
+    fn normalize(&mut self) {
+        let pages = self.pages.get_or_insert_default();
+        if pages.is_empty() {
+            pages.push(Page {
+                id: "first".into(),
+                name: String::new(),
+                hold_to_show: None,
+                extra: Default::default(),
+            })
+        }
+        for widget in &mut self.widgets {
+            let requested = widget.page_id.as_deref().unwrap_or("first");
+            let page = pages
+                .iter()
+                .find(|page| page.id == requested)
+                .unwrap_or(&pages[0]);
+            widget.page_id = Some(page.id.clone());
+        }
+    }
+}
+
+fn unique<'a>(ids: impl Iterator<Item = &'a str>) -> Result<()> {
+    let mut seen = HashSet::new();
+    for id in ids {
+        if id.is_empty() || !seen.insert(id) {
+            return Err(Error::Duplicate);
+        }
+    }
+    Ok(())
+}
+impl Screens {
+    pub fn load(settings: &Settings) -> Result<Self> {
+        let mut data =
+            ProfileData::deserialize(settings.value()).map_err(|_| Error::InvalidProfile)?;
+        unique(data.layouts.iter().map(|layout| layout.id.as_str()))?;
+        for layout in &mut data.layouts {
+            unique(layout.monitors.iter().map(|screen| screen.name.as_str()))?;
+            unique(
+                layout
+                    .monitors
+                    .iter()
+                    .flat_map(|screen| screen.widgets.iter().map(|widget| widget.id.as_str())),
+            )?;
+            for screen in &mut layout.monitors {
+                screen.normalize();
+                unique(screen.ordered().iter().map(|page| page.id.as_str()))?;
+            }
+        }
+        Ok(Self {
+            editor: None,
+            data,
+            target: None,
+            presses: Vec::new(),
+        })
+    }
+    /// Merge into the latest profile so unrelated settings survive edits.
+    pub fn settings(&self, current: &Settings) -> io::Result<Settings> {
+        let mut value = current.value().clone();
+        value["layouts"] = serde_json::to_value(&self.data.layouts)?;
+        value["activeLayoutId"] = serde_json::to_value(&self.data.active_layout_id)?;
+        Settings::checked(value)
+    }
+    pub fn layouts(&self) -> &[Layout] {
+        &self.data.layouts
+    }
+    pub fn layout(&self, id: &str) -> Option<&Layout> {
+        self.layouts().iter().find(|layout| layout.id == id)
+    }
+    pub fn active(&self) -> Option<&Layout> {
+        self.layout(self.data.active_layout_id.as_deref()?)
+    }
+    pub fn editor(&self) -> Option<&str> {
+        self.editor.as_deref()
+    }
+    pub fn edit(&mut self, id: &str) -> Result<()> {
+        self.editor = Some(self.layout(id).ok_or(Error::Missing)?.id.clone());
+        Ok(())
+    }
+    pub fn close_editor(&mut self) {
+        self.editor = None
+    }
+    pub fn activate(&mut self, id: &str) -> Result<()> {
+        let layout = self.layout(id).ok_or(Error::Missing)?;
+        if self.data.active_layout_id.as_ref() != Some(&layout.id) {
+            self.data.active_layout_id = Some(id.into());
+            self.presses.clear();
+        }
+        Ok(())
+    }
+    pub fn screen(&self, id: &ScreenId) -> Option<&Monitor> {
+        self.layout(&id.layout)?
+            .monitors
+            .iter()
+            .find(|screen| screen.name == id.name)
+    }
+    fn screen_mut(&mut self, id: &ScreenId) -> Result<&mut Monitor> {
+        self.data
+            .layouts
+            .iter_mut()
+            .find(|layout| layout.id == id.layout)
+            .and_then(|layout| {
+                layout
+                    .monitors
+                    .iter_mut()
+                    .find(|screen| screen.name == id.name)
+            })
+            .ok_or(Error::Missing)
+    }
+    pub fn remote(&self, slug: &str) -> Option<ScreenId> {
+        self.active()
+            .into_iter()
+            .chain(self.layouts())
+            .find_map(|layout| {
+                layout
+                    .monitors
+                    .iter()
+                    .find(|screen| {
+                        screen.remote() && !slug.is_empty() && screen.slug.as_deref() == Some(slug)
+                    })
+                    .map(|screen| ScreenId::new(&layout.id, &screen.name))
+            })
+    }
+    pub fn visible(&self, id: &ScreenId, now: Instant) -> Option<&str> {
+        let screen = self.screen(id)?;
+        Some(
+            self.presses
+                .iter()
+                .rev()
+                .find(|press| {
+                    press.screen == *id && now.saturating_duration_since(press.start) >= HOLD_DELAY
+                })
+                .map_or_else(|| screen.permanent(), |press| press.page.as_str()),
+        )
+    }
+    pub fn projection(&self, id: &ScreenId, now: Instant) -> Option<Vec<&Widget>> {
+        let page = self.visible(id, now)?;
+        let mut widgets: Vec<_> = self
+            .screen(id)?
+            .widgets
+            .iter()
+            .filter(|widget| widget.enabled && widget.page_id.as_deref() == Some(page))
+            .collect();
+        widgets.sort_by(|left, right| {
+            left.frame
+                .z
+                .unwrap_or_default()
+                .total_cmp(&right.frame.z.unwrap_or_default())
+        });
+        Some(widgets)
+    }
+    pub fn press(
+        &mut self,
+        id: &ScreenId,
+        page: &str,
+        device: &str,
+        binding: &str,
+        start: Instant,
+    ) -> Result<()> {
+        if self.data.active_layout_id.as_ref() != Some(&id.layout) {
+            return Err(Error::Inactive);
+        }
+        if !self.screen(id).is_some_and(|screen| screen.has(page)) {
+            return Err(Error::Missing);
+        }
+        if !self
+            .presses
+            .iter()
+            .any(|press| press.device == device && press.binding == binding)
+        {
+            self.presses.push(Press {
+                screen: id.clone(),
+                page: page.into(),
+                device: device.into(),
+                binding: binding.into(),
+                start,
+            });
+        }
+        Ok(())
+    }
+    pub fn release(&mut self, device: &str, binding: &str) {
+        self.presses
+            .retain(|press| press.device != device || press.binding != binding)
+    }
+    pub fn disconnect(&mut self, device: &str) {
+        self.presses.retain(|press| press.device != device)
+    }
+    pub fn unbind(&mut self, binding: &str) {
+        self.presses.retain(|press| press.binding != binding)
+    }
+    pub fn select(&mut self, id: &ScreenId, page: &str) -> Result<()> {
+        let screen = self.screen_mut(id)?;
+        if !screen.has(page) {
+            return Err(Error::Missing);
+        }
+        screen.last_page_id = Some(page.into());
+        Ok(())
+    }
+    pub fn cycle(&mut self, id: &ScreenId, direction: Direction, now: Instant) -> Result<()> {
+        let current = self.visible(id, now).ok_or(Error::Missing)?;
+        let pages = self.screen(id).ok_or(Error::Missing)?.ordered();
+        let index = pages
+            .iter()
+            .position(|page| page.id == current)
+            .ok_or(Error::Missing)?;
+        let next = pages[direction.step(index, pages.len())].id.clone();
+        self.select(id, &next)
+    }
+}
+
+mod pages;
+
+mod instances;
+
+mod layouts;

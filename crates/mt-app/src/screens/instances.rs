@@ -1,0 +1,252 @@
+use super::*;
+use crate::profile::schema::{Fields, Rect};
+
+const OFFSET: f64 = 24.;
+const CASCADE: f64 = 40.;
+
+impl Widget {
+    fn matches(&self, page: &str, kind: &str) -> bool {
+        self.page_id.as_deref() == Some(page) && self.r#type == kind
+    }
+    fn clamp(&mut self, bounds: &Rect) {
+        self.frame.x = self
+            .frame
+            .x
+            .clamp(0., (bounds.width - self.frame.width).max(0.));
+        self.frame.y = self
+            .frame
+            .y
+            .clamp(0., (bounds.height - self.frame.height).max(0.));
+    }
+}
+impl Layout {
+    fn instances(&self) -> impl Iterator<Item = &Widget> {
+        self.monitors.iter().flat_map(|screen| &screen.widgets)
+    }
+    fn fresh(&self, kind: &str, copy: bool) -> String {
+        let taken: HashSet<_> = self.instances().map(|widget| widget.id.as_str()).collect();
+        if !copy && !taken.contains(kind) {
+            return kind.into();
+        }
+        let mut ordinal = 2;
+        loop {
+            let candidate = format!("{kind}-{ordinal}");
+            if !taken.contains(candidate.as_str()) {
+                return candidate;
+            }
+            ordinal += 1;
+        }
+    }
+    fn top(&self) -> f64 {
+        self.instances()
+            .filter_map(|widget| widget.frame.z)
+            .fold(0., f64::max)
+            + 1.
+    }
+    pub fn primary(&self, kind: &str) -> Option<&Widget> {
+        self.monitors
+            .iter()
+            .flat_map(|screen| screen.widgets.iter().map(move |widget| (screen, widget)))
+            .filter(|(_, widget)| widget.r#type == kind)
+            .min_by_key(|(screen, widget)| {
+                (
+                    !widget.enabled,
+                    widget.hotkeys == Some(false),
+                    screen.remote(),
+                )
+            })
+            .map(|(_, widget)| widget)
+    }
+}
+
+impl Screens {
+    fn instance(&self, id: &ScreenId, key: &str) -> Result<&Widget> {
+        self.screen(id)
+            .and_then(|screen| screen.widgets.iter().find(|widget| widget.id == key))
+            .ok_or(Error::Missing)
+    }
+    pub fn ordinal(&self, id: &ScreenId, key: &str) -> Option<(usize, usize)> {
+        let source = self.instance(id, key).ok()?;
+        let group: Vec<_> = self
+            .screen(id)?
+            .widgets
+            .iter()
+            .filter(|widget| widget.page_id == source.page_id && widget.r#type == source.r#type)
+            .collect();
+        Some((
+            group.iter().position(|widget| widget.id == key)? + 1,
+            group.len(),
+        ))
+    }
+    pub fn duplicate(&mut self, id: &ScreenId, key: &str) -> Result<String> {
+        let mut copy = self.instance(id, key)?.clone();
+        let layout = self.layout(&id.layout).ok_or(Error::Missing)?;
+        copy.id = layout.fresh(&copy.r#type, true);
+        copy.frame.z = Some(layout.top());
+        copy.frame.x += OFFSET;
+        copy.frame.y += OFFSET;
+        let screen = self.screen_mut(id)?;
+        copy.clamp(&screen.bounds);
+        let index = screen
+            .widgets
+            .iter()
+            .position(|widget| widget.id == key)
+            .ok_or(Error::Missing)?;
+        let result = copy.id.clone();
+        screen.widgets.insert(index + 1, copy);
+        Ok(result)
+    }
+    pub fn transfer(
+        &mut self,
+        from: &ScreenId,
+        key: &str,
+        to: &ScreenId,
+        page: &str,
+    ) -> Result<()> {
+        if from.layout != to.layout || !self.screen(to).is_some_and(|screen| screen.has(page)) {
+            return Err(Error::Missing);
+        }
+        let source = self.screen_mut(from)?;
+        let index = source
+            .widgets
+            .iter()
+            .position(|widget| widget.id == key)
+            .ok_or(Error::Missing)?;
+        if from == to {
+            source.widgets[index].page_id = Some(page.into());
+            return Ok(());
+        }
+        let mut widget = source.widgets.remove(index);
+        let target = self.screen_mut(to)?;
+        widget.page_id = Some(page.into());
+        widget.clamp(&target.bounds);
+        target.widgets.push(widget);
+        Ok(())
+    }
+    pub fn replace_settings(&mut self, id: &ScreenId, key: &str, settings: Fields) -> Result<()> {
+        self.screen_mut(id)?
+            .widgets
+            .iter_mut()
+            .find(|widget| widget.id == key)
+            .ok_or(Error::Missing)?
+            .settings = settings;
+        Ok(())
+    }
+    pub fn copy_settings(&mut self, id: &ScreenId, key: &str, source: &str) -> Result<()> {
+        let target = self.instance(id, key)?;
+        let other = self
+            .layout(&id.layout)
+            .ok_or(Error::Missing)?
+            .instances()
+            .find(|widget| widget.id == source && source != key && widget.r#type == target.r#type)
+            .ok_or(Error::Missing)?;
+        self.replace_settings(id, key, other.settings.clone())
+    }
+    pub fn remove_copy(&mut self, id: &ScreenId, key: &str) -> Result<()> {
+        if self.ordinal(id, key).ok_or(Error::Missing)?.0 == 1 {
+            return Err(Error::Original);
+        }
+        self.screen_mut(id)?
+            .widgets
+            .retain(|widget| widget.id != key);
+        Ok(())
+    }
+    pub fn remove_type(&mut self, id: &ScreenId, page: &str, kind: &str) -> Result<usize> {
+        let widgets = &mut self.screen_mut(id)?.widgets;
+        let before = widgets.len();
+        let mut first = true;
+        widgets.retain_mut(|widget| {
+            if !widget.matches(page, kind) {
+                return true;
+            }
+            widget.enabled = false;
+            std::mem::take(&mut first)
+        });
+        Ok(before - widgets.len())
+    }
+    pub fn disable(&mut self, id: &ScreenId, page: &str, kind: &str) -> Result<()> {
+        for widget in &mut self.screen_mut(id)?.widgets {
+            if widget.matches(page, kind) {
+                widget.enabled = false
+            }
+        }
+        Ok(())
+    }
+    pub fn enable(&mut self, id: &ScreenId, page: &str, kind: &str) -> Result<String> {
+        self.place(id, page, kind, false)
+    }
+    pub fn add_widget(&mut self, id: &ScreenId, page: &str, kind: &str) -> Result<String> {
+        self.place(id, page, kind, true)
+    }
+    fn place(&mut self, id: &ScreenId, page: &str, kind: &str, center: bool) -> Result<String> {
+        let screen = self
+            .screen(id)
+            .filter(|screen| screen.has(page))
+            .ok_or(Error::Missing)?;
+        let existing = screen
+            .widgets
+            .iter()
+            .filter(|widget| widget.matches(page, kind))
+            .min_by_key(|widget| !widget.enabled);
+        let layout = self.layout(&id.layout).ok_or(Error::Missing)?;
+        let mut widget = if let Some(source) = existing {
+            if source.enabled && !center {
+                return Ok(source.id.clone());
+            }
+            let mut widget = source.clone();
+            if source.enabled {
+                widget.id = layout.fresh(kind, true);
+            }
+            widget
+        } else {
+            let template = self.data.widget_templates.get(kind).ok_or(Error::Missing)?;
+            Widget {
+                id: layout.fresh(kind, false),
+                r#type: kind.into(),
+                page_id: Some(page.into()),
+                enabled: true,
+                hotkeys: None,
+                settings: template.settings.clone(),
+                design: template.design.clone(),
+                extra: Fields::new(),
+                frame: Rect {
+                    x: 0.,
+                    y: 0.,
+                    width: template.size.width,
+                    height: template.size.height,
+                    z: None,
+                    extra: Fields::new(),
+                },
+            }
+        };
+        widget.enabled = true;
+        if center || existing.is_none() {
+            widget.frame.z = Some(layout.top());
+            widget.frame.x = ((screen.bounds.width - widget.frame.width) / 2.).round();
+            widget.frame.y = ((screen.bounds.height - widget.frame.height) / 2.).round();
+            if !center {
+                for _ in 0..screen.widgets.len() {
+                    if !screen.widgets.iter().any(|other| {
+                        other.enabled
+                            && other.page_id == widget.page_id
+                            && (other.frame.x - widget.frame.x).abs() < CASCADE
+                            && (other.frame.y - widget.frame.y).abs() < CASCADE
+                    }) {
+                        break;
+                    }
+                    widget.frame.x += CASCADE;
+                    widget.frame.y += CASCADE;
+                }
+            }
+            widget.clamp(&screen.bounds);
+        }
+        let key = widget.id.clone();
+        let widgets = &mut self.screen_mut(id)?.widgets;
+        if let Some(entry) = widgets.iter_mut().find(|entry| entry.id == key) {
+            *entry = widget
+        } else {
+            widgets.push(widget)
+        }
+        Ok(key)
+    }
+}

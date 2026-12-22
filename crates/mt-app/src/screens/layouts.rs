@@ -1,0 +1,48 @@
+use super::*;
+
+impl Screens {
+    /// Background storage is supplied by the owner. Return screens whose images were skipped.
+    pub fn clone_layout(
+        &mut self,
+        source: &str,
+        id: &str,
+        created_at: u64,
+        mut copy_image: impl FnMut(&str, &str) -> Option<String>,
+    ) -> Result<Vec<String>> {
+        if id.is_empty() || self.layout(id).is_some() {
+            return Err(Error::Duplicate);
+        }
+        let mut layout = self.layout(source).ok_or(Error::Missing)?.clone();
+        layout.id = id.into();
+        layout.created_at = created_at.into();
+        layout.name.push_str(" (Copy)");
+        let mut skipped = Vec::new();
+        for screen in &mut layout.monitors {
+            if let Some(image) = screen.extra.remove("backgroundImage") {
+                if let Some(path) = image.as_str().and_then(|path| copy_image(path, id)) {
+                    screen.extra.insert("backgroundImage".into(), path.into());
+                } else {
+                    skipped.push(screen.name.clone())
+                }
+            }
+        }
+        self.data.layouts.push(layout);
+        Ok(skipped)
+    }
+    pub fn remove_screen(&mut self, id: &ScreenId) -> Result<()> {
+        let layout = self
+            .data
+            .layouts
+            .iter_mut()
+            .find(|layout| layout.id == id.layout)
+            .ok_or(Error::Missing)?;
+        let index = layout
+            .monitors
+            .iter()
+            .position(|screen| screen.name == id.name)
+            .ok_or(Error::Missing)?;
+        layout.monitors.remove(index);
+        self.presses.retain(|press| press.screen != *id);
+        Ok(())
+    }
+}
