@@ -1,4 +1,5 @@
 use gpui::{prelude::*, *};
+pub use gpui_base::ElementExt;
 use mt_design::theme::*;
 pub mod color;
 pub mod input;

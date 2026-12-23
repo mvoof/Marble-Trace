@@ -60,7 +60,7 @@ impl Render for Tooltip {
     }
 }
 
-pub(super) fn chrome_button(id: impl Into<ElementId>, title: String) -> Stateful<Div> {
+pub(crate) fn chrome_button(id: impl Into<ElementId>, title: String) -> Stateful<Div> {
     let title: SharedString = title.into();
     div()
         .id(id)

@@ -1,6 +1,7 @@
 //! Preferences shared by the native settings window and HUD.
 pub use crate::profile::schema::System as UnitSystem;
 use crate::profile::{schema::Fields, Profile, Settings};
+use mt_model::app::hotkeys::InteractHotkeyMode;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::io;
@@ -120,6 +121,8 @@ pub struct ShellPreferences {
     pub header_animation_mode: HeaderAnimationMode,
     pub holiday_options: HolidayOptions,
     pub hud: HudPreferences,
+    pub interact_behavior: InteractHotkeyMode,
+    pub interact_seconds: u32,
 }
 
 impl Default for ShellPreferences {
@@ -132,6 +135,8 @@ impl Default for ShellPreferences {
             header_animation_mode: HeaderAnimationMode::Auto,
             holiday_options: HolidayOptions::default(),
             hud: HudPreferences::default(),
+            interact_behavior: InteractHotkeyMode::Toggle,
+            interact_seconds: 15,
         }
     }
 }
@@ -180,6 +185,8 @@ impl ShellPreferences {
                 edges_only: read_field(holiday, "edgesOnly", default.holiday_options.edges_only),
                 snow: read_field(holiday, "snow", default.holiday_options.snow),
             },
+            interact_behavior: read_field(app, "interactHotkeyMode", default.interact_behavior),
+            interact_seconds: read_field(app, "interactAutoOffSeconds", default.interact_seconds),
             hud: HudPreferences {
                 hide_all_widgets: read_field(app, "hideAllWidgets", default.hud.hide_all_widgets),
                 hide_widgets_when_game_closed: read_field(
@@ -240,6 +247,19 @@ impl ShellPreferences {
             "hideWidgetsWhenGameClosed",
             previous.hud.hide_widgets_when_game_closed,
             self.hud.hide_widgets_when_game_closed,
+        );
+
+        write_change(
+            app,
+            "interactHotkeyMode",
+            previous.interact_behavior,
+            self.interact_behavior,
+        );
+        write_change(
+            app,
+            "interactAutoOffSeconds",
+            previous.interact_seconds,
+            self.interact_seconds,
         );
 
         if previous.holiday_options != self.holiday_options {

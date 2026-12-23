@@ -894,3 +894,371 @@ fn the_rule_picker_merges_live_models_and_keeps_retired_cars_out_of_new_rules() 
         .unwrap();
     assert_eq!(screens.active().unwrap().name, "Renamed on screen");
 }
+
+#[test]
+fn overlay_gesture_stays_with_held_page_and_stale_movement_is_rejected() {
+    let mut screens = Screens::load(&fixture().unwrap()).unwrap();
+    let screen = ScreenId::new("race", "left");
+    let original_page = screens.editor_page(&screen).unwrap().to_owned();
+    screens.add_page(&screen, "other").unwrap();
+    let widget = screens.add_widget(&screen, "other", "fuel").unwrap();
+    screens.select(&screen, &original_page).unwrap();
+    let now = Instant::now();
+    screens
+        .press(&screen, "other", "wheel", "page", now)
+        .unwrap();
+    let target = InstanceId {
+        screen: screen.clone(),
+        page: "other".into(),
+        widget,
+    };
+    let frame = Geometry {
+        origin: Position { x: 24., y: 30. },
+        width: 120.,
+        height: 60.,
+    };
+    let time = now + HOLD_DELAY;
+    let token = screens
+        .begin_geometry_at(GestureSource::Overlay, target, time)
+        .unwrap();
+    screens.update_geometry_at(token, frame, time).unwrap();
+    screens.release("wheel", "page");
+    assert_eq!(
+        screens.update_geometry_at(
+            token,
+            Geometry {
+                origin: Position::default(),
+                ..frame
+            },
+            time
+        ),
+        Err(Error::Inactive),
+    );
+    screens.select(&screen, "other").unwrap();
+    assert_eq!(screens.projection(&screen, time).unwrap()[0].frame.x, 24.);
+}
+
+#[test]
+fn resize_rules_expose_only_the_handles_the_widget_can_use() {
+    let edge_pairs = |kind: &str| {
+        let axis = |edge| match edge {
+            Edge::Start => -1,
+            Edge::Fixed => 0,
+            Edge::End => 1,
+        };
+        ResizeRule::for_widget(kind)
+            .handles()
+            .map(|handle| (axis(handle.horizontal), axis(handle.vertical)))
+            .collect::<Vec<_>>()
+    };
+    let corners = [(-1, -1), (1, -1), (-1, 1), (1, 1)];
+    for kind in ["crew-radio", "radio", "incident-tracker"] {
+        assert_eq!(edge_pairs(kind), corners, "{kind}");
+    }
+    for kind in [
+        "coach",
+        "battery",
+        "flat-flags",
+        "engine-panel",
+        "fuel",
+        "timer",
+        "pit-service",
+        "wheel-to-wheel",
+        "sector-matrix",
+        "weather",
+    ] {
+        assert_eq!(edge_pairs(kind), [(-1, 0), (1, 0)], "{kind}");
+    }
+    let sides_and_corners = [(-1, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (1, 1)];
+    for kind in [
+        "g-meter",
+        "proximity-radar",
+        "race-dash",
+        "input-trace",
+        "invisible-dash",
+    ] {
+        assert_eq!(edge_pairs(kind), sides_and_corners, "{kind}");
+    }
+    assert_eq!(
+        edge_pairs("standings"),
+        [
+            (-1, -1),
+            (0, -1),
+            (1, -1),
+            (-1, 0),
+            (1, 0),
+            (-1, 1),
+            (0, 1),
+            (1, 1)
+        ],
+    );
+}
+
+#[test]
+fn editor_outline_uses_intrinsic_size_only_for_the_axes_the_widget_sizes_itself() {
+    let stored = Geometry {
+        origin: Position { x: 10., y: 20. },
+        width: 900.,
+        height: 580.,
+    };
+    let drawn = Geometry {
+        origin: Position::default(),
+        width: 600.,
+        height: 520.,
+    };
+    assert_eq!(
+        ResizeRule::for_widget("standings").outline(stored, drawn),
+        stored
+    );
+    assert_eq!(
+        ResizeRule::for_widget("input-trace").outline(stored, drawn),
+        stored
+    );
+    assert_eq!(
+        ResizeRule::for_widget("coach").outline(stored, drawn),
+        Geometry {
+            height: 520.,
+            ..stored
+        }
+    );
+    assert_eq!(
+        ResizeRule::for_widget("crew-radio").outline(stored, drawn),
+        Geometry {
+            origin: stored.origin,
+            ..drawn
+        }
+    );
+}
+
+#[test]
+fn editor_rows_keep_the_group_for_disabled_copies_only_on_its_own_page() {
+    let mut screens = Screens::load(&fixture().unwrap()).unwrap();
+    let left = ScreenId::new("race", "left");
+    let page = screens.editor_page(&left).unwrap().to_owned();
+    let original = screens.add_widget(&left, &page, "fuel").unwrap();
+    let copy = screens.duplicate(&left, &original).unwrap();
+    let panel = PanelTarget::Instance {
+        layout: left.layout.clone(),
+        widget: copy.clone(),
+    };
+    screens
+        .edit_widget(&panel, WidgetEdit::Enabled(false))
+        .unwrap();
+    let row_ids = |screens: &Screens, kept| {
+        screens.placed_editor_screens("race", Some("left"), kept)[0]
+            .rows
+            .iter()
+            .map(|row| row.widget.id.clone())
+            .collect::<Vec<_>>()
+    };
+    let empty = Default::default();
+    assert_eq!(
+        row_ids(&screens, &empty),
+        vec![original.clone(), copy.clone()]
+    );
+    screens.disable(&left, &page, "fuel").unwrap();
+    assert!(row_ids(&screens, &empty).is_empty());
+    let kept = std::collections::HashSet::from([InstanceId {
+        screen: left.clone(),
+        page: page.clone(),
+        widget: copy.clone(),
+    }]);
+    assert_eq!(row_ids(&screens, &kept), vec![original, copy]);
+    screens.add_page(&left, "next").unwrap();
+    assert!(row_ids(&screens, &kept).is_empty());
+}
+
+#[test]
+fn drag_commands_share_grid_clamping_and_keep_the_resize_origin() {
+    let start = Geometry {
+        origin: Position { x: 25., y: 30. },
+        width: 120.,
+        height: 60.,
+    };
+    let area = Geometry {
+        origin: Position::default(),
+        width: 200.,
+        height: 100.,
+    };
+    let grid = EditorGrid {
+        shown: false,
+        snap: true,
+        step: 20,
+    };
+    let move_widget = WidgetDrag::Move {
+        start,
+        drawn: start,
+        rule: ResizeRule::Free,
+    };
+    assert_eq!(
+        move_widget
+            .frame(Position { x: 150., y: -300. }, grid, Some(area), false)
+            .origin,
+        Position { x: 80., y: 0. }
+    );
+    let resize = WidgetDrag::Resize(Resize {
+        start,
+        drawn: start,
+        design: start,
+        handle: Handle {
+            horizontal: Edge::End,
+            vertical: Edge::Fixed,
+        },
+        rule: ResizeRule::Free,
+        pitch: None,
+    });
+    let next = resize.frame(Position { x: 30., y: 20. }, grid, Some(area), true);
+    assert_eq!(
+        next,
+        Geometry {
+            width: 150.,
+            height: 75.,
+            ..start
+        }
+    );
+}
+
+#[test]
+fn editor_widget_geometry_resolves_the_steering_plate_from_saved_settings() {
+    let settings = fixture().unwrap();
+    let mut profile = settings.value().clone();
+    profile["widgetTemplates"]["input-trace"] = json!({
+        "enabled":false, "size":{"width":320,"height":120}, "settings":{}
+    });
+    let mut screens = Screens::load(&Settings::checked(profile).unwrap()).unwrap();
+    let left = ScreenId::new("race", "left");
+    let page = screens.editor_page(&left).unwrap().to_owned();
+    let id = screens.add_widget(&left, &page, "input-trace").unwrap();
+    let target = PanelTarget::Instance {
+        layout: left.layout,
+        widget: id,
+    };
+    let steering = |screens: &Screens| {
+        let widget = screens.panel_widget(&target).unwrap();
+        EditorWidgetGeometry::from(&widget).outline == WidgetOutline::SteeringPlate
+    };
+    assert!(steering(&screens));
+    screens
+        .edit_widget(
+            &target,
+            WidgetEdit::Setting("showSteering".into(), false.into()),
+        )
+        .unwrap();
+    assert!(!steering(&screens));
+}
+
+#[test]
+fn overlay_editor_owns_only_physical_screens_and_rejects_stale_catalog_targets() {
+    let mut screens = Screens::load(&fixture().unwrap()).unwrap();
+    let now = Instant::now();
+    let pad = ScreenId::new("race", "pad");
+    assert!(screens.overlay_editor_screen("pad", now).is_none());
+    assert_eq!(
+        screens.add_overlay_widget(&pad, "first", "fuel", now),
+        Err(Error::Inactive)
+    );
+    let physical = screens.overlay_editor_screen("left", now).unwrap();
+    let (screen, page) = (physical.id, physical.page.to_owned());
+    screens
+        .add_overlay_widget(&screen, &page, "fuel", now)
+        .unwrap();
+    screens.activate("pit").unwrap();
+    assert_eq!(
+        screens.add_overlay_widget(&screen, &page, "fuel", now),
+        Err(Error::Inactive)
+    );
+    assert_eq!(screens.projection(&screen, now).unwrap().len(), 1);
+}
+
+#[test]
+fn editor_monitor_picker_lists_attached_before_remote_and_removes_only_the_selected_screen() {
+    let mut screens = Screens::load(&fixture().unwrap()).unwrap();
+    screens.edit("race").unwrap();
+    let left = ScreenId::new("race", "left");
+    let remote = ScreenId::new("race", "pad");
+    screens.add_widget(&remote, "first", "fuel").unwrap();
+    let disabled = screens.add_widget(&remote, "b", "fuel").unwrap();
+    screens
+        .edit_widget(
+            &PanelTarget::Instance {
+                layout: "race".into(),
+                widget: disabled,
+            },
+            WidgetEdit::Enabled(false),
+        )
+        .unwrap();
+    let attached = [
+        (
+            "other".to_string(),
+            Geometry {
+                origin: Position { x: 0., y: 0. },
+                width: 1000.,
+                height: 600.,
+            },
+        ),
+        (
+            "left".to_string(),
+            Geometry {
+                origin: Position { x: -500., y: 0. },
+                width: 500.,
+                height: 300.,
+            },
+        ),
+    ];
+    let choices = screens.editor_monitor_choices(&attached);
+    assert_eq!(
+        choices
+            .iter()
+            .map(|choice| choice.id.name.as_str())
+            .collect::<Vec<_>>(),
+        ["other", "left", "pad"]
+    );
+    assert_eq!(choices[0].kind, EditorMonitorKind::Attached);
+    assert_eq!(choices[1].id, left);
+    assert_eq!(
+        choices[2].kind,
+        EditorMonitorKind::Remote { widget_count: 1 }
+    );
+    screens.choose_editor_monitor(&choices[0]).unwrap();
+    assert!(screens.screen(&choices[0].id).is_some());
+    screens.remove_editor_monitor(&remote).unwrap();
+    assert!(screens.screen(&remote).is_none());
+    assert!(screens.screen(&ScreenId::new("pit", "pad")).is_some());
+    screens.edit("pit").unwrap();
+    assert_eq!(
+        screens.choose_editor_monitor(&choices[0]),
+        Err(Error::Inactive)
+    );
+}
+
+#[test]
+fn editor_page_picker_adds_and_selects_on_its_own_screen_and_wraps() {
+    let mut screens = Screens::load(&fixture().unwrap()).unwrap();
+    screens.edit("race").unwrap();
+    let right = ScreenId::new("race", "pad");
+    let left = ScreenId::new("race", "left");
+    let before = screens.editor_page_picker(&left).unwrap();
+    assert!(!before.can_cycle());
+    screens.add_editor_page(&right, "four").unwrap();
+    let after = screens.editor_page_picker(&right).unwrap();
+    assert_eq!(after.selected, "four");
+    assert_eq!(after.pages[3].number, 4);
+    assert_eq!(after.pages[3].name, "");
+    screens.cycle_editor_page(&right, Direction::Next).unwrap();
+    assert_eq!(
+        screens.editor_page_picker(&right).unwrap().selected,
+        "first"
+    );
+    screens.select_editor_page(&right, "b").unwrap();
+    assert_eq!(screens.editor_page_picker(&right).unwrap().selected, "b");
+    assert_eq!(screens.editor_page_picker(&left).unwrap().pages.len(), 1);
+    screens.edit("pit").unwrap();
+    assert_eq!(
+        screens.select_editor_page(&right, "c"),
+        Err(Error::Inactive)
+    );
+    assert_eq!(
+        screens.add_editor_page(&right, "late"),
+        Err(Error::Inactive)
+    );
+}

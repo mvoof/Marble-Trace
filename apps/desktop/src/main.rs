@@ -1,5 +1,6 @@
 //! Native Windows desktop and the isolated composition proofs.
 mod disc;
+mod editor_chrome;
 mod hud;
 mod input_trace;
 mod layout_storage;

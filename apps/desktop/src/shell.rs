@@ -6,13 +6,19 @@ use std::{
 };
 
 use gpui::{prelude::*, *};
-use mt_app::shell::ShellPreferences;
+pub use mt_app::interaction::HudMode;
+use mt_app::{
+    interaction::{InteractExit, Interaction},
+    shell::ShellPreferences,
+};
 use mt_design::{theme::*, Catalog, Language};
+use mt_model::app::hotkeys::Binding;
+use std::time::Instant;
 
 mod appearance;
 mod bindings;
 pub(crate) use bindings::{BindingsPage, Edit as BindingEdit};
-mod header;
+pub(crate) mod header;
 pub(crate) mod icons;
 mod settings;
 pub use settings::Tab as SettingsSection;
@@ -21,21 +27,13 @@ pub type ShellSettings = ShellPreferences;
 
 type AppCallback = Rc<dyn Fn(&mut App)>;
 type SaveCallback = Rc<dyn Fn(ShellSettings, &mut App)>;
-type ModeCallback = Rc<dyn Fn(HudMode, &mut App)>;
+type ModeCallback = Rc<dyn Fn(HudMode, Option<InteractExit>, &mut App)>;
 
 pub struct ShellCallbacks {
     pub save: SaveCallback,
     pub exit: AppCallback,
     pub hide_to_tray: AppCallback,
     pub mode: ModeCallback,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Default)]
-pub enum HudMode {
-    #[default]
-    Normal,
-    Drag,
-    Interact,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
@@ -94,8 +92,7 @@ pub struct Shell {
     notices: VecDeque<String>,
     exit_requested: bool,
     exit_pending: bool,
-    hud_mode: HudMode,
-    hud_mode_epoch: u64,
+    interaction: Interaction,
     settings_tab: settings::Tab,
     settings_scroll: ScrollHandle,
     settings_nav_scroll: ScrollHandle,
@@ -131,6 +128,8 @@ impl Shell {
             shell: shell.downgrade(),
             _subscription: cx.observe(&shell, |_, _, cx| cx.notify()),
         });
+        let mut interaction = Interaction::default();
+        interaction.set_hidden(settings.hud.hide_all_widgets);
         Self {
             catalog: catalog_for(&settings),
             settings,
@@ -144,8 +143,7 @@ impl Shell {
             notices: VecDeque::new(),
             exit_requested: false,
             exit_pending: false,
-            hud_mode: HudMode::default(),
-            hud_mode_epoch: 0,
+            interaction,
             settings_tab: settings::Tab::default(),
             settings_scroll: ScrollHandle::new(),
             settings_nav_scroll: ScrollHandle::new(),
@@ -272,49 +270,78 @@ impl Shell {
         }
     }
 
-    pub fn hotkey_mode(&mut self, mode: HudMode, toggled: bool, cx: &mut Context<Self>) {
-        if toggled {
-            self.set_mode(mode, cx);
-        } else if self.hud_mode != mode {
-            self.hud_mode = mode;
-            self.hud_mode_epoch += 1;
-            (self.callbacks.mode)(mode, cx);
-            cx.notify();
-        }
+    pub fn hotkey_drag(&mut self, cx: &mut Context<Self>) {
+        self.set_mode(HudMode::Drag, cx);
     }
 
     pub fn hotkey_interact(
         &mut self,
         pressed: bool,
-        toggle: bool,
-        seconds: f32,
+        source: Option<&Binding>,
         cx: &mut Context<Self>,
     ) {
-        if !pressed && (toggle || self.hud_mode != HudMode::Interact) {
+        let label = source.map_or_else(String::new, |source| {
+            self.interaction_binding_label(source, cx)
+        });
+        let before = self.interaction.mode();
+        self.interaction.hotkey_interact(
+            pressed,
+            self.settings.interact_behavior,
+            self.settings.interact_seconds,
+            label,
+            Instant::now(),
+        );
+        self.publish_mode(before, cx);
+    }
+
+    pub fn sync_interaction_hold(&mut self, source: &Binding, cx: &mut Context<Self>) {
+        if !matches!(self.interaction.exit(), Some(InteractExit::Release(_))) {
             return;
         }
-        self.hotkey_mode(
-            if pressed {
-                HudMode::Interact
-            } else {
-                HudMode::Normal
-            },
-            toggle,
-            cx,
-        );
-        if self.hud_mode == HudMode::Interact && seconds > 0. {
-            if let Ok(delay) = std::time::Duration::try_from_secs_f32(seconds) {
-                let epoch = self.hud_mode_epoch;
-                cx.spawn(async move |shell, cx| {
-                    cx.background_executor().timer(delay).await;
-                    let _ = shell.update(cx, |shell, cx| {
-                        if shell.hud_mode_epoch == epoch {
-                            shell.hotkey_mode(HudMode::Normal, false, cx);
-                        }
-                    });
-                })
-                .detach();
-            }
+        let label = self.interaction_binding_label(source, cx);
+        if self.interaction.update_hold_label(label) {
+            (self.callbacks.mode)(HudMode::Interact, self.interaction.exit().cloned(), cx);
+        }
+    }
+
+    fn interaction_binding_label(&self, source: &Binding, cx: &App) -> String {
+        self.bindings.as_ref().map_or_else(String::new, |page| {
+            let page = page.read(cx);
+            let devices = page.model.borrow().devices();
+            page.binding_label(source, &devices)
+        })
+    }
+
+    fn cancel_interaction_hold(&self, cx: &App) {
+        if let Some(page) = &self.bindings {
+            page.read(cx).model.borrow_mut().cancel_interaction_hold();
+        }
+    }
+
+    fn publish_mode(&mut self, before: HudMode, cx: &mut Context<Self>) {
+        let mode = self.interaction.mode();
+        if before == mode {
+            return;
+        }
+
+        if before == HudMode::Interact {
+            self.cancel_interaction_hold(cx);
+        }
+
+        (self.callbacks.mode)(mode, self.interaction.exit().cloned(), cx);
+        cx.notify();
+        if let Some(deadline) = self.interaction.deadline() {
+            cx.spawn(async move |shell, cx| {
+                cx.background_executor()
+                    .timer(deadline.saturating_duration_since(Instant::now()))
+                    .await;
+                let _ = shell.update(cx, |shell, cx| {
+                    let before = shell.interaction.mode();
+                    shell.interaction.expire(Instant::now());
+                    shell.publish_mode(before, cx);
+                });
+            })
+            .detach();
         }
     }
 
@@ -361,10 +388,7 @@ impl Shell {
     }
 
     pub fn request_exit(&mut self, cx: &mut Context<Self>) {
-        if self.hud_mode != HudMode::Normal {
-            self.reset_mode(cx);
-            (self.callbacks.mode)(HudMode::Normal, cx);
-        }
+        self.reset_mode(cx);
 
         if !self.exit_pending {
             self.exit_requested = true;
@@ -373,27 +397,49 @@ impl Shell {
     }
 
     pub fn reset_mode(&mut self, cx: &mut Context<Self>) {
-        if self.hud_mode != HudMode::Normal {
-            self.hud_mode = HudMode::Normal;
-            self.hud_mode_epoch += 1;
-            cx.notify();
-        }
+        self.cancel_interaction_hold(cx);
+        let before = self.interaction.mode();
+        self.interaction.reset();
+        self.publish_mode(before, cx);
     }
 
     fn set_mode(&mut self, mode: HudMode, cx: &mut Context<Self>) {
-        self.hud_mode = if self.hud_mode == mode {
-            HudMode::Normal
-        } else {
-            mode
-        };
-        self.hud_mode_epoch += 1;
-        (self.callbacks.mode)(self.hud_mode, cx);
-        cx.notify();
+        let before = self.interaction.mode();
+        if mode == HudMode::Drag {
+            self.cancel_interaction_hold(cx);
+        }
+        self.interaction.toggle(
+            mode,
+            self.settings.interact_behavior,
+            self.settings.interact_seconds,
+            Instant::now(),
+        );
+        self.publish_mode(before, cx);
     }
 
     fn change(&mut self, change: impl FnOnce(&mut ShellSettings), cx: &mut Context<Self>) {
         let language = self.settings.language;
+        let behavior = self.settings.interact_behavior;
+        let hidden = self.settings.hud.hide_all_widgets;
         change(&mut self.settings);
+        if behavior != self.settings.interact_behavior {
+            if let Some(page) = &self.bindings {
+                page.read(cx)
+                    .model
+                    .borrow_mut()
+                    .set_interact_behavior(self.settings.interact_behavior);
+            }
+            if self.interaction.mode() == HudMode::Interact {
+                self.reset_mode(cx);
+            }
+        }
+        if hidden != self.settings.hud.hide_all_widgets {
+            let before = self.interaction.mode();
+            self.interaction
+                .set_hidden(self.settings.hud.hide_all_widgets);
+            self.cancel_interaction_hold(cx);
+            self.publish_mode(before, cx);
+        }
         if self.settings.language != language {
             self.catalog = catalog_for(&self.settings);
         }

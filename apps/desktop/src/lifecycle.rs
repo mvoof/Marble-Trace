@@ -39,6 +39,7 @@ enum Event {
     HideToTray,
     Localize(ShellPreferences),
     ResetMode,
+    ScreensChanged,
     Show,
     SimStatus(ConnectionStatus),
     Situation(Option<SwitchObservation>),
@@ -106,12 +107,24 @@ pub fn run(directory: PathBuf) -> Result<ExitCode> {
                 let statuses = events.clone();
                 let situations = events.clone();
                 let hud_screens = screens.clone();
+                let hud_mutate = screens.as_ref().map(|screens| {
+                    screens_owner(
+                        screens.clone(),
+                        core.clone(),
+                        send_hud.clone(),
+                        events.clone(),
+                    )
+                });
+                let editor_events = events.clone();
                 *hud_task.borrow_mut() = Some(app.spawn(async move |app| {
                     if let Err(error) = hud::run_shell(
                         app,
-                        hud_screens,
+                        hud_screens.zip(hud_mutate),
                         &preferences,
                         receive_hud,
+                        move || {
+                            let _ = editor_events.unbounded_send(Event::ResetMode);
+                        },
                         move |status| {
                             let _ = statuses.unbounded_send(Event::SimStatus(status));
                         },
@@ -229,8 +242,8 @@ async fn open(
             hide_to_tray: Rc::new(move |_| {
                 let _ = hide.unbounded_send(Event::HideToTray);
             }),
-            mode: Rc::new(move |value: HudMode, _| {
-                let _ = mode.unbounded_send(hud::ShellEvent::Mode(value));
+            mode: Rc::new(move |value: HudMode, exit, _| {
+                let _ = mode.unbounded_send(hud::ShellEvent::Mode(value, exit));
             }),
         }
     };
@@ -389,7 +402,7 @@ async fn open(
                 placement::activate(hwnd);
                 hidden_position.set(None);
                 tray.hide();
-                let _ = hud.unbounded_send(hud::ShellEvent::Mode(HudMode::Normal));
+                let _ = hud.unbounded_send(hud::ShellEvent::Mode(HudMode::Normal, None));
                 window.update(app, |shell, _, cx| {
                     shell.reset_mode(cx);
                     shell.request_exit(cx);
@@ -417,7 +430,7 @@ async fn open(
                     tray.show().context("Show tray icon")?;
                     hidden_position.set(Some(saved));
                     placement::hide(hwnd);
-                    let _ = hud.unbounded_send(hud::ShellEvent::Mode(HudMode::Normal));
+                    let _ = hud.unbounded_send(hud::ShellEvent::Mode(HudMode::Normal, None));
                     Ok(())
                 });
                 match result {
@@ -433,8 +446,13 @@ async fn open(
                 }
             }
             Event::ResetMode => {
-                let _ = hud.unbounded_send(hud::ShellEvent::Mode(HudMode::Normal));
+                let _ = hud.unbounded_send(hud::ShellEvent::Mode(HudMode::Normal, None));
                 window.update(app, |shell, _, cx| shell.reset_mode(cx))?;
+            }
+            Event::ScreensChanged => {
+                if let Some(page) = layouts_entity.borrow().as_ref() {
+                    let _ = page.update(app, |_, cx| cx.notify());
+                }
             }
             Event::Localize(settings) => tray.localize(&catalog_for(&settings)),
             Event::Show => {
@@ -533,6 +551,7 @@ fn screens_owner(
         *screens.borrow_mut() = next;
         let _ = hud.unbounded_send(hud::ShellEvent::ScreensChanged);
         let _ = events.unbounded_send(Event::Bindings(bindings::InputEvent::Refresh));
+        let _ = events.unbounded_send(Event::ScreensChanged);
         Ok(())
     })
 }

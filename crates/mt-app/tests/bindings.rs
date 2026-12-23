@@ -262,3 +262,81 @@ fn removing_the_last_assignment_during_capture_still_drains_its_release() {
     model.edge(source, false, None, true, now);
     assert!(!model.device_polling_required());
 }
+
+#[test]
+fn interact_hold_releases_only_after_last_binding_and_requires_a_new_press() {
+    use mt_model::app::hotkeys::InteractHotkeyMode;
+
+    let mut model = model(None, None);
+    let interact = "app:toggle-interact-mode";
+    model.set_interact_behavior(InteractHotkeyMode::Hold);
+    model.refresh(&[], &[]);
+    let wheel = button("wheel", 4);
+    let keyboard = key("F8");
+    model.add(interact, wheel.clone());
+    let now = Instant::now();
+
+    assert_eq!(
+        model
+            .edge(wheel.clone(), true, None, false, now)
+            .actions
+            .len(),
+        1
+    );
+    assert!(model
+        .edge(keyboard.clone(), true, None, false, now)
+        .actions
+        .is_empty());
+    assert!(model.disconnect("wheel").is_empty());
+    assert_eq!(model.interaction_hold_source(), Some(&keyboard));
+    assert_eq!(
+        model
+            .edge(keyboard.clone(), false, None, false, now)
+            .actions,
+        vec![ActionEdge {
+            id: interact.into(),
+            pressed: false
+        },]
+    );
+
+    model.seed_down(wheel.clone());
+    assert!(model
+        .edge(wheel.clone(), true, None, false, now)
+        .actions
+        .is_empty());
+    assert!(model
+        .edge(wheel.clone(), false, None, false, now)
+        .actions
+        .is_empty());
+    assert_eq!(
+        model
+            .edge(wheel.clone(), true, None, false, now)
+            .actions
+            .len(),
+        1
+    );
+
+    model.cancel_interaction_hold();
+    assert!(model
+        .edge(wheel.clone(), true, None, false, now)
+        .actions
+        .is_empty());
+    assert_eq!(
+        model
+            .edge(keyboard.clone(), true, None, false, now)
+            .actions
+            .len(),
+        1
+    );
+    assert!(model
+        .edge(wheel, false, None, false, now)
+        .actions
+        .is_empty());
+    assert_eq!(
+        model.remove(interact, &keyboard),
+        vec![ActionEdge {
+            id: interact.into(),
+            pressed: false
+        }]
+    );
+}

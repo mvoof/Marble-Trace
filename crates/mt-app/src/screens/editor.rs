@@ -37,6 +37,10 @@ pub struct EditorGrid {
 }
 
 impl EditorGrid {
+    pub fn large_step(self) -> Option<u32> {
+        self.snap.then_some(self.step * 5)
+    }
+
     pub fn pitch(self) -> Option<f64> {
         self.snap.then_some(f64::from(self.step))
     }
@@ -244,7 +248,7 @@ pub struct Handle {
     pub vertical: Edge,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum ResizeRule {
     Free,
     AutoHeight,
@@ -262,6 +266,23 @@ impl ResizeRule {
             "g-meter" | "proximity-radar" | "race-dash" => Self::Aspect,
             "input-trace" | "invisible-dash" => Self::Height,
             _ => Self::Free,
+        }
+    }
+
+    pub fn outline(self, stored: Geometry, drawn: Geometry) -> Geometry {
+        if !drawn.valid() {
+            return stored;
+        }
+        match self {
+            Self::Content => Geometry {
+                origin: stored.origin,
+                ..drawn
+            },
+            Self::AutoHeight => Geometry {
+                height: drawn.height,
+                ..stored
+            },
+            _ => stored,
         }
     }
 
@@ -286,6 +307,110 @@ impl ResizeRule {
                         })
                     })
             })
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum WidgetOutline {
+    Rounded,
+    Circle,
+    RaceDash,
+    SteeringPlate,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub struct EditorWidgetGeometry {
+    pub frame: Geometry,
+    pub design: Geometry,
+    pub rule: ResizeRule,
+    pub outline: WidgetOutline,
+}
+
+impl From<&Widget> for EditorWidgetGeometry {
+    fn from(widget: &Widget) -> Self {
+        let frame = Geometry::from(&widget.frame);
+        let design = widget.design.as_ref().map_or(frame, |size| Geometry {
+            width: size.width,
+            height: size.height,
+            ..frame
+        });
+        let outline = match widget.r#type.as_str() {
+            "g-meter" | "proximity-radar" => WidgetOutline::Circle,
+            "race-dash" => WidgetOutline::RaceDash,
+            "input-trace"
+                if widget
+                    .settings
+                    .get("showSteering")
+                    .and_then(serde_json::Value::as_bool)
+                    .unwrap_or(true) =>
+            {
+                WidgetOutline::SteeringPlate
+            }
+            _ => WidgetOutline::Rounded,
+        };
+
+        Self {
+            frame,
+            design,
+            rule: ResizeRule::for_widget(&widget.r#type),
+            outline,
+        }
+    }
+}
+
+impl EditorWidgetGeometry {
+    pub fn drag(self, drawn: Geometry, handle: Option<Handle>, pitch: Option<f64>) -> WidgetDrag {
+        if let Some(handle) = handle {
+            WidgetDrag::Resize(Resize {
+                start: self.frame,
+                drawn,
+                design: self.design,
+                handle,
+                rule: self.rule,
+                pitch,
+            })
+        } else {
+            WidgetDrag::Move {
+                start: self.frame,
+                drawn,
+                rule: self.rule,
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub enum WidgetDrag {
+    Move {
+        start: Geometry,
+        drawn: Geometry,
+        rule: ResizeRule,
+    },
+    Resize(Resize),
+}
+
+impl WidgetDrag {
+    pub fn frame(
+        self,
+        travel: Position,
+        grid: EditorGrid,
+        area: Option<Geometry>,
+        keep_ratio: bool,
+    ) -> Geometry {
+        match self {
+            Self::Move { start, drawn, rule } => {
+                let next = Geometry {
+                    origin: drawn.move_by(travel, grid.pitch(), area).origin,
+                    ..start
+                };
+                area.map_or(next, |area| next.clamped(area, rule))
+            }
+            Self::Resize(resize) => {
+                let next = resize.apply(travel, keep_ratio);
+                area.filter(|_| next.origin != resize.start.origin)
+                    .map_or(next, |area| next.clamped(area, resize.rule))
+            }
+        }
     }
 }
 
@@ -450,6 +575,26 @@ pub(super) struct ActiveGesture {
     source: GestureSource,
 }
 
+pub struct OverlayEditorScreen<'layout> {
+    pub id: ScreenId,
+    pub page: &'layout str,
+    pub bounds: Geometry,
+    pub widgets: Vec<&'layout Widget>,
+}
+
+pub struct PlacedWidget<'screen> {
+    pub widget: &'screen Widget,
+    pub ordinal: usize,
+    pub copies: usize,
+}
+
+pub struct PlacedEditorScreen<'layout> {
+    pub monitor: &'layout Monitor,
+    pub target: ScreenId,
+    pub page: &'layout str,
+    pub rows: Vec<PlacedWidget<'layout>>,
+}
+
 impl Screens {
     pub fn editor_grid(&self) -> EditorGrid {
         EditorGrid {
@@ -547,6 +692,133 @@ impl Screens {
         }
     }
 
+    pub fn overlay_editor_screen(
+        &self,
+        name: &str,
+        now: Instant,
+    ) -> Option<OverlayEditorScreen<'_>> {
+        let id = ScreenId::new(&self.active()?.id, name);
+        let monitor = self.screen(&id).filter(|monitor| !monitor.remote())?;
+        let page = self.visible(&id, now)?;
+        let widgets = self.projection(&id, now)?;
+        Some(OverlayEditorScreen {
+            id,
+            page,
+            bounds: Geometry::from(&monitor.bounds),
+            widgets,
+        })
+    }
+
+    pub fn placed_editor_screens(
+        &self,
+        layout: &str,
+        focused: Option<&str>,
+        kept: &HashSet<InstanceId>,
+    ) -> Vec<PlacedEditorScreen<'_>> {
+        self.layout(layout)
+            .into_iter()
+            .flat_map(|layout| layout.monitors.iter())
+            .filter(|monitor| focused.is_none_or(|name| monitor.name == name))
+            .map(|monitor| {
+                let target = ScreenId::new(layout, &monitor.name);
+                let page = monitor.permanent();
+                let mut groups = std::collections::BTreeMap::<&str, Vec<&Widget>>::new();
+                for widget in monitor
+                    .widgets
+                    .iter()
+                    .filter(|widget| widget.page_id.as_deref() == Some(page))
+                {
+                    groups.entry(&widget.r#type).or_default().push(widget);
+                }
+                let rows = groups
+                    .into_values()
+                    .filter(|widgets| {
+                        widgets.iter().any(|widget| {
+                            widget.enabled
+                                || kept.contains(&InstanceId {
+                                    screen: target.clone(),
+                                    page: page.to_owned(),
+                                    widget: widget.id.clone(),
+                                })
+                        })
+                    })
+                    .flat_map(|widgets| {
+                        let copies = widgets.len();
+                        widgets
+                            .into_iter()
+                            .enumerate()
+                            .map(move |(index, widget)| PlacedWidget {
+                                widget,
+                                ordinal: index + 1,
+                                copies,
+                            })
+                    })
+                    .collect();
+
+                PlacedEditorScreen {
+                    monitor,
+                    target,
+                    page,
+                    rows,
+                }
+            })
+            .collect()
+    }
+
+    pub fn add_overlay_widget(
+        &mut self,
+        id: &ScreenId,
+        page: &str,
+        kind: &str,
+        now: Instant,
+    ) -> Result<String> {
+        if self.active().is_none_or(|layout| layout.id != id.layout)
+            || self.screen(id).is_none_or(Monitor::remote)
+            || self.visible(id, now) != Some(page)
+        {
+            return Err(Error::Inactive);
+        }
+
+        self.add_widget(id, page, kind)
+    }
+
+    pub fn edit_overlay_widget(
+        &mut self,
+        target: &InstanceId,
+        edit: WidgetEdit,
+        now: Instant,
+    ) -> Result<()> {
+        self.overlay_instance(target, now).ok_or(Error::Inactive)?;
+        self.edit_widget(
+            &PanelTarget::Instance {
+                layout: target.screen.layout.clone(),
+                widget: target.widget.clone(),
+            },
+            edit,
+        )
+    }
+
+    pub fn align_overlay_widget(
+        &mut self,
+        target: &InstanceId,
+        drawn: Geometry,
+        horizontal: Anchor,
+        vertical: Anchor,
+        now: Instant,
+    ) -> Result<()> {
+        let widget = self.overlay_instance(target, now).ok_or(Error::Inactive)?;
+        let screen = self.screen(&target.screen).ok_or(Error::Missing)?;
+        let area = Geometry {
+            origin: Position::default(),
+            ..Geometry::from(&screen.bounds)
+        };
+        let frame = Geometry {
+            origin: drawn.aligned(area, horizontal, vertical),
+            ..Geometry::from(&widget.frame)
+        };
+        self.place_overlay_instance(target, frame, now)
+    }
+
     pub fn editor_widgets(&self, id: &ScreenId) -> Vec<&Widget> {
         let Some(screen) = self.screen(id) else {
             return Vec::new();
@@ -567,17 +839,36 @@ impl Screens {
     }
 
     pub fn editor_instance(&self, target: &InstanceId) -> Option<&Widget> {
+        (self.editor_page(&target.screen) == Some(&target.page))
+            .then(|| self.enabled_instance(target))
+            .flatten()
+    }
+
+    pub fn overlay_instance(&self, target: &InstanceId, now: Instant) -> Option<&Widget> {
+        (self.active()?.id == target.screen.layout
+            && self.visible(&target.screen, now) == Some(&target.page))
+        .then(|| self.enabled_instance(target))
+        .flatten()
+    }
+
+    fn enabled_instance(&self, target: &InstanceId) -> Option<&Widget> {
         let widget = self.instance(&target.screen, &target.widget).ok()?;
-        (self.editor_page(&target.screen) == Some(&target.page)
-            && widget.page_id.as_deref() == Some(&target.page)
-            && widget.enabled)
-            .then_some(widget)
+        (widget.page_id.as_deref() == Some(&target.page) && widget.enabled).then_some(widget)
     }
 
     pub fn begin_geometry(
         &mut self,
         source: GestureSource,
         target: InstanceId,
+    ) -> Result<GeometryGesture> {
+        self.begin_geometry_at(source, target, Instant::now())
+    }
+
+    pub fn begin_geometry_at(
+        &mut self,
+        source: GestureSource,
+        target: InstanceId,
+        now: Instant,
     ) -> Result<GeometryGesture> {
         let current = match source {
             GestureSource::Layouts => self.editor(),
@@ -586,7 +877,11 @@ impl Screens {
         if current != Some(&target.screen.layout) {
             return Err(Error::Inactive);
         }
-        self.editor_instance(&target).ok_or(Error::Missing)?;
+        match source {
+            GestureSource::Layouts => self.editor_instance(&target),
+            GestureSource::Overlay => self.overlay_instance(&target, now),
+        }
+        .ok_or(Error::Missing)?;
         if self.has_geometry_gesture(&target.screen, &target.widget) {
             return Err(Error::Inactive);
         }
@@ -601,14 +896,61 @@ impl Screens {
     }
 
     pub fn update_geometry(&mut self, token: GeometryGesture, frame: Geometry) -> Result<()> {
-        let target = self
+        self.update_geometry_at(token, frame, Instant::now())
+    }
+
+    pub fn drag_geometry(
+        &mut self,
+        token: GeometryGesture,
+        drag: WidgetDrag,
+        travel: Position,
+        keep_ratio: bool,
+        now: Instant,
+    ) -> Result<()> {
+        let gesture = self
             .gestures
             .iter()
             .find(|gesture| gesture.token == token)
-            .ok_or(Error::Missing)?
-            .target
-            .clone();
+            .ok_or(Error::Missing)?;
+        let area = self.screen(&gesture.target.screen).map(|monitor| Geometry {
+            origin: Position::default(),
+            ..Geometry::from(&monitor.bounds)
+        });
+        let next = drag.frame(travel, self.editor_grid(), area, keep_ratio);
+        self.update_geometry_at(token, next, now)
+    }
+
+    pub fn update_geometry_at(
+        &mut self,
+        token: GeometryGesture,
+        frame: Geometry,
+        now: Instant,
+    ) -> Result<()> {
+        let gesture = self
+            .gestures
+            .iter()
+            .find(|gesture| gesture.token == token)
+            .ok_or(Error::Missing)?;
+        let target = gesture.target.clone();
+        if gesture.source == GestureSource::Overlay && self.overlay_instance(&target, now).is_none()
+        {
+            self.end_geometry(token);
+            return Err(Error::Inactive);
+        }
         self.write_geometry(&target, frame)
+    }
+
+    pub fn place_overlay_instance(
+        &mut self,
+        target: &InstanceId,
+        frame: Geometry,
+        now: Instant,
+    ) -> Result<()> {
+        self.overlay_instance(target, now).ok_or(Error::Inactive)?;
+        if self.has_geometry_gesture(&target.screen, &target.widget) {
+            return Err(Error::Inactive);
+        }
+        self.write_geometry(target, frame)
     }
 
     pub fn end_geometry(&mut self, token: GeometryGesture) {
@@ -625,7 +967,12 @@ impl Screens {
 
     pub(super) fn prune_geometry(&mut self) {
         let mut gestures = std::mem::take(&mut self.gestures);
-        gestures.retain(|gesture| self.editor_instance(&gesture.target).is_some());
+        gestures.retain(|gesture| match gesture.source {
+            GestureSource::Layouts => self.editor_instance(&gesture.target).is_some(),
+            GestureSource::Overlay => self
+                .overlay_instance(&gesture.target, Instant::now())
+                .is_some(),
+        });
         self.gestures = gestures;
     }
 
@@ -639,6 +986,7 @@ impl Screens {
         if self.has_geometry_gesture(&target.screen, &target.widget) {
             return Err(Error::Inactive);
         }
+        self.editor_instance(target).ok_or(Error::Missing)?;
         self.write_geometry(target, frame)
     }
 
@@ -665,7 +1013,7 @@ impl Screens {
         if !frame.valid() {
             return Err(Error::InvalidProfile);
         }
-        self.editor_instance(target).ok_or(Error::Missing)?;
+        self.enabled_instance(target).ok_or(Error::Missing)?;
         let stored = &mut self.instance_mut(&target.screen, &target.widget)?.frame;
         stored.x = frame.origin.x;
         stored.y = frame.origin.y;

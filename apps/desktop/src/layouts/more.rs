@@ -9,7 +9,7 @@ impl Layouts {
         self.add_menu = false;
         self.grid_anchor = position;
         self.more_select_open = false;
-        self.more_pages_open = false;
+        self.page_menu = None;
         if self.grid_menu {
             let screens = self.screens.borrow();
             self.more_target = self.screen_focus.clone().or_else(|| {
@@ -119,9 +119,11 @@ impl Layouts {
                         })),
                 )
             })
-            .on_mouse_down_out(cx.listener(|editor, _, _, cx| {
-                editor.grid_menu = false;
-                cx.notify();
+            .on_mouse_down_out(cx.listener(|editor, event: &MouseDownEvent, _, cx| {
+                if !editor.inside_more_pages(event.position) {
+                    editor.grid_menu = false;
+                    cx.notify();
+                }
             }));
         let set = target_id.clone();
         let unavailable = self.file_busy || set.is_none();
@@ -164,22 +166,24 @@ impl Layouts {
         if let Some(screen) = target {
             let id = ScreenId::new(&layout.id, &screen.name);
             let settings_name = screen.name.clone();
-            menu = menu.child(self.more_pages(screen, id, window, cx)).child(
-                self.more_item(
-                    "layout-more-screen-settings",
-                    "layoutEditor.screenPages.settings",
-                    Icon::Settings,
-                    false,
-                    window,
-                )
-                .on_click(cx.listener(move |editor, _, _, cx| {
-                    editor.grid_menu = false;
-                    editor.target_screen = Some(settings_name.clone());
-                    editor.inspector_screen = true;
-                    editor.show_right = true;
-                    cx.notify();
-                })),
-            );
+            menu = menu
+                .child(self.page_picker_navigation(&id, PagePickerSurface::More, window, cx))
+                .child(
+                    self.more_item(
+                        "layout-more-screen-settings",
+                        "layoutEditor.screenPages.settings",
+                        Icon::Settings,
+                        false,
+                        window,
+                    )
+                    .on_click(cx.listener(move |editor, _, _, cx| {
+                        editor.grid_menu = false;
+                        editor.target_screen = Some(settings_name.clone());
+                        editor.inspector_screen = true;
+                        editor.show_right = true;
+                        cx.notify();
+                    })),
+                );
         }
         Some(deferred(
             anchored()
@@ -282,127 +286,6 @@ impl Layouts {
                     })),
             )
             .child(snap)
-    }
-
-    fn more_pages(
-        &self,
-        screen: &Monitor,
-        id: ScreenId,
-        window: &Window,
-        cx: &mut Context<Self>,
-    ) -> Div {
-        let current = self.screens.borrow().editor_page(&id).map(str::to_owned);
-        let pages = screen.pages.as_deref().unwrap_or_default();
-        let Some(index) = pages
-            .iter()
-            .position(|page| Some(page.id.as_str()) == current.as_deref())
-        else {
-            return div();
-        };
-        let label = |index: usize| {
-            let mut args = mt_design::FluentArgs::new();
-            args.set("number", index + 1);
-            let page = &pages[index];
-            if page.name.is_empty() {
-                self.catalog
-                    .format("layoutEditor.screenPages.number", &args)
-            } else {
-                page.name.clone()
-            }
-        };
-        let previous = index.checked_sub(1);
-        let next = (index + 1 < pages.len()).then_some(index + 1);
-        let arrow = |step: Option<usize>, left: bool, cx: &mut Context<Self>| {
-            let page = step.map(|step| pages[step].id.clone());
-            let target = id.clone();
-            let text = if left { "‹" } else { "›" };
-            div()
-                .id(if left {
-                    "layout-more-page-previous"
-                } else {
-                    "layout-more-page-next"
-                })
-                .role(Role::Button)
-                .aria_disabled(page.is_none())
-                .focusable()
-                .tab_stop(true)
-                .text_size(px(14.))
-                .size(px(20.))
-                .flex()
-                .items_center()
-                .justify_center()
-                .text_color(rgb(if page.is_some() { WHITE } else { TEXT_DIM }))
-                .child(text)
-                .on_click(cx.listener(move |editor, _, _, cx| {
-                    if let Some(page) = &page {
-                        let target = target.clone();
-                        let page = page.clone();
-                        editor.perform(Box::new(move |screens| screens.select(&target, &page)), cx);
-                    }
-                }))
-        };
-        let page_label = label(index);
-        div()
-            .child(
-                mt_ui::line()
-                    .gap(px(3.))
-                    .mx(px(3.))
-                    .mr(px(28.))
-                    .child(arrow(previous, true, cx))
-                    .child(
-                        mt_ui::line()
-                            .id("layout-more-page-select")
-                            .role(Role::Button)
-                            .aria_label(page_label.clone())
-                            .focusable()
-                            .tab_stop(true)
-                            .h(px(24.))
-                            .flex_1()
-                            .px(px(6.))
-                            .border_1()
-                            .border_color(rgb(EDGE))
-                            .rounded(px(4.))
-                            .text_size(px(12.))
-                            .cursor_pointer()
-                            .child(div().flex_1().truncate().child(page_label))
-                            .child(icon(Icon::ChevronDown, 12., MUTED, window))
-                            .on_click(cx.listener(|editor, _, _, cx| {
-                                editor.more_pages_open = !editor.more_pages_open;
-                                cx.notify();
-                            })),
-                    )
-                    .child(arrow(next, false, cx)),
-            )
-            .when(self.more_pages_open, |element| {
-                element.children(pages.iter().enumerate().map(|(index, page)| {
-                    let target = id.clone();
-                    let page = page.id.clone();
-                    let label = label(index);
-                    mt_ui::line()
-                        .id(scoped_id("layout-more-page-option", &page))
-                        .role(Role::Button)
-                        .aria_label(label.clone())
-                        .focusable()
-                        .tab_stop(true)
-                        .cursor_pointer()
-                        .h(px(24.))
-                        .mx(px(22.))
-                        .px(px(6.))
-                        .text_size(px(12.))
-                        .rounded(px(4.))
-                        .hover(|style| style.bg(rgb(EDGE)))
-                        .child(label)
-                        .on_click(cx.listener(move |editor, _, _, cx| {
-                            let target = target.clone();
-                            let page = page.clone();
-                            editor.more_pages_open = false;
-                            editor.perform(
-                                Box::new(move |screens| screens.select(&target, &page)),
-                                cx,
-                            );
-                        }))
-                }))
-            })
     }
 
     fn menu_heading(&self, key: &str) -> Div {

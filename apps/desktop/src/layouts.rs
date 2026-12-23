@@ -1,4 +1,5 @@
 use crate::{
+    editor_chrome::{toolbar_button, toolbar_separator, ToolbarStyle},
     hud::SharedScreens,
     shell::icons::{icon, Icon},
     widgets::{Mutate, Widgets},
@@ -17,6 +18,7 @@ use mt_ui::input::{InputEvent, InputState};
 use mt_widget_settings_ui::{BindingSummary, Change, Panel, Read, Surface};
 use mt_widgets::Registry;
 use std::{
+    cell::RefCell,
     collections::{HashMap, HashSet},
     path::PathBuf,
     rc::Rc,
@@ -28,15 +30,17 @@ mod cards;
 mod create;
 mod files;
 mod inspector;
+mod menus;
 mod more;
+mod placed;
 mod stage;
 
 use backgrounds::Backgrounds;
+use menus::{PagePickerKey, PagePickerSurface, PickerAnchor};
 use stage::Gesture;
 
-const PANEL_WIDTH: f32 = 310.;
+const PANEL_WIDTH: f32 = 320.;
 const WIDGETS_WIDTH: f32 = 260.;
-const ACCENT: u32 = 0x1677ff;
 
 type Edit = Box<dyn FnOnce(&mut Screens) -> Result<(), mt_app::screens::Error>>;
 
@@ -66,7 +70,16 @@ pub struct Layouts {
     show_arrangement: bool,
     aspect_lock: bool,
     actions_open: bool,
+    move_targets_open: bool,
+    copy_sources_open: bool,
     kept_hidden: HashSet<InstanceId>,
+    collapsed_screens: HashSet<String>,
+    page_menu: Option<PagePickerKey>,
+    monitor_anchor: RefCell<Option<PickerAnchor>>,
+    page_anchors: RefCell<HashMap<PagePickerKey, PickerAnchor>>,
+    add_target: Option<String>,
+    add_fixed_target: bool,
+    add_search: Option<Entity<InputState>>,
     search: Option<Entity<InputState>>,
     page_name: Option<(ScreenId, String, Entity<InputState>)>,
     add_menu: bool,
@@ -74,7 +87,6 @@ pub struct Layouts {
     grid_anchor: Point<Pixels>,
     more_target: Option<String>,
     more_select_open: bool,
-    more_pages_open: bool,
     monitor_menu: bool,
     stage_bounds: Option<Bounds<Pixels>>,
     gesture: Option<Gesture>,
@@ -87,6 +99,8 @@ pub struct Layouts {
     rule_draft: Option<auto_switch::RuleDraft>,
     directory: PathBuf,
     confirmation: Option<Confirmation>,
+    monitor_confirmation: Option<PickerAnchor>,
+    page_highlight: Option<String>,
     new_layout_name: Option<Entity<InputState>>,
     rename_layout_id: Option<String>,
     delete_layout: Option<(String, Point<Pixels>)>,
@@ -120,8 +134,17 @@ impl Layouts {
             show_right: true,
             show_arrangement: false,
             aspect_lock: false,
-            actions_open: false,
+            actions_open: true,
+            move_targets_open: false,
+            copy_sources_open: false,
             kept_hidden: HashSet::new(),
+            collapsed_screens: HashSet::new(),
+            page_menu: None,
+            monitor_anchor: RefCell::new(None),
+            page_anchors: RefCell::new(HashMap::new()),
+            add_target: None,
+            add_fixed_target: false,
+            add_search: None,
             search: None,
             page_name: None,
             add_menu: false,
@@ -129,7 +152,6 @@ impl Layouts {
             grid_anchor: point(px(0.), px(0.)),
             more_target: None,
             more_select_open: false,
-            more_pages_open: false,
             monitor_menu: false,
             stage_bounds: None,
             gesture: None,
@@ -142,6 +164,8 @@ impl Layouts {
             rule_draft: None,
             directory: directory.clone(),
             confirmation: None,
+            monitor_confirmation: None,
+            page_highlight: None,
             new_layout_name: None,
             rename_layout_id: None,
             delete_layout: None,
@@ -191,7 +215,8 @@ impl Layouts {
             return;
         }
         self.aspect_lock = false;
-        self.actions_open = false;
+        self.move_targets_open = false;
+        self.copy_sources_open = false;
         self.panel = target.as_ref().map(|target| {
             let panel_target = panel_target(target);
             let screens = self.screens.clone();
@@ -238,13 +263,19 @@ impl Layouts {
         self.add_menu = false;
         self.grid_menu = false;
         self.monitor_menu = false;
+        self.actions_open = true;
         self.confirmation = None;
+        self.monitor_confirmation = None;
+        self.page_highlight = None;
         self.rule_draft = None;
         self.new_layout_name = None;
         self.rename_layout_id = None;
         self.delete_layout = None;
         self.inspector_screen = false;
         self.kept_hidden.clear();
+        self.collapsed_screens.clear();
+        self.page_menu = None;
+        self.page_anchors.get_mut().clear();
         self.search = None;
         self.page_name = None;
         if let Some(id) = id {
@@ -275,6 +306,15 @@ impl Layouts {
         }
     }
 
+    fn apply_confirmation(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(confirmation) = self.confirmation.take() {
+            if self.perform(confirmation.edit, cx) {
+                self.backgrounds
+                    .retain_used(&self.screens.borrow(), window, cx);
+            }
+        }
+    }
+
     fn focus_screen(&mut self, name: Option<String>, cx: &mut Context<Self>) {
         self.abort_gesture();
         if name.as_ref().is_some_and(|name| {
@@ -293,6 +333,7 @@ impl Layouts {
         }
         self.screen_focus = name;
         self.monitor_menu = false;
+        self.page_menu = None;
         cx.notify();
     }
 
@@ -308,26 +349,18 @@ impl Layouts {
         active: bool,
         window: &Window,
     ) -> Stateful<Div> {
-        div()
-            .id(id)
-            .role(Role::Button)
-            .focusable()
-            .tab_stop(true)
-            .aria_label(self.catalog.text(key))
-            .size(px(28.))
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(px(5.))
-            .cursor_pointer()
-            .when(active, |button| button.bg(rgb(TRACK)))
-            .hover(|button| button.bg(rgb(EDGE)))
-            .child(icon(
-                symbol,
-                14.,
-                if active { WHITE } else { MUTED },
-                window,
-            ))
+        toolbar_button(
+            id,
+            self.catalog.text(key),
+            None,
+            symbol,
+            if active {
+                ToolbarStyle::Active
+            } else {
+                ToolbarStyle::Plain
+            },
+            window,
+        )
     }
 
     fn target(&self, layout: &Layout) -> Option<ScreenId> {
@@ -350,27 +383,42 @@ impl Layouts {
             .is_some_and(|active| active.id == layout.id);
         let activate = layout.id.clone();
         let full_size = self.target(layout);
-        let mut row = mt_ui::line()
-            .gap(px(4.))
-            .px(px(6.))
-            .py(px(4.))
+        let compact = floating || window.viewport_size().width <= px(1280.);
+        let name_limit = if window.viewport_size().width <= px(1000.) {
+            110.
+        } else {
+            200.
+        };
+        let row = mt_ui::line()
+            .flex_wrap()
+            .gap(px(6.))
+            .px(px(12.))
+            .py(px(6.))
+            .font_family("Inter MT 400")
             .bg(rgb(SIDEBAR))
             .when(floating, |row| {
-                row.rounded(px(9.))
+                row.gap(px(5.))
+                    .px(px(8.))
+                    .py(px(5.))
+                    .rounded(px(11.))
                     .border_1()
-                    .border_color(rgb(EDGE))
+                    .border_color(rgba(0xffffff1c))
+                    .bg(rgba(0x0d0e12e0))
                     .shadow_lg()
             })
-            .child(
-                self.icon_button(
-                    "layouts-back",
-                    "layoutEditor.backToLayouts",
-                    Icon::ArrowLeft,
-                    false,
-                    window,
+            .when(!floating, |row| {
+                row.child(
+                    toolbar_button(
+                        "layouts-back",
+                        self.catalog.text("layoutEditor.backToLayouts"),
+                        (!compact).then(|| self.catalog.text("layoutEditor.layouts")),
+                        Icon::ArrowLeft,
+                        ToolbarStyle::Plain,
+                        window,
+                    )
+                    .on_click(cx.listener(|editor, _, window, cx| editor.leave(window, cx))),
                 )
-                .on_click(cx.listener(|editor, _, window, cx| editor.leave(window, cx))),
-            )
+            })
             .when(floating, |row| {
                 row.child(
                     self.icon_button(
@@ -387,129 +435,143 @@ impl Layouts {
                 )
             })
             .child(
-                div()
-                    .max_w(px(160.))
-                    .truncate()
-                    .px(px(4.))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(layout.name.clone()),
-            )
-            .when(active, |row| {
-                row.child(
-                    div()
-                        .px(px(5.))
-                        .rounded(px(5.))
-                        .border_1()
-                        .border_color(rgb(0x295a3b))
-                        .bg(rgb(0x15251b))
-                        .text_xs()
-                        .text_color(rgb(0x66cc85))
-                        .child(self.catalog.text("layoutEditor.active")),
-                )
-            })
-            .when(!active, |row| {
-                row.child(
-                    self.icon_button(
-                        "layout-make-active",
-                        "layoutEditor.makeActive",
-                        Icon::Play,
-                        false,
-                        window,
+                toolbar_cluster()
+                    .child(
+                        div()
+                            .max_w(px(name_limit))
+                            .truncate()
+                            .px(px(6.))
+                            .text_size(px(12.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(rgb(WHITE))
+                            .child(layout.name.clone()),
                     )
-                    .on_click(cx.listener(move |editor, _, _, cx| {
-                        let id = activate.clone();
-                        editor.perform(Box::new(move |screens| screens.activate(&id)), cx);
-                    })),
-                )
-            })
-            .child(div().w(px(1.)).h(px(20.)).bg(rgb(EDGE)).mx(px(3.)))
+                    .when(active, |row| {
+                        row.child(
+                            div()
+                                .flex()
+                                .gap(px(5.))
+                                .items_center()
+                                .mx(px(2.))
+                                .px(px(6.))
+                                .py(px(1.))
+                                .rounded(px(6.))
+                                .border_1()
+                                .border_color(rgba(0x4ade8052))
+                                .bg(rgba(0x4ade801f))
+                                .text_size(px(11.))
+                                .text_color(rgb(0x4ade80))
+                                .child(div().size(px(5.)).rounded_full().bg(rgb(0x4ade80)))
+                                .child(self.catalog.text("layoutEditor.active")),
+                        )
+                    })
+                    .when(!active, |row| {
+                        row.child(
+                            toolbar_button(
+                                "layout-make-active",
+                                self.catalog.text("layoutEditor.applyLayoutTooltip"),
+                                (!compact).then(|| self.catalog.text("layoutEditor.makeActive")),
+                                Icon::Play,
+                                ToolbarStyle::Plain,
+                                window,
+                            )
+                            .on_click(cx.listener(
+                                move |editor, _, _, cx| {
+                                    let id = activate.clone();
+                                    editor.perform(
+                                        Box::new(move |screens| screens.activate(&id)),
+                                        cx,
+                                    );
+                                },
+                            )),
+                        )
+                    }),
+            )
+            .child(toolbar_separator().h(px(18.)).mx(px(2.)).opacity(0.65))
             .child(
-                mt_ui::button(
-                    "layout-monitor-menu",
-                    focused
-                        .map(str::to_owned)
-                        .unwrap_or_else(|| self.catalog.text("layoutEditor.allMonitors")),
-                    self.monitor_menu,
-                )
-                .on_click(cx.listener(|editor, _, _, cx| {
-                    editor.monitor_menu = !editor.monitor_menu;
-                    if editor.monitor_menu {
-                        editor.abort_gesture();
-                        editor.refresh_displays(cx);
-                    }
-                    editor.grid_menu = false;
-                    editor.add_menu = false;
-                    cx.notify();
-                })),
+                toolbar_cluster()
+                    .child(self.monitor_picker(window, cx))
+                    .when_some(focused, |group, name| {
+                        let target = ScreenId::new(&layout.id, name);
+                        group.child(self.page_picker_navigation(
+                            &target,
+                            PagePickerSurface::Toolbar,
+                            window,
+                            cx,
+                        ))
+                    }),
             )
             .child(
-                self.icon_button(
+                toolbar_button(
                     "layout-add-widget",
-                    "layoutEditor.addWidgetTooltip",
+                    self.catalog.text("layoutEditor.addWidgetTooltip"),
+                    (!compact).then(|| self.catalog.text("layoutEditor.addWidget")),
                     Icon::Plus,
-                    self.add_menu,
+                    ToolbarStyle::Finish,
                     window,
                 )
-                .on_click(cx.listener(|editor, _, _, cx| {
-                    editor.add_menu = !editor.add_menu;
-                    editor.monitor_menu = false;
-                    editor.grid_menu = false;
-                    cx.notify();
-                })),
+                .on_click(
+                    cx.listener(|editor, _, window, cx| editor.open_add_menu(None, window, cx)),
+                ),
             )
             .when(!floating, |row| row.child(div().flex_1()))
             .child(
-                self.icon_button(
-                    "layout-overview",
-                    "layoutEditor.viewOverview",
-                    Icon::Overview,
-                    !floating,
-                    window,
-                )
-                .on_click(cx.listener(|editor, _, window, cx| {
-                    if window.is_fullscreen() {
-                        window.toggle_fullscreen();
-                    }
-                    editor.focus_screen(None, cx);
-                })),
-            )
-            .child(
-                self.icon_button(
-                    "layout-full-size",
-                    "layoutEditor.viewFullSize",
-                    Icon::Maximize,
-                    focused.is_some() && !full,
-                    window,
-                )
-                .on_click(cx.listener(move |editor, _, window, cx| {
-                    if let Some(target) = &full_size {
-                        if window.is_fullscreen() {
+                toolbar_cluster()
+                    .child(
+                        self.icon_button(
+                            "layout-overview",
+                            "layoutEditor.viewOverview",
+                            Icon::Overview,
+                            !floating,
+                            window,
+                        )
+                        .on_click(cx.listener(|editor, _, window, cx| {
+                            if window.is_fullscreen() {
+                                window.toggle_fullscreen();
+                            }
+                            editor.focus_screen(None, cx);
+                        })),
+                    )
+                    .child(
+                        self.icon_button(
+                            "layout-full-size",
+                            "layoutEditor.viewFullSize",
+                            Icon::Maximize,
+                            focused.is_some() && !full,
+                            window,
+                        )
+                        .on_click(cx.listener(
+                            move |editor, _, window, cx| {
+                                if let Some(target) = &full_size {
+                                    if window.is_fullscreen() {
+                                        window.toggle_fullscreen();
+                                    }
+                                    editor.focus_screen(Some(target.name.clone()), cx);
+                                }
+                            },
+                        )),
+                    )
+                    .child(
+                        self.icon_button(
+                            "layout-fullscreen",
+                            "layoutEditor.viewFullscreen",
+                            Icon::Monitor,
+                            full,
+                            window,
+                        )
+                        .on_click(cx.listener(|editor, _, window, cx| {
+                            editor.abort_gesture();
+                            if editor.screen_focus.is_none() {
+                                editor.show_left = window.is_fullscreen();
+                                editor.show_right = window.is_fullscreen();
+                            }
                             window.toggle_fullscreen();
-                        }
-                        editor.focus_screen(Some(target.name.clone()), cx);
-                    }
-                })),
-            )
-            .child(
-                self.icon_button(
-                    "layout-fullscreen",
-                    "layoutEditor.viewFullscreen",
-                    Icon::Monitor,
-                    full,
-                    window,
-                )
-                .on_click(cx.listener(|editor, _, window, cx| {
-                    editor.abort_gesture();
-                    if editor.screen_focus.is_none() {
-                        editor.show_left = window.is_fullscreen();
-                        editor.show_right = window.is_fullscreen();
-                    }
-                    window.toggle_fullscreen();
-                    if let Some(focus) = &editor.focus {
-                        window.focus(focus, cx);
-                    }
-                    cx.notify();
-                })),
+                            if let Some(focus) = &editor.focus {
+                                window.focus(focus, cx);
+                            }
+                            cx.notify();
+                        })),
+                    ),
             )
             .when(!floating, |row| {
                 row.child(
@@ -553,348 +615,259 @@ impl Layouts {
                     })),
                 )
             });
-        if floating {
-            if let Some(target) = self.target(layout) {
-                row = row.child(self.page_controls(layout, &target, cx));
-            }
-        }
         row
     }
 
-    fn page_controls(&self, layout: &Layout, target: &ScreenId, cx: &mut Context<Self>) -> Div {
-        let current = self.screens.borrow().editor_page(target).map(str::to_owned);
-        let screen = layout
-            .monitors
-            .iter()
-            .find(|screen| screen.name == target.name);
-        mt_ui::line().gap(px(3.)).children(
-            screen
-                .and_then(|screen| screen.pages.as_ref())
-                .into_iter()
-                .flatten()
-                .enumerate()
-                .map(|(index, page)| {
-                    let screen = target.clone();
-                    let key = page.id.clone();
-                    let mut args = mt_design::FluentArgs::new();
-                    args.set("number", index + 1);
-                    let label = if page.name.is_empty() {
-                        self.catalog
-                            .format("layoutEditor.screenPages.number", &args)
-                    } else {
-                        page.name.clone()
-                    };
-                    mt_ui::button(
-                        scoped_id("layout-select-page", format!("{}-{}", screen.name, page.id)),
-                        label,
-                        current.as_ref() == Some(&page.id),
-                    )
-                    .on_click(cx.listener(move |editor, _, _, cx| {
-                        editor.abort_gesture();
-                        let (screen, key) = (screen.clone(), key.clone());
-                        if editor
-                            .perform(Box::new(move |screens| screens.select(&screen, &key)), cx)
-                        {
-                            editor.select_instance(None, cx);
-                        }
-                    }))
-                }),
-        )
-    }
-
-    fn monitor_controls(&self, layout: &Layout, cx: &mut Context<Self>) -> Div {
-        div()
-            .flex()
-            .flex_col()
-            .items_start()
-            .gap(px(3.))
-            .child(
-                self.button(
-                    "monitor-select-overview",
-                    "layoutEditor.allMonitors",
-                    self.screen_focus.is_none(),
-                )
-                .on_click(cx.listener(|editor, _, _, cx| editor.focus_screen(None, cx))),
-            )
-            .children(layout.monitors.iter().map(|monitor| {
-                let name = monitor.name.clone();
-                mt_ui::button(
-                    scoped_id("layout-focus", &name),
-                    name.clone(),
-                    self.screen_focus.as_ref() == Some(&name),
-                )
-                .on_click(
-                    cx.listener(move |editor, _, _, cx| {
-                        editor.focus_screen(Some(name.clone()), cx)
-                    }),
-                )
-            }))
-            .children(
-                self.attached
-                    .iter()
-                    .filter(|(name, _)| !layout.monitors.iter().any(|screen| screen.name == *name))
-                    .map(|(name, bounds)| {
-                        let target = ScreenId::new(&layout.id, name);
-                        let bounds = *bounds;
-                        mt_ui::button(
-                            scoped_id("layout-add-display", name),
-                            format!(
-                                "{} · {}",
-                                name,
-                                self.catalog.text("layoutEditor.monitorAdd")
-                            ),
-                            false,
-                        )
-                        .on_click(cx.listener(move |editor, _, _, cx| {
-                            let screen = target.clone();
-                            if editor.perform(
-                                Box::new(move |screens| {
-                                    screens.add_physical_screen(&screen, bounds)
-                                }),
-                                cx,
-                            ) {
-                                editor.focus_screen(Some(target.name.clone()), cx);
-                            }
-                        }))
-                    }),
-            )
-    }
-
-    fn add_controls(&self, layout: &Layout, cx: &mut Context<Self>) -> Div {
-        let Some(target) = self.target(layout) else {
-            return div();
-        };
-        div()
-            .flex()
-            .flex_col()
-            .items_start()
-            .gap(px(4.))
-            .child(div().text_color(rgb(MUTED)).child(format!(
-                "{} {}",
-                self.catalog.text("layoutEditor.addWidgetTarget"),
-                target.name
-            )))
-            .children(self.registry.manifests().map(move |manifest| {
-                let kind = manifest.kind;
-                let screen = target.clone();
-                mt_ui::button(
-                    scoped_id("layout-add-kind", kind),
-                    Widgets::title(kind),
-                    false,
-                )
-                .on_click(cx.listener(move |editor, _, window, cx| {
-                    let screen = screen.clone();
-                    let new = Rc::new(std::cell::RefCell::new(None));
-                    let result = new.clone();
-                    if editor.perform(
-                        Box::new(move |screens| {
-                            let page = screens
-                                .editor_page(&screen)
-                                .ok_or(mt_app::screens::Error::Missing)?
-                                .to_owned();
-                            let widget = screens.add_widget(&screen, &page, kind)?;
-                            *result.borrow_mut() = Some(InstanceId {
-                                screen,
-                                page,
-                                widget,
-                            });
-                            Ok(())
-                        }),
-                        cx,
-                    ) {
-                        editor.add_menu = false;
-                        editor.select_instance(new.borrow_mut().take(), cx);
-                        if let Some(focus) = &editor.focus {
-                            window.focus(focus, cx);
-                        }
-                    }
-                }))
-            }))
-    }
-    fn widget_list(
+    fn open_add_menu(
         &mut self,
-        layout: &Layout,
+        fixed: Option<String>,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> Stateful<Div> {
-        let screens = self.screens.borrow();
-        let mut panel = div()
-            .id("layout-placed")
-            .w(px(WIDGETS_WIDTH))
-            .flex_shrink_0()
-            .overflow_y_scroll()
-            .bg(rgb(BACKGROUND))
-            .px(px(4.))
-            .py(px(8.))
-            .flex()
-            .flex_col()
-            .gap(px(2.));
-        let search = self.search.get_or_insert_with(|| {
-            let placeholder = self.catalog.text("layoutWidgetPanel.search");
-            let search = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
-            cx.subscribe(&search, |_, _, _: &InputEvent, cx| cx.notify())
-                .detach();
-            search
-        });
-        let query = search.read(cx).value().trim().to_lowercase();
-        panel = panel.child(mt_ui::input::field(search, window, cx).flex_none());
-        for monitor in layout.monitors.iter().filter(|screen| {
-            self.screen_focus
+    ) {
+        if self.add_menu && self.add_target == fixed {
+            self.add_menu = false;
+            self.add_search = None;
+            cx.notify();
+            return;
+        }
+
+        self.add_menu = true;
+        self.monitor_menu = false;
+        self.page_menu = None;
+        self.grid_menu = false;
+        self.add_fixed_target = fixed.is_some() || self.screen_focus.is_some();
+        self.add_target = fixed.or_else(|| self.screen_focus.clone()).or_else(|| {
+            self.picked
                 .as_ref()
-                .is_none_or(|name| name == &screen.name)
-        }) {
-            let target = ScreenId::new(&layout.id, &monitor.name);
-            let heading = monitor.name.clone();
-            let settings = monitor.name.clone();
-            panel = panel
-                .child(
-                    mt_ui::line()
-                        .mt(px(8.))
-                        .gap(px(5.))
-                        .child(icon(
-                            if monitor.remote() {
-                                Icon::MonitorSmartphone
-                            } else {
-                                Icon::Monitor
-                            },
-                            12.,
-                            MUTED,
-                            window,
-                        ))
-                        .child(
-                            mt_ui::button(
-                                scoped_id("layout-list-screen", &heading),
-                                heading.clone(),
-                                false,
-                            )
-                            .flex_1()
-                            .min_w_0()
-                            .on_click(cx.listener(
-                                move |editor, _, _, cx| {
-                                    editor.focus_screen(Some(heading.clone()), cx)
-                                },
-                            )),
-                        )
-                        .child(div().text_xs().text_color(rgb(TEXT_DIM)).child(format!(
-                            "{}×{}",
-                            monitor.bounds.width, monitor.bounds.height
-                        )))
-                        .child(
-                            mt_ui::button(
-                                scoped_id("layout-screen-settings", &settings),
-                                "⚙",
-                                false,
-                            )
-                            .aria_label(self.catalog.text("layoutEditor.screenPages.settings"))
-                            .on_click(cx.listener(
-                                move |editor, _, _, cx| {
-                                    editor.target_screen = Some(settings.clone());
-                                    editor.inspector_screen = true;
-                                    editor.show_right = true;
-                                    cx.notify();
-                                },
-                            )),
-                        ),
-                )
-                .child(self.page_controls(layout, &target, cx));
-            let page = screens.editor_page(&target).unwrap_or_default();
-            let mut rows: Vec<_> = monitor
-                .widgets
-                .iter()
-                .filter(|widget| widget.page_id.as_deref() == Some(page))
-                .collect();
-            rows.sort_by(|left, right| left.r#type.cmp(&right.r#type));
-            for widget in rows {
-                let instance = InstanceId {
-                    screen: target.clone(),
-                    page: page.into(),
-                    widget: widget.id.clone(),
-                };
-                let selected = self.picked.as_ref() == Some(&instance);
-                let visible = widget.enabled;
-                let select = instance.clone();
-                let keep = instance.clone();
-                let toggle = panel_target(&instance);
-                let label = widget_title(widget, &screens, &instance);
-                if (!visible && !self.kept_hidden.contains(&instance))
-                    || !label.to_lowercase().contains(&query)
-                {
-                    continue;
-                }
-                panel = panel.child(
-                    mt_ui::line()
-                        .gap(px(2.))
-                        .rounded(px(5.))
-                        .when(selected, |row| row.bg(rgb(RAISED)))
-                        .child(
-                            div()
-                                .id(scoped_id("layout-widget-visible", &widget.id))
-                                .role(Role::Button)
-                                .focusable()
-                                .tab_stop(true)
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .size(px(27.))
-                                .rounded(px(5.))
-                                .cursor_pointer()
-                                .aria_label(self.catalog.text(if visible {
-                                    "layoutWidgetPanel.hide"
-                                } else {
-                                    "layoutWidgetPanel.show"
-                                }))
-                                .child(icon(
-                                    if visible { Icon::Eye } else { Icon::EyeOff },
-                                    13.,
-                                    MUTED,
-                                    window,
-                                ))
-                                .on_click(cx.listener(move |editor, _, _, cx| {
-                                    let target = toggle.clone();
-                                    if editor.perform(
-                                        Box::new(move |screens| {
-                                            screens
-                                                .edit_widget(&target, WidgetEdit::Enabled(!visible))
-                                        }),
-                                        cx,
-                                    ) && visible
-                                    {
-                                        editor.kept_hidden.insert(keep.clone());
-                                    }
-                                })),
-                        )
-                        .child(
-                            div()
-                                .id(scoped_id("layout-widget-row", &widget.id))
-                                .role(Role::Button)
-                                .focusable()
-                                .tab_stop(true)
-                                .flex()
-                                .items_center()
-                                .h(px(28.))
-                                .flex_1()
-                                .min_w_0()
-                                .px(px(3.))
-                                .rounded(px(5.))
-                                .text_sm()
-                                .text_color(rgb(if visible { WHITE } else { MUTED }))
-                                .cursor_pointer()
-                                .hover(|row| row.bg(rgb(RAISED)))
-                                .child(div().truncate().child(label))
-                                .on_click(cx.listener(move |editor, _, window, cx| {
-                                    if visible {
-                                        editor.select_instance(Some(select.clone()), cx);
-                                        if let Some(focus) = &editor.focus {
-                                            window.focus(focus, cx);
-                                        }
-                                    }
-                                })),
-                        ),
-                );
+                .map(|picked| picked.screen.name.clone())
+        });
+        let search = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(self.catalog.text("layoutEditor.addWidgetSearch"))
+        });
+        cx.subscribe(&search, |_, _, _: &InputEvent, cx| cx.notify())
+            .detach();
+        window.focus(&search.focus_handle(cx), cx);
+        self.add_search = Some(search);
+        cx.notify();
+    }
+
+    fn add_from_menu(
+        &mut self,
+        screen: ScreenId,
+        kind: &'static str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let added = Rc::new(RefCell::new(None));
+        let result = added.clone();
+        if self.perform(
+            Box::new(move |screens| {
+                let page = screens
+                    .editor_page(&screen)
+                    .ok_or(mt_app::screens::Error::Missing)?
+                    .to_owned();
+                let widget = screens.add_widget(&screen, &page, kind)?;
+                *result.borrow_mut() = Some(InstanceId {
+                    screen,
+                    page,
+                    widget,
+                });
+                Ok(())
+            }),
+            cx,
+        ) {
+            self.add_menu = false;
+            self.add_search = None;
+            self.select_instance(added.borrow_mut().take(), cx);
+            if let Some(focus) = &self.focus {
+                window.focus(focus, cx);
             }
         }
-        panel
     }
+
+    fn add_controls(&self, layout: &Layout, window: &Window, cx: &mut Context<Self>) -> Div {
+        let (Some(search), Some(monitor)) = (
+            self.add_search.as_ref(),
+            self.add_target
+                .as_ref()
+                .and_then(|name| layout.monitors.iter().find(|monitor| &monitor.name == name))
+                .or_else(|| layout.monitors.first()),
+        ) else {
+            return div();
+        };
+        let screen = ScreenId::new(&layout.id, &monitor.name);
+        let query = search.read(cx).value().trim().to_lowercase();
+        let candidates = self
+            .registry
+            .manifests()
+            .filter_map(|manifest| {
+                let label = Widgets::title(manifest.kind);
+                label
+                    .to_lowercase()
+                    .contains(&query)
+                    .then_some((manifest.kind, label))
+            })
+            .collect::<Vec<_>>();
+        let first = candidates.first().map(|(kind, _)| *kind);
+        let when_enter = screen.clone();
+        let page = self
+            .screens
+            .borrow()
+            .editor_page(&screen)
+            .map(str::to_owned);
+        div()
+            .w(px(300.))
+            .h(px(360.))
+            .flex()
+            .flex_col()
+            .font_family("Inter MT 400")
+            .on_key_down(
+                cx.listener(move |editor, event: &KeyDownEvent, window, cx| {
+                    if event.keystroke.key == "enter" && !event.is_held {
+                        if let Some(kind) = first {
+                            editor.add_from_menu(when_enter.clone(), kind, window, cx);
+                            cx.stop_propagation();
+                        }
+                    }
+                }),
+            )
+            .child(
+                mt_ui::line()
+                    .px(px(12.))
+                    .py(px(10.))
+                    .gap(px(8.))
+                    .border_b_1()
+                    .border_color(rgb(0x1d1f25))
+                    .child(icon(Icon::Search, 14., TEXT_DIM, window))
+                    .child(mt_ui::input::compact(search)),
+            )
+            .when(
+                !self.add_fixed_target && layout.monitors.len() > 1,
+                |panel| {
+                    panel.child(
+                        mt_ui::line()
+                            .flex_wrap()
+                            .gap(px(4.))
+                            .px(px(12.))
+                            .py(px(8.))
+                            .border_b_1()
+                            .border_color(rgb(0x1d1f25))
+                            .child(
+                                div()
+                                    .text_size(px(11.))
+                                    .text_color(rgb(TEXT_DIM))
+                                    .child(self.catalog.text("layoutEditor.addWidgetTarget")),
+                            )
+                            .children(layout.monitors.iter().map(|target| {
+                                let name = target.name.clone();
+                                let selected = name == monitor.name;
+                                div()
+                                    .id(scoped_id("layout-add-target", &name))
+                                    .role(Role::Button)
+                                    .aria_label(name.clone())
+                                    .focusable()
+                                    .tab_stop(true)
+                                    .cursor_pointer()
+                                    .px(px(8.))
+                                    .py(px(2.))
+                                    .rounded_full()
+                                    .border_1()
+                                    .border_color(rgb(EDGE))
+                                    .text_size(px(11.))
+                                    .bg(rgb(if selected { WHITE } else { RAISED }))
+                                    .text_color(rgb(if selected { BACKGROUND } else { MUTED }))
+                                    .child(name.clone())
+                                    .on_click(cx.listener(move |editor, _, window, cx| {
+                                        editor.add_target = Some(name.clone());
+                                        if let Some(search) = &editor.add_search {
+                                            window.focus(&search.focus_handle(cx), cx);
+                                        }
+                                        cx.notify();
+                                    }))
+                            })),
+                    )
+                },
+            )
+            .child(
+                div()
+                    .id("layout-add-candidates")
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_h_0()
+                    .p(px(4.))
+                    .overflow_y_scroll()
+                    .when(first.is_none(), |list| {
+                        list.child(
+                            div()
+                                .py(px(16.))
+                                .text_center()
+                                .text_size(px(12.))
+                                .text_color(rgb(TEXT_DIM))
+                                .child(self.catalog.text("layoutEditor.addWidgetEmpty")),
+                        )
+                    })
+                    .when(first.is_some(), |list| {
+                        list.child(
+                            div()
+                                .px(px(8.))
+                                .pt(px(6.))
+                                .pb(px(2.))
+                                .text_size(px(10.5))
+                                .text_color(rgb(TEXT_DIM))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(
+                                    self.catalog
+                                        .text("layoutEditor.addWidgetCore")
+                                        .to_uppercase(),
+                                ),
+                        )
+                    })
+                    .children(candidates.into_iter().map(|(kind, label)| {
+                        let screen = screen.clone();
+                        let on_screen = monitor.widgets.iter().any(|widget| {
+                            widget.enabled && widget.r#type == kind && widget.page_id == page
+                        });
+                        mt_ui::line()
+                            .id(scoped_id("layout-add-kind", kind))
+                            .role(Role::Button)
+                            .aria_label(label.clone())
+                            .focusable()
+                            .tab_stop(true)
+                            .h(px(28.))
+                            .px(px(8.))
+                            .gap(px(8.))
+                            .rounded(px(6.))
+                            .cursor_pointer()
+                            .text_size(px(12.))
+                            .text_color(rgb(MUTED))
+                            .when(first == Some(kind) && !query.is_empty(), |row| {
+                                row.bg(rgba(0xffffff0d)).text_color(rgb(WHITE))
+                            })
+                            .hover(|row| row.bg(rgba(0xffffff0d)).text_color(rgb(WHITE)))
+                            .child(div().flex_1().min_w_0().truncate().child(label))
+                            .when(on_screen, |row| {
+                                row.child(
+                                    div()
+                                        .px(px(6.))
+                                        .py(px(1.))
+                                        .rounded(px(5.))
+                                        .border_1()
+                                        .border_color(rgba(0x4ade8052))
+                                        .bg(rgba(0x4ade801f))
+                                        .text_color(rgb(0x4ade80))
+                                        .text_size(px(10.))
+                                        .child(self.catalog.text("layoutEditor.addWidgetOnScreen")),
+                                )
+                            })
+                            .on_click(cx.listener(move |editor, _, window, cx| {
+                                editor.add_from_menu(screen.clone(), kind, window, cx)
+                            }))
+                    })),
+            )
+    }
+
     fn arrange(&mut self, layout: &Layout, cx: &mut Context<Self>) -> Div {
         let mut row = mt_ui::line().gap(px(4.)).flex_wrap();
         for screen in &layout.monitors {
@@ -920,10 +893,8 @@ impl Layouts {
     fn editor(&mut self, layout: &Layout, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let floating = window.is_fullscreen() || self.screen_focus.is_some();
         let toolbar = self.toolbar(layout, window, cx);
-        let popup = if self.monitor_menu {
-            Some(self.monitor_controls(layout, cx))
-        } else if self.add_menu {
-            Some(self.add_controls(layout, cx))
+        let popup = if self.add_menu {
+            Some(self.add_controls(layout, window, cx))
         } else {
             None
         };
@@ -966,7 +937,7 @@ impl Layouts {
             workspace = workspace.child(
                 div()
                     .absolute()
-                    .top(px(8.))
+                    .top(px(12.))
                     .left_0()
                     .right_0()
                     .flex()
@@ -986,7 +957,8 @@ impl Layouts {
             workspace = workspace
                 .gap(px(12.))
                 .px(px(24.))
-                .py(px(16.))
+                .pt(px(16.))
+                .pb(px(24.))
                 .child(self.widget_list(layout, window, cx))
                 .child(self.stage(layout, window, cx))
                 .child(self.inspector(layout, window, cx));
@@ -995,13 +967,18 @@ impl Layouts {
             let popup = div()
                 .absolute()
                 .top(px(44.))
-                .rounded(px(7.))
+                .rounded(px(10.))
                 .shadow_lg()
                 .border_1()
                 .border_color(rgb(EDGE))
-                .bg(rgb(ELEVATED))
-                .p(px(8.))
+                .bg(rgba(0x111216f7))
+                .when(!self.add_menu, |popup| popup.p(px(4.)).min_w(px(220.)))
                 .occlude()
+                .on_mouse_down_out(cx.listener(|editor, _, _, cx| {
+                    editor.add_menu = false;
+                    editor.monitor_menu = false;
+                    cx.notify();
+                }))
                 .child(popup);
             editor.child(if floating {
                 popup.left(relative(0.35))
@@ -1010,6 +987,16 @@ impl Layouts {
             })
         })
     }
+}
+
+fn toolbar_cluster() -> Div {
+    mt_ui::line()
+        .gap(px(2.))
+        .p(px(2.))
+        .rounded(px(8.))
+        .border_1()
+        .border_color(rgb(0x1d1f25))
+        .bg(rgb(SUNKEN))
 }
 
 fn panel_target(target: &InstanceId) -> PanelTarget {
@@ -1053,14 +1040,16 @@ impl Render for Layouts {
                 .as_ref()
                 .is_some_and(|name| !layout.monitors.iter().any(|monitor| &monitor.name == name))
             {
-                self.abort_gesture();
-                self.screen_focus = None;
+                self.focus_screen(None, cx);
+                self.target_screen = None;
             }
         }
         let mut root = div().id("layouts").relative().size_full().min_h_0();
         if let Some(layout) = layout {
             root = root.child(self.editor(&layout, window, cx));
             root = root.children(self.more_popover(&layout, window, cx));
+            root = root.children(self.monitor_picker_popup(window, cx));
+            root = root.children(self.page_picker_popup(window, cx));
         } else {
             root =
                 root.child(self.layout_cards(f32::from(window.viewport_size().width), window, cx));
@@ -1094,7 +1083,9 @@ impl Render for Layouts {
                     ),
             );
         }
-        if let Some(confirmation) = &self.confirmation {
+        if self.monitor_confirmation.is_some() {
+            root = root.children(self.monitor_removal(window, cx));
+        } else if let Some(confirmation) = &self.confirmation {
             root = root.child(mt_ui::dialog(
                 confirmation.title.clone(),
                 div(),
@@ -1109,15 +1100,7 @@ impl Render for Layouts {
                     .child(
                         self.button("layout-confirm-ok", confirmation.action, true)
                             .on_click(cx.listener(|editor, _, window, cx| {
-                                if let Some(confirmation) = editor.confirmation.take() {
-                                    if editor.perform(confirmation.edit, cx) {
-                                        editor.backgrounds.retain_used(
-                                            &editor.screens.borrow(),
-                                            window,
-                                            cx,
-                                        );
-                                    }
-                                }
+                                editor.apply_confirmation(window, cx);
                             })),
                     ),
             ));

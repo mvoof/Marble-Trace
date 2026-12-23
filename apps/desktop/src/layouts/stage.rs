@@ -1,74 +1,50 @@
 use super::*;
+use crate::editor_chrome::{self, ResizeChrome};
 use backgrounds::ImageSize;
 use mt_app::screens::{
-    Edge, GeometryGesture, GestureSource, Handle, Resize, ResizeRule, ScreenMove, Viewport,
+    EditorWidgetGeometry, GeometryGesture, GestureSource, ResizeRule, ScreenMove, Viewport,
+    WidgetDrag,
 };
 use mt_presentation::{Frame, Item};
-
-const HANDLE_SIZE: f32 = 8.;
+use std::time::Instant;
 
 struct WidgetHit {
     screen: Geometry,
     frame: Geometry,
     view: Viewport,
     target: InstanceId,
-    start: Geometry,
+    geometry: EditorWidgetGeometry,
     drawn: Geometry,
-    design: Geometry,
-    rule: ResizeRule,
     selected: bool,
     pitch: Option<f64>,
 }
 
 impl WidgetHit {
-    fn gesture(&self, cursor: Position) -> Option<WidgetGesture> {
+    fn gesture(&self, cursor: Position) -> Option<WidgetDrag> {
         if !self.screen.contains(cursor) {
             return None;
         }
-        if self.selected {
-            for handle in self.rule.handles() {
-                let center = Position {
-                    x: self.frame.origin.x + edge_fraction(handle.horizontal) * self.frame.width,
-                    y: self.frame.origin.y + edge_fraction(handle.vertical) * self.frame.height,
-                };
-                let radius = f64::from(HANDLE_SIZE) / 2. + 2.;
-                if (center.x - cursor.x).abs() <= radius && (center.y - cursor.y).abs() <= radius {
-                    return Some(WidgetGesture::Resize(Resize {
-                        start: self.start,
-                        drawn: self.drawn,
-                        design: self.design,
-                        handle,
-                        rule: self.rule,
-                        pitch: self.pitch,
-                    }));
-                }
-            }
-        }
-        self.frame.contains(cursor).then_some(WidgetGesture::Move {
-            start: self.start,
-            drawn: self.drawn,
-            rule: self.rule,
-        })
+        let chrome = ResizeChrome::layouts(self.view.scale);
+        let handle = self
+            .selected
+            .then(|| {
+                self.geometry
+                    .rule
+                    .handles()
+                    .find(|&handle| chrome.bounds(self.frame, handle).contains(cursor))
+            })
+            .flatten();
+        (handle.is_some() || self.frame.contains(cursor))
+            .then(|| self.geometry.drag(self.drawn, handle, self.pitch))
     }
-}
-
-#[derive(Clone, Copy)]
-pub(super) enum WidgetGesture {
-    Move {
-        start: Geometry,
-        drawn: Geometry,
-        rule: ResizeRule,
-    },
-    Resize(Resize),
 }
 
 pub(super) enum Gesture {
     Widget {
-        target: InstanceId,
         token: GeometryGesture,
         viewport: Viewport,
         press: Position,
-        mode: WidgetGesture,
+        mode: WidgetDrag,
         changed: bool,
     },
     Screen {
@@ -104,7 +80,7 @@ impl Layouts {
         &mut self,
         target: InstanceId,
         viewport: Viewport,
-        mode: WidgetGesture,
+        mode: WidgetDrag,
         event: &MouseDownEvent,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -120,7 +96,6 @@ impl Layouts {
             .begin_geometry(GestureSource::Layouts, target.clone());
         if let Ok(token) = token {
             self.gesture = Some(Gesture::Widget {
-                target,
                 token,
                 viewport,
                 press: viewport.world(position(event.position)),
@@ -182,7 +157,6 @@ impl Layouts {
                 }
             }
             Gesture::Widget {
-                target,
                 token,
                 press,
                 mode,
@@ -193,43 +167,13 @@ impl Layouts {
                 if !*changed && travel.x.abs() < 0.5 && travel.y.abs() < 0.5 {
                     return;
                 }
-                let area = self
-                    .screens
-                    .borrow()
-                    .screen(&target.screen)
-                    .map(|screen| Geometry {
-                        origin: Position::default(),
-                        ..Geometry::from(&screen.bounds)
-                    });
-                let next = match *mode {
-                    WidgetGesture::Move { start, drawn, rule } => {
-                        let next = Geometry {
-                            origin: drawn.move_by(travel, grid.pitch(), area).origin,
-                            ..start
-                        };
-                        area.map_or(next, |area| next.clamped(area, rule))
-                    }
-                    WidgetGesture::Resize(resize) => {
-                        let next = resize.apply(travel, shift || self.aspect_lock);
-                        if let Some(area) = area.filter(|_| next.origin != resize.start.origin) {
-                            next.clamped(area, resize.rule)
-                        } else {
-                            next
-                        }
-                    }
-                };
-                let original = self
-                    .screens
-                    .borrow()
-                    .editor_instance(target)
-                    .map(|widget| Geometry::from(&widget.frame));
-                if original == Some(next) {
-                    return;
-                }
-                let token = *token;
+                let (token, mode) = (*token, *mode);
+                let keep_ratio = shift || self.aspect_lock;
                 *changed = true;
                 if !self.perform(
-                    Box::new(move |screens| screens.update_geometry(token, next)),
+                    Box::new(move |screens| {
+                        screens.drag_geometry(token, mode, travel, keep_ratio, Instant::now())
+                    }),
                     cx,
                 ) {
                     self.abort_gesture();
@@ -628,7 +572,8 @@ impl Layouts {
             let page = screens.editor_page(&id).unwrap_or_default();
             let mut placed = Vec::new();
             for widget in screens.editor_widgets(&id) {
-                let start = Geometry::from(&widget.frame);
+                let geometry = EditorWidgetGeometry::from(widget);
+                let start = geometry.frame;
                 if !start.valid() {
                     continue;
                 }
@@ -646,32 +591,30 @@ impl Layouts {
                     ..start
                 };
                 let item = self.preview(widget, viewport.scale);
-                let mut drawn = start;
-                if let Some(item) = &item {
-                    drawn.width = f64::from(item.frame.width) / viewport.scale;
-                    drawn.height = f64::from(item.frame.height) / viewport.scale;
-                }
+                let drawn = item.as_ref().map_or(start, |item| {
+                    geometry.rule.outline(
+                        start,
+                        Geometry {
+                            width: f64::from(item.frame.width) / viewport.scale,
+                            height: f64::from(item.frame.height) / viewport.scale,
+                            ..start
+                        },
+                    )
+                });
                 let mut actual = local(viewport.project(Geometry {
                     origin: world.origin,
                     ..drawn
                 }));
                 actual.origin = delta(actual.origin, rect.origin);
-                let design = widget.design.as_ref().map_or(start, |size| Geometry {
-                    width: size.width,
-                    height: size.height,
-                    ..start
-                });
-                let rule = ResizeRule::for_widget(&widget.r#type);
-                placed.push((target, title, start, design, drawn, actual, item, rule));
+                placed.push((target, title, geometry, drawn, actual, item));
             }
             screens_to_paint.push((rect, placed));
         }
         let mut hits = Vec::new();
         for (screen, placed) in screens_to_paint {
             let mut layer = slot(screen).overflow_hidden();
-            for (target, title, start, design, drawn, actual, item, rule) in placed {
+            for (target, title, geometry, drawn, actual, item) in placed {
                 let selected = self.picked.as_ref() == Some(&target);
-                let empty = item.is_none();
                 let screen_window = Geometry {
                     origin: Position {
                         x: pane.origin.x + screen.origin.x,
@@ -690,10 +633,8 @@ impl Layouts {
                     },
                     view: viewport,
                     target: target.clone(),
-                    start,
+                    geometry,
                     drawn,
-                    design,
-                    rule,
                     selected,
                     pitch: grid.pitch(),
                 });
@@ -701,7 +642,9 @@ impl Layouts {
                     .relative()
                     .size_full()
                     .id(scoped_id("layout-widget", target.widget.clone()))
-                    .cursor_move();
+                    .cursor(CursorStyle::OpenHand);
+                let scale = viewport.scale as f32;
+                let radius = px(6. * scale);
                 if let Some(item) = item {
                     widget = widget.child(mt_screen::compose(&[item], cx));
                 } else {
@@ -711,73 +654,159 @@ impl Layouts {
                             .overflow_hidden()
                             .flex()
                             .flex_col()
+                            .items_center()
                             .justify_center()
-                            .text_size(px(10.))
-                            .text_color(rgb(WHITE))
-                            .bg(rgba(0x0d0e1270))
-                            .child(div().truncate().child(title))
+                            .gap(px(4. * scale))
+                            .rounded(radius)
+                            .text_color(rgb(0xc7cad2))
+                            .bg(rgba(0x0f101399))
                             .child(
                                 div()
                                     .truncate()
+                                    .text_size(px(14. * scale))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child(title),
+                            )
+                            .child(
+                                div()
+                                    .truncate()
+                                    .text_size(px(11. * scale))
                                     .text_color(rgb(MUTED))
                                     .child(self.catalog.text("layoutCanvas.nothingToShow")),
-                            ),
+                            )
+                            .child(editor_chrome::placeholder_outline(viewport.scale)),
                     );
                 }
-                widget = widget.child(div().absolute().inset_0().border_1().border_color(rgba(
-                    if selected {
-                        0x1677ffff
-                    } else if empty {
-                        0xffffff64
-                    } else {
-                        0xffffff31
-                    },
-                )));
                 let mut shell = slot(actual).child(widget);
                 if selected {
-                    for handle in rule.handles() {
-                        shell = shell.child(handle_element(handle));
+                    let scaled_design = Geometry {
+                        width: geometry.design.width * viewport.scale,
+                        height: geometry.design.height * viewport.scale,
+                        ..geometry.design
+                    };
+                    shell = shell.child(editor_chrome::selection(
+                        geometry.outline,
+                        actual,
+                        scaled_design,
+                        viewport.scale,
+                    ));
+                    let chrome = ResizeChrome::layouts(viewport.scale);
+                    for handle in geometry.rule.handles() {
+                        shell = shell.child(chrome.element(actual, handle));
                     }
                 }
                 layer = layer.child(shell);
             }
             stage = stage.child(layer);
         }
-        stage.children(screen_handles).on_mouse_down(
-            MouseButton::Left,
-            cx.listener(move |editor, event: &MouseDownEvent, window, cx| {
-                editor.monitor_menu = false;
-                editor.add_menu = false;
-                editor.grid_menu = false;
-                let cursor = position(event.position);
-                if let Some((_, target, start)) = remote_hits
-                    .iter()
-                    .rev()
-                    .find(|(bar, _, _)| bar.contains(cursor))
-                {
-                    editor.grab_screen(target.clone(), viewport, *start, event, window, cx);
-                    return;
-                }
-                for hit in hits.iter().rev() {
-                    if let Some(gesture) = hit.gesture(cursor) {
-                        editor.grab_widget(
-                            hit.target.clone(),
-                            hit.view,
-                            gesture,
-                            event,
-                            window,
-                            cx,
-                        );
+        stage
+            .children(screen_handles)
+            .when(self.picked.is_some(), |stage| {
+                stage.child(self.keyboard_hint(grid, window))
+            })
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |editor, event: &MouseDownEvent, window, cx| {
+                    editor.monitor_menu = false;
+                    editor.add_menu = false;
+                    editor.grid_menu = false;
+                    let cursor = position(event.position);
+                    if let Some((_, target, start)) = remote_hits
+                        .iter()
+                        .rev()
+                        .find(|(bar, _, _)| bar.contains(cursor))
+                    {
+                        editor.grab_screen(target.clone(), viewport, *start, event, window, cx);
                         return;
                     }
-                }
-                editor.select_instance(None, cx);
-                if let Some(focus) = &editor.focus {
-                    window.focus(focus, cx);
-                }
-                cx.notify();
-            }),
-        )
+                    for hit in hits.iter().rev() {
+                        if let Some(gesture) = hit.gesture(cursor) {
+                            editor.grab_widget(
+                                hit.target.clone(),
+                                hit.view,
+                                gesture,
+                                event,
+                                window,
+                                cx,
+                            );
+                            return;
+                        }
+                    }
+                    editor.select_instance(None, cx);
+                    if let Some(focus) = &editor.focus {
+                        window.focus(focus, cx);
+                    }
+                    cx.notify();
+                }),
+            )
+    }
+    fn keyboard_hint(&self, grid: EditorGrid, window: &Window) -> Div {
+        let color = 0x999999;
+        let arrows = div()
+            .flex()
+            .flex_col()
+            .items_center()
+            .gap(px(1.))
+            .child(icon(Icon::SquareArrowUp, 16., color, window))
+            .child(
+                mt_ui::line().gap(px(1.)).children(
+                    [
+                        Icon::SquareArrowLeft,
+                        Icon::SquareArrowDown,
+                        Icon::SquareArrowRight,
+                    ]
+                    .into_iter()
+                    .map(|symbol| icon(symbol, 16., color, window)),
+                ),
+            );
+        let badge = |name| {
+            div()
+                .px(px(5.))
+                .py(px(1.))
+                .rounded(px(3.))
+                .border_1()
+                .bg(rgba(0xffffff12))
+                .border_color(rgba(0xffffff40))
+                .text_color(rgb(color))
+                .text_size(px(10.))
+                .child(name)
+        };
+        let separator = || div().mx(px(3.)).opacity(0.25).child("·");
+        let mut args = mt_design::FluentArgs::new();
+        args.set(
+            "size",
+            grid.large_step().map_or_else(
+                || self.catalog.text("layoutCanvas.large"),
+                |step| format!("{step}px"),
+            ),
+        );
+        div()
+            .absolute()
+            .bottom(px(6.))
+            .w_full()
+            .flex()
+            .justify_center()
+            .child(
+                mt_ui::line()
+                    .gap(px(4.))
+                    .px(px(8.))
+                    .py(px(2.))
+                    .rounded(px(6.))
+                    .border_1()
+                    .border_color(rgba(0xffffff14))
+                    .bg(rgba(0x0b0c10cc))
+                    .font_family("Inter MT 400")
+                    .text_size(px(11.))
+                    .text_color(rgb(0x666666))
+                    .child(arrows)
+                    .child(self.catalog.text("layoutCanvas.move"))
+                    .child(separator())
+                    .child(badge("Shift"))
+                    .child(self.catalog.format("layoutCanvas.stepSize", &args))
+                    .child(separator())
+                    .child(badge("Del"))
+                    .child(self.catalog.text("layoutCanvas.remove")),
+            )
     }
 }
 
@@ -834,69 +863,40 @@ fn grid_lines(step: u32, scale: f64) -> impl IntoElement {
     canvas(
         |_, _, _| (),
         move |bounds, (), window, _| {
-            let pitch = (f64::from(step) * scale).max(3.) as f32;
+            let pitch = (f64::from(step) * scale).max(1.) as f32;
             let width = f32::from(bounds.size.width);
             let height = f32::from(bounds.size.height);
             for col in 1..(width / pitch).ceil() as usize {
                 let origin = bounds.origin + point(px(col as f32 * pitch), px(0.));
                 window.paint_quad(fill(
                     Bounds::new(origin, size(px(1.), bounds.size.height)),
-                    rgba(0xffffff0d),
+                    rgba(0x0066ff1a),
                 ));
             }
             for row in 1..(height / pitch).ceil() as usize {
                 let origin = bounds.origin + point(px(0.), px(row as f32 * pitch));
                 window.paint_quad(fill(
                     Bounds::new(origin, size(bounds.size.width, px(1.))),
-                    rgba(0xffffff0d),
+                    rgba(0x0066ff1a),
                 ));
             }
             for (origin, size) in [
                 (
-                    point(bounds.size.width / 2., px(0.)),
-                    size(px(1.), bounds.size.height),
+                    point(bounds.size.width / 2. - px(1.), px(0.)),
+                    size(px(2.), bounds.size.height),
                 ),
                 (
-                    point(px(0.), bounds.size.height / 2.),
-                    size(bounds.size.width, px(1.)),
+                    point(px(0.), bounds.size.height / 2. - px(1.)),
+                    size(bounds.size.width, px(2.)),
                 ),
             ] {
                 window.paint_quad(fill(
                     Bounds::new(bounds.origin + origin, size),
-                    rgba(0x2cab9080),
+                    rgba(0x10b98180),
                 ));
             }
         },
     )
     .absolute()
     .inset_0()
-}
-
-fn handle_element(handle: Handle) -> Div {
-    let cursor = match (handle.horizontal, handle.vertical) {
-        (Edge::Fixed, _) => CursorStyle::ResizeUpDown,
-        (_, Edge::Fixed) => CursorStyle::ResizeLeftRight,
-        (Edge::Start, Edge::Start) | (Edge::End, Edge::End) => CursorStyle::ResizeUpLeftDownRight,
-        _ => CursorStyle::ResizeUpRightDownLeft,
-    };
-    div()
-        .absolute()
-        .left(relative(edge_fraction(handle.horizontal) as f32))
-        .top(relative(edge_fraction(handle.vertical) as f32))
-        .ml(px(-HANDLE_SIZE / 2.))
-        .mt(px(-HANDLE_SIZE / 2.))
-        .size(px(HANDLE_SIZE))
-        .rounded(px(2.))
-        .bg(rgb(ACCENT))
-        .border_1()
-        .border_color(rgb(WHITE))
-        .cursor(cursor)
-}
-
-fn edge_fraction(edge: Edge) -> f64 {
-    match edge {
-        Edge::Start => 0.,
-        Edge::Fixed => 0.5,
-        Edge::End => 1.,
-    }
 }

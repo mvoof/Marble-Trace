@@ -876,6 +876,8 @@ impl Shell {
     }
 
     fn interaction_settings(&self, cx: &mut Context<Self>) -> Div {
+        use mt_model::app::hotkeys::InteractHotkeyMode;
+        let mode = self.settings.interact_behavior;
         card(
             self.catalog.text("settingsPage.interactionMode.title"),
             div()
@@ -885,7 +887,7 @@ impl Shell {
                 .child(self.toggle(
                     "settingsPage.interactionMode.dragModeTitle",
                     Some("settingsPage.interactionMode.dragModeDesc"),
-                    self.hud_mode == HudMode::Drag,
+                    self.interaction.mode() == HudMode::Drag,
                     cx,
                     |shell, cx| shell.set_mode(HudMode::Drag, cx),
                 ))
@@ -893,10 +895,50 @@ impl Shell {
                 .child(self.toggle(
                     "settingsPage.interactionMode.interactModeTitle",
                     Some("settingsPage.interactionMode.interactModeDesc"),
-                    self.hud_mode == HudMode::Interact,
+                    self.interaction.mode() == HudMode::Interact,
                     cx,
                     |shell, cx| shell.set_mode(HudMode::Interact, cx),
-                )),
+                ))
+                .child(row_separator())
+                .child(
+                    self.segmented(
+                        "settingsPage.interactionMode.interactHotkeyModeTitle",
+                        mode,
+                        [
+                            (
+                                InteractHotkeyMode::Toggle,
+                                self.catalog
+                                    .text("settingsPage.interactionMode.interactToggle"),
+                            ),
+                            (
+                                InteractHotkeyMode::Hold,
+                                self.catalog
+                                    .text("settingsPage.interactionMode.interactHold"),
+                            ),
+                        ],
+                        false,
+                        cx,
+                        |settings, value| settings.interact_behavior = value,
+                    ),
+                )
+                .when(mode == InteractHotkeyMode::Toggle, |fields| {
+                    fields.child(row_separator()).child(self.segmented(
+                        "settingsPage.interactionMode.interactAutoOffTitle",
+                        self.settings.interact_seconds,
+                        [0, 10, 15, 30, 60].map(|seconds| {
+                            let label = if seconds == 0 {
+                                self.catalog
+                                    .text("settingsPage.interactionMode.interactAutoOffNever")
+                            } else {
+                                format!("{seconds}s")
+                            };
+                            (seconds, label)
+                        }),
+                        false,
+                        cx,
+                        |settings, value| settings.interact_seconds = value,
+                    ))
+                }),
             false,
         )
     }

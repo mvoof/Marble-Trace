@@ -1,7 +1,6 @@
 use gpui::{prelude::*, *};
-use gpui_base::{
-    slider::{Slider, SliderEvent, SliderIndicator, SliderState, SliderThumb, SliderTrack},
-    ElementExt,
+use gpui_base::slider::{
+    Slider, SliderEvent, SliderIndicator, SliderState, SliderThumb, SliderTrack,
 };
 use mt_app::{
     profile::schema::Widget,
@@ -12,7 +11,6 @@ use mt_ui::input::{number_field, InputEvent, InputState};
 use mt_widgets::{parse_widget_color, widget_color_with_opacity};
 use serde_json::Value;
 use std::{
-    cell::Cell,
     collections::{HashMap, HashSet},
     rc::Rc,
 };
@@ -90,8 +88,6 @@ pub struct Panel {
     slider_focus: HashMap<&'static str, FocusHandle>,
     sliders: HashMap<&'static str, Entity<SliderState>>,
     error: Option<String>,
-    reset_target: Option<PanelTarget>,
-    reset_bounds: Rc<Cell<Bounds<Pixels>>>,
 }
 
 impl Panel {
@@ -116,8 +112,6 @@ impl Panel {
             slider_focus: HashMap::new(),
             sliders: HashMap::new(),
             error: None,
-            reset_target: None,
-            reset_bounds: Rc::new(Cell::new(Bounds::default())),
         }
     }
 
@@ -146,7 +140,6 @@ impl Panel {
             self.target = target;
             self.clear_inputs();
             self.error = None;
-            self.reset_target = None;
             cx.notify();
         }
     }
@@ -388,102 +381,6 @@ impl Panel {
         );
         div().child(row).child(slider.disabled(color.is_none()))
     }
-
-    fn reset_control(&self, cx: &mut Context<Self>) -> Div {
-        let bounds = self.reset_bounds.clone();
-        let open = self.reset_target.as_ref() == Some(&self.target);
-        let trigger = mt_ui::button("reset", self.catalog.text("layoutEditor.reset"), false)
-            .aria_expanded(open)
-            .on_prepaint(move |area, _, _| bounds.set(area))
-            .on_click(cx.listener(|panel, _, _, cx| {
-                panel.reset_target = if panel.reset_target.is_some() {
-                    None
-                } else {
-                    Some(panel.target.clone())
-                };
-                cx.notify();
-            }));
-        let mut row = div()
-            .flex()
-            .flex_col()
-            .items_start()
-            .gap(px(8.))
-            .text_size(px(14.))
-            .child(self.catalog.text("layoutEditor.resetSettings"))
-            .child(trigger);
-        if open {
-            let target = self.reset_bounds.get();
-            let content = self.catalog.text("layoutEditor.resetSettingsConfirm");
-            let popup = div()
-                .id("reset-confirmation")
-                .role(Role::AlertDialog)
-                .aria_label(content.clone())
-                .w(px(288.))
-                .p_3()
-                .rounded_md()
-                .shadow_lg()
-                .bg(rgb(ELEVATED))
-                .occlude()
-                .on_mouse_down_out(cx.listener(move |panel, event: &MouseDownEvent, _, cx| {
-                    if !target.contains(&event.position) {
-                        panel.reset_target = None;
-                        cx.notify();
-                    }
-                }))
-                .child(
-                    mt_ui::line()
-                        .items_start()
-                        .child(div().text_color(rgb(0xfbbf24)).child("⚠"))
-                        .child(div().flex_1().text_size(px(14.)).child(content)),
-                )
-                .child(
-                    mt_ui::line()
-                        .mt_3()
-                        .justify_end()
-                        .child(
-                            mt_ui::button(
-                                "reset-cancel",
-                                self.catalog.text("layoutEditor.cancel"),
-                                false,
-                            )
-                            .on_click(cx.listener(
-                                |panel, _, _, cx| {
-                                    panel.reset_target = None;
-                                    cx.notify();
-                                },
-                            )),
-                        )
-                        .child(
-                            mt_ui::button(
-                                "reset-confirm",
-                                self.catalog.text("layoutEditor.resetSettingsOk"),
-                                false,
-                            )
-                            .bg(rgb(WHITE))
-                            .text_color(rgb(BACKGROUND))
-                            .hover(|style| style.bg(rgb(MUTED)))
-                            .on_click(cx.listener(
-                                |panel, _, _, cx| {
-                                    if panel.reset_target.take().as_ref() == Some(&panel.target) {
-                                        panel.edit(WidgetEdit::Reset, cx);
-                                    }
-                                },
-                            )),
-                        ),
-                );
-            row = row.child(
-                deferred(
-                    anchored()
-                        .attach(target, Anchor::TopLeft)
-                        .anchor(Anchor::BottomLeft)
-                        .offset(point(px(0.), px(-8.)))
-                        .child(popup),
-                )
-                .with_priority(2),
-            );
-        }
-        row
-    }
 }
 
 fn slider_control(
@@ -562,13 +459,7 @@ impl Render for Panel {
             .flex()
             .flex_col()
             .w_full()
-            .text_color(rgb(WHITE))
-            .on_key_down(cx.listener(|panel, event: &KeyDownEvent, _, cx| {
-                if event.keystroke.key == "escape" && panel.reset_target.take().is_some() {
-                    cx.stop_propagation();
-                    cx.notify();
-                }
-            }));
+            .text_color(rgb(WHITE));
         if self.surface == Surface::Overlay {
             root = root.child(
                 div()
@@ -656,22 +547,20 @@ impl Render for Panel {
                 },
                 cx,
             );
-            root = root
-                .child(
-                    self.group(
-                        "hotkeys",
-                        div().children(summary).child(
-                            div()
-                                .mt_3()
-                                .pt_3()
-                                .border_t_1()
-                                .border_color(rgb(ELEVATED))
-                                .child(toggle),
-                        ),
-                        cx,
+            root = root.child(
+                self.group(
+                    "hotkeys",
+                    div().children(summary).child(
+                        div()
+                            .mt_3()
+                            .pt_3()
+                            .border_t_1()
+                            .border_color(rgb(ELEVATED))
+                            .child(toggle),
                     ),
-                )
-                .child(self.reset_control(cx));
+                    cx,
+                ),
+            );
         }
         root.children(self.error.clone().map(hint))
     }

@@ -11,7 +11,7 @@ use mt_hotkeys::assignments::ActionEdge;
 use mt_input::{InputHost, InputRuntime, INPUT_DEVICES_EVENT};
 use mt_model::{
     app::{
-        hotkeys::{Binding, HotkeyEffect, InteractHotkeyMode},
+        hotkeys::{Binding, HotkeyEffect},
         input::InputButtonEvent,
     },
     contract::event_sink::EventSink,
@@ -22,7 +22,7 @@ use windows::Win32::Foundation::HWND;
 use super::{update_profile, Event, HudSender, ProfileCore};
 use crate::{
     hud::{SharedScreens, ShellEvent},
-    shell::{BindingsPage, HudMode, Shell},
+    shell::{BindingsPage, Shell},
 };
 
 pub enum InputEvent {
@@ -58,6 +58,7 @@ pub struct NativeBindings {
     core: Rc<RefCell<ProfileCore>>,
     screens: Option<SharedScreens>,
     hud: HudSender,
+    events: mpsc::UnboundedSender<Event>,
     window: WindowHandle<Shell>,
     keyboard: Option<Keyboard>,
     input: InputRuntime,
@@ -97,7 +98,7 @@ impl NativeBindings {
         let address = hwnd.0 as usize;
         let input = InputRuntime::start_observed(
             InputHost {
-                sink: Arc::new(DeviceEvents(events)),
+                sink: Arc::new(DeviceEvents(events.clone())),
                 window: Box::new(move || Some(address as _)),
                 on_edge: Box::new(move |edge| {
                     let _ =
@@ -133,6 +134,7 @@ impl NativeBindings {
             core,
             screens,
             hud,
+            events,
             window,
             keyboard,
             input,
@@ -151,7 +153,7 @@ impl NativeBindings {
         let connected = status == ConnectionStatus::Connected;
         if self.connected && !connected {
             let released = self.model.borrow_mut().lost_connection();
-            self.run(released, app)?;
+            self.run(released, None, app)?;
         }
         self.connected = connected;
         Ok(())
@@ -234,7 +236,7 @@ impl NativeBindings {
             }
         }
         self.page.update(app, |_, cx| cx.notify());
-        self.run(actions, app)
+        self.run(actions, None, app)
     }
 
     fn update_device_polling(&self) {
@@ -246,7 +248,7 @@ impl NativeBindings {
         let result = {
             let screens = self.screens.as_ref().map(|screens| screens.borrow());
             self.model.borrow_mut().edge(
-                binding,
+                binding.clone(),
                 pressed,
                 screens.as_deref(),
                 self.connected,
@@ -262,10 +264,15 @@ impl NativeBindings {
                 });
             })?;
         }
-        self.run(result.actions, app)
+        self.run(result.actions, Some(&binding), app)
     }
 
-    fn run(&mut self, actions: Vec<ActionEdge>, app: &mut AsyncApp) -> anyhow::Result<()> {
+    fn run(
+        &mut self,
+        actions: Vec<ActionEdge>,
+        source: Option<&Binding>,
+        app: &mut AsyncApp,
+    ) -> anyhow::Result<()> {
         for edge in actions {
             let now = Instant::now();
             let mut next = self
@@ -292,6 +299,7 @@ impl NativeBindings {
                     }
                     *screens.borrow_mut() = next;
                     let _ = self.hud.unbounded_send(ShellEvent::ScreensChanged);
+                    let _ = self.events.unbounded_send(Event::ScreensChanged);
                     if matches!(command, Some(Command::HeldPage)) {
                         let hud = self.hud.clone();
                         app.spawn(async move |app| {
@@ -307,16 +315,12 @@ impl NativeBindings {
                     .window
                     .update(app, |shell, _, cx| shell.hotkey_no_pages(cx))?,
                 Some(Command::Dispatch(HotkeyEffect::ToggleDragMode, true)) => {
-                    self.window.update(app, |shell, _, cx| {
-                        shell.hotkey_mode(HudMode::Drag, true, cx)
-                    })?;
+                    self.window
+                        .update(app, |shell, _, cx| shell.hotkey_drag(cx))?;
                 }
                 Some(Command::Dispatch(HotkeyEffect::InteractMode, pressed)) => {
-                    let model = self.model.borrow();
-                    let toggle = model.interact_mode == InteractHotkeyMode::Toggle;
-                    let seconds = model.interact_auto_off;
                     self.window.update(app, |shell, _, cx| {
-                        shell.hotkey_interact(pressed, toggle, seconds, cx)
+                        shell.hotkey_interact(pressed, source, cx)
                     })?;
                 }
                 Some(Command::Unsupported(id)) => self
@@ -325,6 +329,12 @@ impl NativeBindings {
                 Some(Command::Dispatch(..)) | None => {}
             }
         }
+        let held = self.model.borrow().interaction_hold_source().cloned();
+        if let Some(held) = held {
+            self.window
+                .update(app, |shell, _, cx| shell.sync_interaction_hold(&held, cx))?;
+        }
+
         Ok(())
     }
 }

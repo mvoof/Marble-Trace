@@ -307,6 +307,10 @@ impl Screens {
                 .map_or_else(|| screen.permanent(), |press| press.page.as_str()),
         )
     }
+    pub fn widget_types(&self) -> impl Iterator<Item = &str> {
+        self.data.widget_templates.keys().map(String::as_str)
+    }
+
     pub fn projection(&self, id: &ScreenId, now: Instant) -> Option<Vec<&Widget>> {
         let page = self.visible(id, now)?;
         let mut widgets: Vec<_> = self
@@ -390,10 +394,13 @@ mod widget_settings;
 pub use widget_settings::{PanelTarget, WidgetEdit};
 
 mod editor;
+mod pickers;
+pub use pickers::{EditorMonitorChoice, EditorMonitorKind, EditorPageChoice, EditorPagePicker};
 mod layouts;
 pub use editor::{
-    Anchor, Edge, EditorGrid, Geometry, GeometryGesture, GestureSource, Handle, InstanceId,
-    Position, Resize, ResizeRule, ScreenMove, Viewport, GRID_STEPS,
+    Anchor, Edge, EditorGrid, EditorWidgetGeometry, Geometry, GeometryGesture, GestureSource,
+    Handle, InstanceId, OverlayEditorScreen, PlacedEditorScreen, PlacedWidget, Position, Resize,
+    ResizeRule, ScreenMove, Viewport, WidgetDrag, WidgetOutline, GRID_STEPS,
 };
 
 mod layout_exchange;

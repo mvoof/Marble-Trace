@@ -1,3 +1,5 @@
+mod editor;
+
 use crate::{
     overlay, popup,
     shell::{catalog_for, HudMode},
@@ -7,8 +9,9 @@ use crate::{
 use anyhow::Context as _;
 use anyhow::{ensure, Result};
 use futures::{channel::mpsc, FutureExt, StreamExt};
-use gpui::{prelude::*, App, AsyncApp, WindowHandle};
+use gpui::{prelude::*, App, AsyncApp, InteractiveElement, WindowHandle};
 use mt_app::{
+    interaction::InteractExit,
     screens::{Direction, Geometry, Position, ScreenId, Screens},
     shell::{LanguagePreference, ShellPreferences},
     telemetry::{ConnectionStatus, SwitchObservation, Telemetry},
@@ -34,6 +37,7 @@ use windows::Win32::{
     },
     UI::{
         HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI},
+        Input::KeyboardAndMouse::{GetCapture, ReleaseCapture},
         Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass},
         WindowsAndMessaging::*,
     },
@@ -123,14 +127,17 @@ pub(crate) fn layout_displays(app: &App) -> Vec<(String, Geometry)> {
         .collect()
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 enum Mode {
+    #[default]
     Passive,
     Interact,
     Move,
 }
 enum Event {
     Restore,
+    Interrupt,
+    CancelGesture(usize),
     Input(Mode),
     Timeout(u64),
     Page(Direction),
@@ -141,7 +148,7 @@ enum Event {
 
 pub enum ShellEvent {
     Preferences(ShellPreferences),
-    Mode(HudMode),
+    Mode(HudMode, Option<InteractExit>),
     ScreensChanged,
 }
 pub type SharedScreens = Rc<RefCell<Screens>>;
@@ -182,6 +189,27 @@ unsafe extern "system" fn messages(
     match message {
         // The foreground shell must be able to turn off HUD input capture.
         WM_NCHITTEST if over_active_host(data) => return LRESULT(HTTRANSPARENT as isize),
+        WM_KILLFOCUS | WM_CANCELMODE => {
+            EVENTS.with_borrow(|sender| {
+                if let Some(sender) = sender {
+                    let _ = sender.unbounded_send(Event::CancelGesture(hwnd.0 as usize));
+                }
+            });
+        }
+        WM_POWERBROADCAST if param.0 as u32 == PBT_APMSUSPEND => {
+            EVENTS.with_borrow(|sender| {
+                if let Some(sender) = sender {
+                    let _ = sender.unbounded_send(Event::Interrupt);
+                }
+            });
+        }
+        WM_WTSSESSION_CHANGE if param.0 as u32 == WTS_SESSION_LOCK => {
+            EVENTS.with_borrow(|sender| {
+                if let Some(sender) = sender {
+                    let _ = sender.unbounded_send(Event::Interrupt);
+                }
+            });
+        }
         WM_NCDESTROY => {
             // SAFETY: this is the final callback on our registered window.
             unsafe {
@@ -228,15 +256,16 @@ fn watch(hwnd: HWND) -> Result<()> {
     Ok(())
 }
 fn input(hwnd: HWND, mode: Mode) -> Result<()> {
-    // SAFETY: caller borrows the GPUI window throughout. Never remove NOACTIVATE.
+    // SAFETY: the caller borrows the GPUI window throughout.
     let style = unsafe { GetWindowLongW(hwnd, GWL_EXSTYLE) };
     let mask = WS_EX_TRANSPARENT.0 as i32;
-    let next = if mode == Mode::Passive {
-        style | mask
-    } else {
-        style & !mask
+    let no_activate = WS_EX_NOACTIVATE.0 as i32;
+    let next = match mode {
+        Mode::Passive => style | mask | no_activate,
+        Mode::Interact => (style & !mask) | no_activate,
+        Mode::Move => style & !(mask | no_activate),
     };
-    // SAFETY: only the click-through flag of our own popup changes.
+    // SAFETY: only input style bits of our own popup change.
     unsafe {
         SetWindowLongW(hwnd, GWL_EXSTYLE, next);
     }
@@ -263,15 +292,26 @@ fn input(hwnd: HWND, mode: Mode) -> Result<()> {
 }
 
 #[derive(Default)]
-struct Hud(Vec<Item>);
+struct Hud {
+    items: Vec<Item>,
+    editor: editor::Editor,
+    banner: Option<String>,
+    mode: Mode,
+}
 
 impl Render for Hud {
     fn render(
         &mut self,
-        _: &mut gpui::Window,
+        window: &mut gpui::Window,
         context: &mut gpui::Context<Self>,
     ) -> impl IntoElement {
-        mt_screen::compose(&self.0, context)
+        let surface = mt_screen::compose(&self.items, context);
+        let surface_id = match self.mode {
+            Mode::Passive => "hud-passive",
+            Mode::Move => "hud-editing",
+            Mode::Interact => "hud-interacting",
+        };
+        self.render_surface(surface, window, context).id(surface_id)
     }
 }
 
@@ -287,6 +327,9 @@ struct Composition {
     hide_offline: bool,
     connected: bool,
     mode: Mode,
+    interact_exit: Option<InteractExit>,
+    mutate: Option<crate::widgets::Mutate>,
+    finish: Option<Rc<dyn Fn()>>,
 }
 
 impl Composition {
@@ -329,6 +372,9 @@ impl Composition {
             hide_offline: false,
             connected: false,
             mode: Mode::Passive,
+            interact_exit: None,
+            mutate: None,
+            finish: None,
         })
     }
 
@@ -348,6 +394,26 @@ impl Composition {
         Some((screens, id))
     }
 
+    fn interact_banner(&self) -> Option<String> {
+        if self.mode != Mode::Interact || self.hidden {
+            return None;
+        }
+        let mut args = mt_design::FluentArgs::new();
+        let key = match self.interact_exit.as_ref() {
+            Some(InteractExit::Release(key)) => {
+                args.set("key", key.clone());
+                "overlayCanvas.interactModeHold"
+            }
+            Some(InteractExit::Press(key)) => {
+                args.set("key", key.clone());
+                "overlayCanvas.interactModeToggle"
+            }
+            Some(InteractExit::Settings) => "overlayCanvas.interactModeSettings",
+            None => "overlayCanvas.interactMode",
+        };
+        Some(self.catalog.format(key, &args))
+    }
+
     fn items(
         &self,
         name: &str,
@@ -361,7 +427,7 @@ impl Composition {
                 .screens
                 .as_ref()
                 .is_some_and(|screens| screens.borrow().hide_in_garage());
-        if self.hidden || offline || garage {
+        if (self.hidden && self.mode != Mode::Move) || offline || garage {
             return Vec::new();
         }
 
@@ -410,7 +476,7 @@ impl Composition {
             |union, (screens, id)| {
                 union.union(
                     self.registry
-                        .project(&screens, &id, now, self.hidden)
+                        .project(&screens, &id, now, self.hidden && self.mode != Mode::Move)
                         .demand(),
                 )
             },
@@ -485,13 +551,17 @@ pub async fn run(app: &mut AsyncApp, screens: Option<Screens>, demo: bool) -> Re
 
 pub async fn run_shell(
     app: &mut AsyncApp,
-    screens: Option<SharedScreens>,
+    editor: Option<(SharedScreens, crate::widgets::Mutate)>,
     settings: &ShellPreferences,
     events: mpsc::UnboundedReceiver<ShellEvent>,
+    finish: impl Fn() + 'static,
     status_changed: impl Fn(ConnectionStatus) + 'static,
     situation_changed: impl Fn(Option<SwitchObservation>) + 'static,
 ) -> Result<()> {
+    let (screens, mutate) = editor.unzip();
     let mut composition = Composition::with_screens(screens, false)?;
+    composition.mutate = mutate;
+    composition.finish = Some(Rc::new(finish));
     composition.demo = false;
     composition.fallback_preview = false;
     composition.apply_preferences(settings);
@@ -518,7 +588,13 @@ async fn run_loop(
     mut composition: Composition,
     mut shell: Option<ShellHost>,
 ) -> Result<()> {
-    app.update(|app| standings::load_fonts(app))?;
+    app.update(|app| {
+        standings::load_fonts(app)?;
+        app.text_system()
+            .add_fonts(vec![std::borrow::Cow::Borrowed(include_bytes!(
+                "../assets/inter400.ttf"
+            ))])
+    })?;
     let mut panels = Panels::new();
     let result = drive(app, &mut panels, &mut composition, &mut shell).await;
     for panel in panels.values() {
@@ -559,6 +635,8 @@ async fn drive(
     }
     let mut retry_task = None;
     let mut generation = 0;
+    let mut previous_foreground = None;
+    let mut focus_poll = app.background_executor().timer(Duration::from_millis(100));
     loop {
         let now = Instant::now();
         let requested = composition.demand(panels.keys(), now);
@@ -579,14 +657,32 @@ async fn drive(
         for (name, panel) in panels.iter() {
             let _ = panel.update(app, |hud, window, context| {
                 let items = composition.items(name, now, view.as_deref(), window.viewport_size());
-                if items != hud.0 {
-                    hud.0 = items;
+                let editor_changed = hud.editor.update(name, composition, now, context);
+                let banner = composition.interact_banner();
+                if items != hud.items
+                    || editor_changed
+                    || hud.banner != banner
+                    || hud.mode != composition.mode
+                {
+                    hud.items = items;
+                    hud.banner = banner;
+                    hud.mode = composition.mode;
                     window.refresh();
                     context.notify();
                 }
             });
         }
+        let watch_focus = previous_foreground.filter(|_| composition.mode == Mode::Interact);
         let event = futures::select! {
+            _ = async { if watch_focus.is_some() { (&mut focus_poll).await } else { futures::future::pending::<()>().await } }.fuse() => {
+                focus_poll = app.background_executor().timer(Duration::from_millis(100));
+                // SAFETY: querying the foreground window does not access window-owned memory.
+                if watch_focus != Some(unsafe { GetForegroundWindow() }) {
+                    Event::Interrupt
+                } else {
+                    continue;
+                }
+            },
             event = receiver.next().fuse() => {
                 let Some(event) = event else { break };
                 event
@@ -619,6 +715,7 @@ async fn drive(
                 continue;
             },
         };
+        let previous_mode = composition.mode;
         let mode = match event {
             Event::Quit => {
                 app.update(|app| app.quit());
@@ -627,8 +724,27 @@ async fn drive(
             Event::Timeout(epoch) if epoch != generation => continue,
             Event::Timeout(_) => Mode::Passive,
             Event::Input(mode) => mode,
-            Event::Restore if shell.is_some() => composition.mode,
-            Event::Restore => Mode::Passive,
+            Event::CancelGesture(hwnd) => {
+                for panel in panels.values() {
+                    let _ = panel.update(app, |hud, window, cx| {
+                        if overlay::handle(window).ok().map(|handle| handle.0 as usize)
+                            == Some(hwnd)
+                        {
+                            hud.editor.abort();
+                            hud.editor.dismiss(cx);
+                        }
+                    });
+                }
+                continue;
+            }
+            Event::Restore | Event::Interrupt => {
+                if previous_mode != Mode::Passive {
+                    if let Some(finish) = &composition.finish {
+                        finish();
+                    }
+                }
+                Mode::Passive
+            }
             Event::Page(direction) => {
                 composition.cycle(panels.keys(), direction, Instant::now());
                 continue;
@@ -642,20 +758,74 @@ async fn drive(
                 continue;
             }
             Event::Shell(ShellEvent::ScreensChanged) => continue,
-            Event::Shell(ShellEvent::Mode(mode)) => match mode {
-                HudMode::Normal => Mode::Passive,
-                HudMode::Drag => Mode::Move,
-                HudMode::Interact => Mode::Interact,
-            },
+            Event::Shell(ShellEvent::Mode(mode, ref exit)) => {
+                composition.interact_exit = exit.clone();
+                match mode {
+                    HudMode::Normal => Mode::Passive,
+                    HudMode::Drag => Mode::Move,
+                    HudMode::Interact => Mode::Interact,
+                }
+            }
         };
         composition.mode = mode;
         generation += 1;
+        // SAFETY: querying the foreground and current cursor uses only local output.
+        let foreground = unsafe { GetForegroundWindow() };
+        let mut pointer = windows::Win32::Foundation::POINT::default();
+        // SAFETY: the coordinate buffer is local and writable.
+        let has_pointer = unsafe { GetCursorPos(&mut pointer) }.is_ok();
+        let entering = previous_mode != mode;
         let mut missing = Vec::new();
+        let mut foreground_is_hud = false;
         for (name, panel) in panels.iter() {
-            match panel.update(app, |_, window, _| input(overlay::handle(window)?, mode)) {
+            match panel.update(app, |hud, window, cx| {
+                let hwnd = overlay::handle(window)?;
+                foreground_is_hud |= foreground == hwnd;
+                if entering && previous_mode != Mode::Passive {
+                    hud.editor.abort();
+                    hud.editor.dismiss(cx);
+                    // SAFETY: the capture query uses the current UI thread.
+                    if unsafe { GetCapture() } == hwnd {
+                        // SAFETY: this popup owns capture on this thread.
+                        let _ = unsafe { ReleaseCapture() };
+                    }
+                }
+                input(hwnd, mode)?;
+                if entering && mode == Mode::Move && shell.is_some() && has_pointer {
+                    let mut bounds = RECT::default();
+                    // SAFETY: hwnd is owned by this UI thread and bounds is writable.
+                    if unsafe { GetWindowRect(hwnd, &mut bounds) }.is_ok()
+                        && (bounds.left..bounds.right).contains(&pointer.x)
+                        && (bounds.top..bounds.bottom).contains(&pointer.y)
+                    {
+                        let focus = hud.editor.focus.get_or_insert_with(|| cx.focus_handle());
+                        window.focus(focus, cx);
+                        window.activate_window();
+                    }
+                }
+                Ok::<_, anyhow::Error>(())
+            }) {
                 Ok(result) => result?,
                 Err(_) => missing.push(name.clone()),
             }
+        }
+        if entering {
+            if mode == Mode::Interact {
+                focus_poll = app.background_executor().timer(Duration::from_millis(100));
+            }
+            if previous_mode == Mode::Move && foreground_is_hud {
+                if let Some(hwnd) = previous_foreground {
+                    // SAFETY: Windows validates this saved foreground handle before activation.
+                    unsafe {
+                        let _ = SetForegroundWindow(hwnd);
+                    }
+                }
+            }
+            previous_foreground = match mode {
+                Mode::Passive => None,
+                Mode::Interact | Mode::Move if foreground_is_hud => previous_foreground,
+                Mode::Interact | Mode::Move => Some(foreground),
+            };
         }
         let recover = matches!(event, Event::Restore) || !missing.is_empty();
         for name in missing {
@@ -879,7 +1049,7 @@ fn shell_hud_preferences_apply_to_live_and_offline_frames() -> Result<()> {
     view = View::default();
     composition.connected = false;
     composition.mode = Mode::Move;
-    assert!(items(&composition, &view).is_empty());
+    assert_eq!(items(&composition, &view).len(), 1);
     preferences.hud.hide_all_widgets = false;
     composition.apply_preferences(&preferences);
     assert_eq!(items(&composition, &view).len(), 1);

@@ -34,6 +34,12 @@ impl InputState {
         Vec::new()
     }
 
+    pub fn is_held(&self, action: &str, binding: &Binding) -> bool {
+        self.held
+            .get(action)
+            .is_some_and(|sources| sources.contains(binding))
+    }
+
     pub fn needs_device_input(&self) -> bool {
         self.capturing || matches!(self.captured, Some(Binding::Device { .. }))
     }
@@ -162,6 +168,12 @@ impl Catalog {
 
     pub fn entries(&self) -> &[HotkeyActionSpec] {
         &self.entries
+    }
+
+    pub fn set_trigger(&mut self, id: &str, trigger: HotkeyTrigger) {
+        if let Some(&index) = self.indices.get(id) {
+            self.entries[index].trigger = trigger;
+        }
     }
 
     pub fn by_id(&self, id: &str) -> Option<&HotkeyActionSpec> {

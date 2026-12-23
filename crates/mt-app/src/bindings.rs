@@ -61,8 +61,7 @@ pub struct Bindings {
     input: InputState,
     ptt: tokio::sync::watch::Sender<bool>,
     canonicalize: fn(&str) -> Option<String>,
-    pub interact_mode: InteractHotkeyMode,
-    pub interact_auto_off: f32,
+    interact_mode: InteractHotkeyMode,
 }
 
 impl Bindings {
@@ -87,9 +86,29 @@ impl Bindings {
             interact_mode: app
                 .and_then(|app| serde_json::from_value(app["interactHotkeyMode"].clone()).ok())
                 .unwrap_or_default(),
-            interact_auto_off: app
-                .and_then(|app| app["interactAutoOffSeconds"].as_f64())
-                .unwrap_or(15.) as f32,
+        }
+    }
+
+    pub fn cancel_interaction_hold(&mut self) {
+        self.input.release_actions(|action| action == INTERACT);
+    }
+
+    pub fn interaction_hold_source(&self) -> Option<&Binding> {
+        self.bindings_for(INTERACT)
+            .iter()
+            .find(|binding| self.input.is_held(INTERACT, binding))
+    }
+
+    pub fn set_interact_behavior(&mut self, mode: InteractHotkeyMode) {
+        if self.interact_mode != mode {
+            self.cancel_interaction_hold();
+            self.interact_mode = mode;
+            let trigger = if mode == InteractHotkeyMode::Toggle {
+                HotkeyTrigger::Press
+            } else {
+                HotkeyTrigger::Hold
+            };
+            self.catalog.set_trigger(INTERACT, trigger);
         }
     }
 

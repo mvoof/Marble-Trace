@@ -35,3 +35,12 @@ pub fn number_field(state: &Entity<InputState>, window: &Window, cx: &App) -> im
         .flex()
         .w_full()
 }
+
+pub fn compact(state: &Entity<InputState>) -> Div {
+    div()
+        .flex_1()
+        .min_w_0()
+        .text_size(px(12.))
+        .text_color(rgb(WHITE))
+        .child(Input::new(state))
+}

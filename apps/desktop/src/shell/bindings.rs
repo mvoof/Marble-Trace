@@ -456,7 +456,7 @@ impl BindingsPage {
         }
     }
 
-    fn binding_label(&self, binding: &Binding, devices: &[InputDevice]) -> String {
+    pub(super) fn binding_label(&self, binding: &Binding, devices: &[InputDevice]) -> String {
         let (device_id, button) = match binding {
             Binding::Keyboard { accelerator } => return accelerator.clone(),
             Binding::Device { device_id, button } => (device_id, button),
