@@ -1,6 +1,14 @@
-﻿# Native Standings prototype for Windows
+# Marble Trace desktop for Windows
 
-From the repository root run `cargo run -p mt-desktop` or `npm run gpui:dev` on the primary monitor. The transparent window passes clicks through and uses an isolated test profile by default. See [profile selection](../../crates/mt-app/README.md#settings). The executable contains the demo data, fonts and icons. It runs without a simulator, Node, WebView or a server.
+From the repository root, run `cargo run --locked -p mt-desktop` or `npm run gpui:dev`. Launching the executable without arguments or with `--shell` opens the main window and starts the HUD for the active layout. The application uses an isolated test profile by default. See [profile selection](../../crates/mt-app/README.md#settings).
+
+Minimize sends the window to the taskbar. The startup setting also uses the taskbar. Close opens the exit dialog, where you can cancel, hide the window in the system tray, or exit. Click the tray icon to reopen the window, or use its context menu to reopen or request exit. HUD visibility settings apply as you change them. The application flushes the profile on exit and restores the main window position from `window-gpui.json` in the profile directory.
+
+The status in the header follows the native iRacing feed even when the active layout has no visible widgets. It shows iRacing as idle when its telemetry feed is unavailable, waiting when the feed opens or pauses for three seconds, and connected when frames arrive or resume.
+
+## Standings prototype
+
+The transparent proof passes clicks through. The executable contains the demo data, fonts and icons and runs the proof without a simulator, Node, WebView or a server.
 
 ```powershell
 cargo build --locked -p mt-desktop
@@ -13,7 +21,7 @@ npm run gpui:dev -- 0 default 1 1.2
 
 Arguments in order are the Win32 monitor index, capture name, playback and zoom (0.5–2). Run `mt-desktop.exe --help` for usage.
 
-Double-click the built exe for the same primary-monitor demo. The HUD stays open until you quit. In its console type `q` and press Enter for a clean exit. Ctrl+C also stops the process. The HUD registers no global shortcuts. After building, run `.\apps\desktop\test-lifetime.ps1` to check that the default HUD stays open for 18 seconds and exits within five seconds of receiving `q` on stdin. Closing stdin alone leaves the HUD running.
+The proof stays open until you quit. In its console type `q` and press Enter for a clean exit. Ctrl+C also stops the process. The proof registers no global shortcuts. After building, run `.\apps\desktop\test-lifetime.ps1` to check that the Standings proof stays open for 18 seconds and exits within five seconds of receiving `q` on stdin. Closing stdin alone leaves the proof running.
 
 Zoom scales the entire widget including type independently of DPI. Choose a size that fits the monitor. Numeric playback holds a single frame for the whole run. Use `live` for a repeating four-second loop.
 

@@ -23,9 +23,10 @@ pub struct ProfileData {
 pub struct Units {
     pub system: System,
 }
-#[derive(Deserialize)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum System {
+    #[default]
     Metric,
     Imperial,
 }

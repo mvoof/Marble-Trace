@@ -1,4 +1,8 @@
-use crate::{overlay, popup, standings};
+use crate::{
+    overlay, popup,
+    shell::{catalog_for, HudMode},
+    standings,
+};
 #[cfg(test)]
 use anyhow::Context as _;
 use anyhow::{ensure, Result};
@@ -6,20 +10,23 @@ use futures::{channel::mpsc, FutureExt, StreamExt};
 use gpui::{prelude::*, AsyncApp, WindowHandle};
 use mt_app::{
     screens::{Direction, ScreenId, Screens},
-    telemetry::Telemetry,
+    shell::{LanguagePreference, ShellPreferences},
+    telemetry::{ConnectionStatus, Telemetry},
 };
 use mt_design::{Catalog, Language};
 use mt_presentation::{Content, Frame, Item};
 use mt_telemetry::native::{Batch, Demand, Screen, View};
 use mt_widgets::{Input, Registry};
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     collections::HashMap,
+    ptr::null_mut,
     sync::Arc,
     time::{Duration, Instant},
 };
+use tokio::sync::watch;
 use windows::Win32::{
-    Foundation::{HWND, LPARAM, LRESULT, WPARAM},
+    Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM},
     Graphics::Gdi::{GetMonitorInfoW, HMONITOR, MONITORINFOEXW},
     System::RemoteDesktop::{
         WTSRegisterSessionNotification, WTSUnRegisterSessionNotification, NOTIFY_FOR_THIS_SESSION,
@@ -105,9 +112,37 @@ enum Event {
     Page(Direction),
     Hide,
     Quit,
+    Shell(ShellEvent),
+}
+
+pub enum ShellEvent {
+    Preferences(ShellPreferences),
+    Mode(HudMode),
 }
 thread_local! {
     static EVENTS: RefCell<Option<mpsc::UnboundedSender<Event>>> = const {RefCell::new(None)};
+    static HOST_WINDOW: Cell<HWND> = const { Cell::new(HWND(null_mut())) };
+}
+
+pub fn set_host_window(hwnd: HWND) {
+    HOST_WINDOW.set(hwnd);
+}
+
+fn over_active_host(mouse: LPARAM) -> bool {
+    let host = HOST_WINDOW.get();
+    // SAFETY: this call reads the current foreground window without dereferencing any pointer.
+    if host.is_invalid() || unsafe { GetForegroundWindow() } != host {
+        return false;
+    }
+    let mut bounds = RECT::default();
+    // SAFETY: bounds is a writable rectangle and GetWindowRect rejects destroyed handles.
+    if unsafe { GetWindowRect(host, &mut bounds) }.is_err() {
+        return false;
+    }
+    let horizontal = mouse.0 as i16 as i32;
+    let vertical = (mouse.0 >> 16) as i16 as i32;
+    (bounds.left..bounds.right).contains(&horizontal)
+        && (bounds.top..bounds.bottom).contains(&vertical)
 }
 
 unsafe extern "system" fn messages(
@@ -119,6 +154,8 @@ unsafe extern "system" fn messages(
     _: usize,
 ) -> LRESULT {
     match message {
+        // The foreground shell must be able to turn off HUD input capture.
+        WM_NCHITTEST if over_active_host(data) => return LRESULT(HTTRANSPARENT as isize),
         WM_NCDESTROY => {
             // SAFETY: this is the final callback on our registered window.
             unsafe {
@@ -217,8 +254,13 @@ struct Composition {
     registry: Registry,
     hidden: bool,
     catalog: Catalog,
+    language: Option<LanguagePreference>,
     preview: Content,
     demo: bool,
+    fallback_preview: bool,
+    hide_offline: bool,
+    connected: bool,
+    mode: Mode,
 }
 
 impl Composition {
@@ -243,9 +285,23 @@ impl Composition {
             registry,
             hidden,
             catalog,
+            language: None,
             preview,
             demo,
+            fallback_preview: true,
+            hide_offline: false,
+            connected: false,
+            mode: Mode::Passive,
         })
+    }
+
+    fn apply_preferences(&mut self, settings: &ShellPreferences) {
+        self.hidden = settings.hud.hide_all_widgets;
+        self.hide_offline = settings.hud.hide_widgets_when_game_closed;
+        if self.language != Some(settings.language) {
+            self.language = Some(settings.language);
+            self.catalog = catalog_for(settings);
+        }
     }
 
     fn screen(&self, name: &str) -> Option<(&Screens, ScreenId)> {
@@ -262,8 +318,14 @@ impl Composition {
         view: Option<&View>,
         viewport: gpui::Size<gpui::Pixels>,
     ) -> Vec<Item> {
+        let offline = self.hide_offline && !self.connected && self.mode != Mode::Move && !self.demo;
+        if self.hidden || offline {
+            return Vec::new();
+        }
+
         if let Some((screens, id)) = self.screen(name) {
-            let input = if self.demo {
+            let offline_drag = !self.fallback_preview && !self.connected && self.mode == Mode::Move;
+            let input = if self.demo || offline_drag {
                 Input::Preview(&self.preview)
             } else if let Some(view) = view {
                 Input::Live(view)
@@ -272,10 +334,10 @@ impl Composition {
             };
             return self
                 .registry
-                .project(screens, &id, now, self.hidden)
+                .project(screens, &id, now, false)
                 .prepare(input, &self.catalog);
         }
-        if self.hidden || self.screens.as_ref().and_then(Screens::active).is_some() {
+        if !self.fallback_preview || self.screens.as_ref().and_then(Screens::active).is_some() {
             return Vec::new();
         }
         let Content::Standings(data) = &self.preview;
@@ -370,36 +432,76 @@ async fn restore(app: &mut AsyncApp, panels: &mut Panels) -> Result<()> {
     Ok(())
 }
 pub async fn run(app: &mut AsyncApp, screens: Option<Screens>, demo: bool) -> Result<()> {
+    run_loop(app, Composition::new(screens, demo)?, None).await
+}
+
+pub async fn run_shell(
+    app: &mut AsyncApp,
+    screens: Option<Screens>,
+    settings: &ShellPreferences,
+    events: mpsc::UnboundedReceiver<ShellEvent>,
+    status_changed: impl Fn(ConnectionStatus) + 'static,
+) -> Result<()> {
+    let mut composition = Composition::new(screens, false)?;
+    composition.demo = false;
+    composition.fallback_preview = false;
+    composition.apply_preferences(settings);
+    run_loop(
+        app,
+        composition,
+        Some(ShellHost {
+            events,
+            status_changed: Box::new(status_changed),
+        }),
+    )
+    .await
+}
+
+struct ShellHost {
+    events: mpsc::UnboundedReceiver<ShellEvent>,
+    status_changed: Box<dyn Fn(ConnectionStatus)>,
+}
+
+async fn run_loop(
+    app: &mut AsyncApp,
+    mut composition: Composition,
+    mut shell: Option<ShellHost>,
+) -> Result<()> {
     app.update(|app| standings::load_fonts(app))?;
+    let mut panels = Panels::new();
+    let result = drive(app, &mut panels, &mut composition, &mut shell).await;
+    for panel in panels.values() {
+        let _ = panel.update(app, |_, window, _| window.remove_window());
+    }
+    EVENTS.replace(None);
+    result
+}
+
+async fn drive(
+    app: &mut AsyncApp,
+    panels: &mut Panels,
+    composition: &mut Composition,
+    shell: &mut Option<ShellHost>,
+) -> Result<()> {
     let (sender, mut receiver) = mpsc::unbounded();
     EVENTS.with_borrow_mut(|events| *events = Some(sender.clone()));
-    let mut panels = Panels::new();
-    let mut composition = Composition::new(screens, demo)?;
     let telemetry = (!composition.demo).then(Telemetry::start).transpose()?;
+    let mut status = shell
+        .as_ref()
+        .and(telemetry.as_ref())
+        .map(Telemetry::status);
+    if let Some((status, shell)) = status.as_mut().zip(shell.as_ref()) {
+        let initial = *status.borrow_and_update();
+        composition.connected = initial == ConnectionStatus::Connected;
+        (shell.status_changed)(initial);
+    }
     let mut subscription = None;
     let mut demand = Demand::default();
     let mut view = None;
-    restore(app, &mut panels).await?;
-    println!("HUD commands: passive, interact, move, restore, next, previous, hide, q");
-    let console = sender.clone();
-    std::thread::spawn(move || {
-        for line in std::io::stdin().lines().map_while(Result::ok) {
-            let event = match line.trim().trim_start_matches('\u{feff}') {
-                "q" => Event::Quit,
-                "restore" => Event::Restore,
-                "next" => Event::Page(Direction::Next),
-                "previous" => Event::Page(Direction::Previous),
-                "hide" => Event::Hide,
-                "passive" => Event::Input(Mode::Passive),
-                "interact" => Event::Input(Mode::Interact),
-                "move" => Event::Input(Mode::Move),
-                _ => continue,
-            };
-            if console.unbounded_send(event).is_err() {
-                break;
-            }
-        }
-    });
+    restore(app, panels).await?;
+    if shell.is_none() {
+        console(sender.clone());
+    }
     let mut retry_task = None;
     let mut generation = 0;
     loop {
@@ -419,7 +521,7 @@ pub async fn run(app: &mut AsyncApp, screens: Option<Screens>, demo: bool) -> Re
                 None
             };
         }
-        for (name, panel) in &panels {
+        for (name, panel) in panels.iter() {
             let _ = panel.update(app, |hud, window, context| {
                 let items = composition.items(name, now, view.as_deref(), window.viewport_size());
                 if items != hud.0 {
@@ -433,6 +535,18 @@ pub async fn run(app: &mut AsyncApp, screens: Option<Screens>, demo: bool) -> Re
             event = receiver.next().fuse() => {
                 let Some(event) = event else { break };
                 event
+            },
+            event = next_shell_event(shell).fuse() => {
+                let Some(event) = event else { break };
+                Event::Shell(event)
+            },
+            connection = next_status(&mut status).fuse() => {
+                let connection = connection?;
+                composition.connected = connection == ConnectionStatus::Connected;
+                if let Some(shell) = shell.as_ref() {
+                    (shell.status_changed)(connection);
+                }
+                continue;
             },
             batch = next_batch(&mut subscription).fuse() => {
                 if let Some(batch) = batch {
@@ -452,6 +566,7 @@ pub async fn run(app: &mut AsyncApp, screens: Option<Screens>, demo: bool) -> Re
             Event::Timeout(epoch) if epoch != generation => continue,
             Event::Timeout(_) => Mode::Passive,
             Event::Input(mode) => mode,
+            Event::Restore if shell.is_some() => composition.mode,
             Event::Restore => Mode::Passive,
             Event::Page(direction) => {
                 composition.cycle(panels.keys(), direction, Instant::now());
@@ -461,10 +576,20 @@ pub async fn run(app: &mut AsyncApp, screens: Option<Screens>, demo: bool) -> Re
                 composition.hidden = !composition.hidden;
                 continue;
             }
+            Event::Shell(ShellEvent::Preferences(settings)) => {
+                composition.apply_preferences(&settings);
+                continue;
+            }
+            Event::Shell(ShellEvent::Mode(mode)) => match mode {
+                HudMode::Normal => Mode::Passive,
+                HudMode::Drag => Mode::Move,
+                HudMode::Interact => Mode::Interact,
+            },
         };
+        composition.mode = mode;
         generation += 1;
         let mut missing = Vec::new();
-        for (name, panel) in &panels {
+        for (name, panel) in panels.iter() {
             match panel.update(app, |_, window, _| input(overlay::handle(window)?, mode)) {
                 Ok(result) => result?,
                 Err(_) => missing.push(name.clone()),
@@ -481,8 +606,15 @@ pub async fn run(app: &mut AsyncApp, screens: Option<Screens>, demo: bool) -> Re
                 app.background_executor()
                     .timer(Duration::from_millis(150))
                     .await;
-                match restore(app, &mut panels).await {
-                    Ok(()) => break,
+                match restore(app, panels).await {
+                    Ok(()) => {
+                        for panel in panels.values() {
+                            panel.update(app, |_, window, _| {
+                                input(overlay::handle(window)?, mode)
+                            })??;
+                        }
+                        break;
+                    }
                     Err(error) if attempt < 2 => eprintln!("Retrying HUD restore: {error}"),
                     Err(error) => {
                         eprintln!("HUD recovery deferred: {error}");
@@ -497,7 +629,7 @@ pub async fn run(app: &mut AsyncApp, screens: Option<Screens>, demo: bool) -> Re
                 }
             }
         }
-        if mode != Mode::Passive {
+        if shell.is_none() && mode != Mode::Passive {
             let timeout = sender.clone();
             app.spawn(async move |app| {
                 app.background_executor()
@@ -511,6 +643,46 @@ pub async fn run(app: &mut AsyncApp, screens: Option<Screens>, demo: bool) -> Re
     Ok(())
 }
 
+fn console(console: mpsc::UnboundedSender<Event>) {
+    println!("HUD commands: passive, interact, move, restore, next, previous, hide, q");
+    std::thread::spawn(move || {
+        for line in std::io::stdin().lines().map_while(Result::ok) {
+            let event = match line.trim().trim_start_matches('\u{feff}') {
+                "q" => Event::Quit,
+                "restore" => Event::Restore,
+                "next" => Event::Page(Direction::Next),
+                "previous" => Event::Page(Direction::Previous),
+                "hide" => Event::Hide,
+                "passive" => Event::Input(Mode::Passive),
+                "interact" => Event::Input(Mode::Interact),
+                "move" => Event::Input(Mode::Move),
+                _ => continue,
+            };
+            if console.unbounded_send(event).is_err() {
+                break;
+            }
+        }
+    });
+}
+
+async fn next_shell_event(shell: &mut Option<ShellHost>) -> Option<ShellEvent> {
+    match shell {
+        Some(shell) => shell.events.next().await,
+        None => std::future::pending().await,
+    }
+}
+
+async fn next_status(
+    status: &mut Option<watch::Receiver<ConnectionStatus>>,
+) -> Result<ConnectionStatus> {
+    match status {
+        Some(status) => {
+            status.changed().await?;
+            Ok(*status.borrow_and_update())
+        }
+        None => std::future::pending().await,
+    }
+}
 async fn next_batch(subscription: &mut Option<Screen>) -> Option<Batch> {
     match subscription {
         Some(screen) => screen.next().await,
@@ -534,8 +706,8 @@ fn negative_origin_is_physical_and_only_local_offsets_scale() {
     assert_eq!(device_name(r"\\.\DISPLAY2"), "DISPLAY2");
 }
 
-#[test]
-fn reconnect_uses_local_frames_of_the_active_physical_page() -> Result<()> {
+#[cfg(test)]
+fn test_screens() -> Result<Screens> {
     let settings = mt_app::profile::Settings::checked(serde_json::json!({
         "app":{}, "units":{"system":"metric"},"widgetTemplates":{},"activeLayoutId":"race",
         "layouts":[{"id":"race","name":"Race","createdAt":1,"monitors":[
@@ -546,8 +718,12 @@ fn reconnect_uses_local_frames_of_the_active_physical_page() -> Result<()> {
             {"name":"DISPLAY3","kind":"remote","slug":"dash","bounds":{"x":0,"y":0,"width":800,"height":600},"widgets":[]}
         ]}]
     }))?;
-    let screens = Screens::load(&settings).map_err(|error| anyhow::anyhow!("{error:?}"))?;
-    let composition = Composition::new(Some(screens), false)?;
+    Screens::load(&settings).map_err(|error| anyhow::anyhow!("{error:?}"))
+}
+
+#[test]
+fn reconnect_uses_local_frames_of_the_active_physical_page() -> Result<()> {
+    let composition = Composition::new(Some(test_screens()?), false)?;
     let now = Instant::now();
     let viewport = gpui::size(gpui::px(1280.), gpui::px(720.));
     let (active, id) = composition.screen("DISPLAY2").context("Missing screen")?;
@@ -568,5 +744,72 @@ fn reconnect_uses_local_frames_of_the_active_physical_page() -> Result<()> {
     assert!(composition
         .items("DISPLAY2", now, None, viewport)
         .is_empty());
+    Ok(())
+}
+
+#[test]
+fn shell_hud_preferences_apply_to_live_and_offline_frames() -> Result<()> {
+    use mt_telemetry::native::{Results, Row, Snapshot, Table};
+
+    let mut composition = Composition::new(Some(test_screens()?), false)?;
+    composition.fallback_preview = false;
+    composition.connected = true;
+    let now = Instant::now();
+    let viewport = gpui::size(gpui::px(1280.), gpui::px(720.));
+    let row = Row {
+        entry: None,
+        car: Arc::default(),
+        live: serde_json::from_value(serde_json::json!({
+            "carIdx": 8, "tireCompound": "Dry", "position": 3, "classPosition": 3,
+            "livePosition": 2, "liveClassPosition": 2, "lap": 5, "startPosOverall": 4,
+            "lastLapTime": 75.123, "bestLapTime": 74.982, "f2Time": 0.0, "estTime": 0.0,
+            "trackSurface": "OnTrack", "isPlayer": true, "onPitRoad": false,
+            "estimatedIrDeltaLive": 12, "estimatedIrDeltaOfficial": -8,
+            "classEstLapTime": 75.0, "rawFlags": 0,
+            "isRetired": false, "isFinished": false, "isTowed": false, "pitState": "none"
+        }))?,
+    };
+    let mut view = View {
+        computed: Some(Snapshot(Arc::new(Results {
+            field: Some(Arc::new(Table {
+                rows: vec![row],
+                ..Table::default()
+            })),
+            ..Results::default()
+        }))),
+        ..View::default()
+    };
+    let mut preferences = ShellPreferences::default();
+    let items = |composition: &Composition, view: &View| {
+        composition.items("DISPLAY2", now, Some(view), viewport)
+    };
+    assert_eq!(items(&composition, &view).len(), 1);
+    composition.connected = false;
+    assert_eq!(items(&composition, &view).len(), 1);
+    preferences.hud.hide_widgets_when_game_closed = true;
+    composition.apply_preferences(&preferences);
+    assert!(items(&composition, &view).is_empty());
+    composition.mode = Mode::Interact;
+    assert!(items(&composition, &view).is_empty());
+
+    composition.connected = true;
+    assert_eq!(items(&composition, &view).len(), 1);
+    preferences.hud.hide_all_widgets = true;
+    composition.apply_preferences(&preferences);
+    assert!(items(&composition, &view).is_empty());
+    assert_eq!(
+        composition.demand(["DISPLAY2"].into_iter(), now),
+        Demand::default()
+    );
+
+    view = View::default();
+    composition.connected = false;
+    composition.mode = Mode::Move;
+    assert!(items(&composition, &view).is_empty());
+    preferences.hud.hide_all_widgets = false;
+    composition.apply_preferences(&preferences);
+    assert_eq!(items(&composition, &view).len(), 1);
+    composition.mode = Mode::Passive;
+    assert!(items(&composition, &view).is_empty());
     Ok(())
 }

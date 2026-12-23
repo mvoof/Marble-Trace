@@ -15,6 +15,11 @@ pub mod theme {
     pub const SIDEBAR: u32 = 0x111216;
     pub const ELEVATED: u32 = 0x1d1f25;
     pub const TRACK: u32 = 0x414349;
+    pub const TRACK_SUNKEN: u32 = 0x0a0b0e;
+    pub const SUNKEN: u32 = 0x060709;
+    pub const SUNKEN_EDGE: u32 = 0xffffff0b;
+    pub const TEXT_DIM: u32 = 0x5e626d;
+    pub const DANGER_SOFT: u32 = 0x3a1c1f;
 }
 
 type Messages = FluentBundle<FluentResource>;
@@ -46,6 +51,10 @@ macro_rules! languages {
 
             pub fn tag(self) -> &'static str {
                 match self { $(Self::$variant => $tag),+ }
+            }
+
+            pub fn from_tag(tag: &str) -> Option<Self> {
+                Self::ALL.iter().copied().find(|language| language.tag() == tag)
             }
 
             fn resources(self) -> [&'static str; 2] {
@@ -191,4 +200,27 @@ fn locales_and_units() {
     assert_eq!(Units::Imperial.fuel(10.), "2.64 gal");
     assert_eq!(Units::Imperial.temperature(20.), "68.0 °F");
     assert_eq!(Units::Imperial.distance(10.), "32.8 ft");
+}
+
+#[test]
+fn shell_messages_exist_in_every_language() {
+    for language in Language::ALL {
+        let messages = language.messages();
+        assert_eq!(Language::from_tag(language.tag()), Some(*language));
+        for key in [
+            "trayShow",
+            "trayExit",
+            "exitTitle",
+            "exitDescription",
+            "cancel",
+            "hideToTray",
+        ] {
+            let id = format!("main-app-shell-{key}");
+            assert!(
+                messages.get_message(&id).is_some(),
+                "{} {id}",
+                language.tag()
+            );
+        }
+    }
 }

@@ -1414,3 +1414,10 @@ main-app-homePage-sessionLaps-deleteTitle = Удалить сессию?
 main-app-homePage-sessionLaps-deleteText = Сессия, её круги и их телеметрия уйдут из базы. Импорт больше не будет читать её файлы.
 main-app-homePage-sessionLaps-deleteFiles = Удалить и файлы .ibt
 main-app-homePage-sessionLaps-deleteFailed = Сессия не удалена
+
+main-app-shell-trayShow = Показать Marble Trace
+main-app-shell-trayExit = Выйти
+main-app-shell-exitTitle = Закрыть Marble Trace?
+main-app-shell-exitDescription = Чтобы оверлеи продолжили работать, скройте окно в области уведомлений.
+main-app-shell-cancel = Отмена
+main-app-shell-hideToTray = Скрыть в трей

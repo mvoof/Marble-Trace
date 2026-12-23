@@ -15,11 +15,19 @@ use std::{
     thread::{self, JoinHandle},
     time::{Duration, Instant},
 };
-use tokio::sync::oneshot;
+use tokio::sync::{oneshot, watch};
 
 const CAPACITY: usize = 32;
 const RETRY: Duration = Duration::from_secs(1);
 const READ_TIMEOUT_MS: u32 = 100;
+const TELEMETRY_GAP: Duration = Duration::from_secs(3);
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ConnectionStatus {
+    Idle,
+    Waiting,
+    Connected,
+}
 
 enum Request {
     Subscribe(Demand, oneshot::Sender<Screen>),
@@ -52,20 +60,27 @@ pub struct Telemetry {
     sender: Option<SyncSender<Request>>,
     thread: Option<JoinHandle<Activity>>,
     stop: SyncSender<()>,
+    status: watch::Receiver<ConnectionStatus>,
 }
 
 impl Telemetry {
     pub fn start() -> io::Result<Self> {
         let (sender, requests) = sync_channel(CAPACITY);
         let (stop, shutdown) = sync_channel(1);
+        let (publish_status, status) = watch::channel(ConnectionStatus::Idle);
         let thread = thread::Builder::new()
             .name("native-telemetry".into())
-            .spawn(move || run(requests, shutdown))?;
+            .spawn(move || run(requests, shutdown, publish_status))?;
         Ok(Self {
             sender: Some(sender),
             thread: Some(thread),
             stop,
+            status,
         })
+    }
+
+    pub fn status(&self) -> watch::Receiver<ConnectionStatus> {
+        self.status.clone()
     }
     fn submit<Reply>(
         &self,
@@ -134,7 +149,11 @@ fn handle(request: Request, clock: &mut Clock, source: Option<&mut Native<'_>>) 
     }
 }
 
-fn run(requests: Receiver<Request>, shutdown: Receiver<()>) -> Activity {
+fn run(
+    requests: Receiver<Request>,
+    shutdown: Receiver<()>,
+    status: watch::Sender<ConnectionStatus>,
+) -> Activity {
     let mut activity = Activity::default();
     let origin = Instant::now();
     let mut live = Live::default();
@@ -142,6 +161,8 @@ fn run(requests: Receiver<Request>, shutdown: Receiver<()>) -> Activity {
     let empty = SourceFrame::default();
     while shutdown.try_recv().is_err() {
         if let Some(mut source) = Native::connect(&mut live, origin) {
+            publish_status(&status, ConnectionStatus::Waiting);
+            let mut last_frame = Instant::now();
             loop {
                 if shutdown.try_recv().is_ok() {
                     return activity;
@@ -159,14 +180,24 @@ fn run(requests: Receiver<Request>, shutdown: Receiver<()>) -> Activity {
                     handle(request, &mut clock, Some(&mut source));
                 }
                 match read {
-                    SourceReadResult::Frame(frame) => clock.tick_session(
-                        source.live(),
-                        &frame,
-                        source.parsed(),
-                        source.capabilities(),
-                    ),
-                    SourceReadResult::NotReady => clock.tick(source.live(), &empty),
+                    SourceReadResult::Frame(frame) => {
+                        last_frame = Instant::now();
+                        publish_status(&status, ConnectionStatus::Connected);
+                        clock.tick_session(
+                            source.live(),
+                            &frame,
+                            source.parsed(),
+                            source.capabilities(),
+                        );
+                    }
+                    SourceReadResult::NotReady => {
+                        if last_frame.elapsed() >= TELEMETRY_GAP {
+                            publish_status(&status, ConnectionStatus::Waiting);
+                        }
+                        clock.tick(source.live(), &empty);
+                    }
                     SourceReadResult::Disconnected => {
+                        publish_status(&status, ConnectionStatus::Idle);
                         clock.tick(source.live(), &empty);
                         break;
                     }
@@ -192,4 +223,41 @@ fn run(requests: Receiver<Request>, shutdown: Receiver<()>) -> Activity {
         }
     }
     activity
+}
+
+fn publish_status(status: &watch::Sender<ConnectionStatus>, next: ConnectionStatus) {
+    status.send_if_modified(|previous| {
+        if *previous == next {
+            return false;
+        }
+
+        *previous = next;
+        true
+    });
+}
+
+#[test]
+fn connection_state_is_published_only_on_transitions() {
+    let (writer, mut reader) = watch::channel(ConnectionStatus::Idle);
+    publish_status(&writer, ConnectionStatus::Idle);
+    assert!(!reader.has_changed().unwrap());
+
+    publish_status(&writer, ConnectionStatus::Waiting);
+    assert!(reader.has_changed().unwrap());
+    assert_eq!(*reader.borrow_and_update(), ConnectionStatus::Waiting);
+
+    publish_status(&writer, ConnectionStatus::Connected);
+    assert!(reader.has_changed().unwrap());
+    assert_eq!(*reader.borrow_and_update(), ConnectionStatus::Connected);
+
+    publish_status(&writer, ConnectionStatus::Connected);
+    assert!(!reader.has_changed().unwrap());
+
+    publish_status(&writer, ConnectionStatus::Waiting);
+    assert!(reader.has_changed().unwrap());
+    assert_eq!(*reader.borrow_and_update(), ConnectionStatus::Waiting);
+
+    publish_status(&writer, ConnectionStatus::Idle);
+    assert!(reader.has_changed().unwrap());
+    assert_eq!(*reader.borrow_and_update(), ConnectionStatus::Idle);
 }

@@ -1400,3 +1400,10 @@ main-app-homePage-sessionLaps-deleteTitle = ¿Eliminar la sesión?
 main-app-homePage-sessionLaps-deleteText = La sesión, sus vueltas y su telemetría salen de la base de datos. La importación no volverá a leer sus archivos.
 main-app-homePage-sessionLaps-deleteFiles = Eliminar también los archivos .ibt
 main-app-homePage-sessionLaps-deleteFailed = La sesión no se eliminó
+
+main-app-shell-trayShow = Mostrar Marble Trace
+main-app-shell-trayExit = Salir
+main-app-shell-exitTitle = ¿Cerrar Marble Trace?
+main-app-shell-exitDescription = Puedes mantener las superposiciones activas ocultando la ventana en la bandeja del sistema.
+main-app-shell-cancel = Cancelar
+main-app-shell-hideToTray = Ocultar en la bandeja

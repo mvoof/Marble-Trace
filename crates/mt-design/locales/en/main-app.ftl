@@ -1400,3 +1400,10 @@ main-app-homePage-sessionLaps-deleteTitle = Delete session?
 main-app-homePage-sessionLaps-deleteText = The session, its laps and their telemetry leave the database. The import will not read its files again.
 main-app-homePage-sessionLaps-deleteFiles = Also delete the .ibt files
 main-app-homePage-sessionLaps-deleteFailed = The session was not deleted
+
+main-app-shell-trayShow = Show Marble Trace
+main-app-shell-trayExit = Exit
+main-app-shell-exitTitle = Close Marble Trace?
+main-app-shell-exitDescription = You can keep your overlays running by hiding the window in the system tray.
+main-app-shell-cancel = Cancel
+main-app-shell-hideToTray = Hide to tray

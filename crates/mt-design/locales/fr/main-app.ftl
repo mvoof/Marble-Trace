@@ -1400,3 +1400,10 @@ main-app-crewPage-cheatSheet-values = Valeurs possibles
 main-app-crewPage-cheatSheet-number = nombre
 main-app-crewPage-cheatSheet-numberNote = Les nombres de 0 à { $max } se disent en toutes lettres : « quarante », « cent vingt ».
 main-app-crewPage-cheatSheet-carNumberNote = Un numéro de voiture se prononce comme il est inscrit : « trente-trois », « zéro sept », « cinq cent douze ». Seules les voitures de la session sont reconnues.
+
+main-app-shell-trayShow = Afficher Marble Trace
+main-app-shell-trayExit = Quitter
+main-app-shell-exitTitle = Fermer Marble Trace ?
+main-app-shell-exitDescription = Vous pouvez garder les incrustations actives en masquant la fenêtre dans la zone de notification.
+main-app-shell-cancel = Annuler
+main-app-shell-hideToTray = Masquer dans la zone de notification

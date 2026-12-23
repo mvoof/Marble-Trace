@@ -1394,3 +1394,10 @@ main-app-homePage-sessionLaps-deleteTitle = 删除此会话？
 main-app-homePage-sessionLaps-deleteText = 该会话、其圈速及遥测数据将从数据库中移除。导入不会再读取其文件。
 main-app-homePage-sessionLaps-deleteFiles = 同时删除 .ibt 文件
 main-app-homePage-sessionLaps-deleteFailed = 会话未删除
+
+main-app-shell-trayShow = 显示 Marble Trace
+main-app-shell-trayExit = 退出
+main-app-shell-exitTitle = 关闭 Marble Trace？
+main-app-shell-exitDescription = 将窗口隐藏到系统托盘后，叠加层仍会运行。
+main-app-shell-cancel = 取消
+main-app-shell-hideToTray = 隐藏到托盘

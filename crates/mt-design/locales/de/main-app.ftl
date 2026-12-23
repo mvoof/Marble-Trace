@@ -1400,3 +1400,10 @@ main-app-crewPage-cheatSheet-values = Mögliche Werte
 main-app-crewPage-cheatSheet-number = Zahl
 main-app-crewPage-cheatSheet-numberNote = Zahlen von 0 bis { $max } werden ausgeschrieben: „vierzig“, „einhundertzwanzig“.
 main-app-crewPage-cheatSheet-carNumberNote = Fahrzeugnummern werden so gesprochen, wie sie angeschrieben sind: „dreiunddreißig“, „null sieben“, „fünfhundertzwölf“. Erkannt werden nur Fahrzeuge in der Session.
+
+main-app-shell-trayShow = Marble Trace anzeigen
+main-app-shell-trayExit = Beenden
+main-app-shell-exitTitle = Marble Trace schließen?
+main-app-shell-exitDescription = Wenn du das Fenster im Infobereich ausblendest, bleiben die Overlays aktiv.
+main-app-shell-cancel = Abbrechen
+main-app-shell-hideToTray = Im Infobereich ausblenden

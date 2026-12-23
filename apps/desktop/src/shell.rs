@@ -1,0 +1,403 @@
+use std::{
+    borrow::Cow,
+    cell::{Cell, RefCell},
+    collections::{HashMap, VecDeque},
+    rc::Rc,
+};
+
+use gpui::{prelude::*, *};
+use mt_app::shell::ShellPreferences;
+use mt_design::{theme::*, Catalog, Language};
+
+mod appearance;
+mod header;
+mod icons;
+mod settings;
+pub use settings::Tab as SettingsSection;
+
+pub type ShellSettings = ShellPreferences;
+
+type AppCallback = Rc<dyn Fn(&mut App)>;
+type SaveCallback = Rc<dyn Fn(ShellSettings, &mut App)>;
+type ModeCallback = Rc<dyn Fn(HudMode, &mut App)>;
+
+pub struct ShellCallbacks {
+    pub save: SaveCallback,
+    pub exit: AppCallback,
+    pub hide_to_tray: AppCallback,
+    pub mode: ModeCallback,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+pub enum HudMode {
+    #[default]
+    Normal,
+    Drag,
+    Interact,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+pub enum SimStatus {
+    #[default]
+    Idle,
+    Waiting,
+    Connected,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Section {
+    #[default]
+    Home,
+    Widgets,
+    Layouts,
+    Crew,
+    Analysis,
+    Settings,
+}
+
+impl Section {
+    fn title(self) -> &'static str {
+        match self {
+            Self::Home => "appHeader.sections.home",
+            Self::Widgets => "appHeader.sections.widgets",
+            Self::Layouts => "appHeader.sections.layouts",
+            Self::Crew => "appHeader.sections.crew",
+            Self::Analysis => "appHeader.sections.analysis",
+            Self::Settings => "appHeader.sections.settings",
+        }
+    }
+}
+
+pub fn catalog_for(settings: &ShellSettings) -> Catalog {
+    let locale = sys_locale::get_locale();
+    let tag = settings.language.resolve(locale.as_deref()).tag();
+    Catalog::new(Language::from_tag(tag).unwrap_or(Language::En))
+}
+
+type SelectBounds = Rc<Cell<Option<Bounds<Pixels>>>>;
+
+type SectionView = Rc<dyn Fn(&Catalog, &mut Window, &mut App) -> AnyElement>;
+
+pub struct Shell {
+    settings: ShellSettings,
+    callbacks: ShellCallbacks,
+    catalog: Catalog,
+    focus: FocusHandle,
+    section: Section,
+    views: HashMap<Section, SectionView>,
+    settings_views: HashMap<settings::Tab, SectionView>,
+    notices: VecDeque<String>,
+    exit_requested: bool,
+    exit_pending: bool,
+    hud_mode: HudMode,
+    settings_tab: settings::Tab,
+    settings_scroll: ScrollHandle,
+    settings_nav_scroll: ScrollHandle,
+    settings_focus: RefCell<HashMap<ElementId, FocusHandle>>,
+    reveal_focus: Rc<RefCell<Option<FocusHandle>>>,
+    animation: Entity<appearance::Animation>,
+    cursor_trail: appearance::CursorTrail,
+    sim_status: SimStatus,
+    open_select: Option<settings::OpenSelect>,
+    select_bounds: RefCell<HashMap<&'static str, SelectBounds>>,
+}
+
+impl Shell {
+    pub fn load_fonts(app: &App) -> anyhow::Result<()> {
+        app.text_system().add_fonts(vec![
+            Cow::Borrowed(include_bytes!("../assets/exo2.ttf")),
+            Cow::Borrowed(include_bytes!("../assets/jetbrains-mono400.ttf")),
+            Cow::Borrowed(include_bytes!(
+                "../../../public/fonts/NotoSansSC-Regular.otf"
+            )),
+        ])
+    }
+
+    pub fn new(settings: ShellSettings, callbacks: ShellCallbacks, cx: &mut Context<Self>) -> Self {
+        Self {
+            catalog: catalog_for(&settings),
+            settings,
+            callbacks,
+            focus: cx.focus_handle(),
+            section: Section::default(),
+            views: Default::default(),
+            settings_views: Default::default(),
+            notices: VecDeque::new(),
+            exit_requested: false,
+            exit_pending: false,
+            hud_mode: HudMode::default(),
+            settings_tab: settings::Tab::default(),
+            settings_scroll: ScrollHandle::new(),
+            settings_nav_scroll: ScrollHandle::new(),
+            settings_focus: Default::default(),
+            reveal_focus: Default::default(),
+            animation: cx.new(|_| appearance::Animation::new(settings)),
+            cursor_trail: Default::default(),
+            sim_status: Default::default(),
+            open_select: None,
+            select_bounds: Default::default(),
+        }
+    }
+
+    pub fn focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        window.focus(&self.focus, cx);
+    }
+
+    pub fn set_sim_status(&mut self, status: SimStatus, cx: &mut Context<Self>) {
+        if self.sim_status != status {
+            self.sim_status = status;
+            self.animation.update(cx, |animation, cx| {
+                animation.set_connected(status == SimStatus::Connected, cx);
+            });
+            cx.notify();
+        }
+    }
+
+    fn header_style(&self) -> mt_app::shell::HeaderAnimationMode {
+        appearance::style(&self.settings)
+    }
+
+    /// The callback owns its section content and receives the active locale on each render.
+    #[expect(
+        dead_code,
+        reason = "installed by the separate native section migrations"
+    )]
+    pub fn attach_section(
+        &mut self,
+        section: Section,
+        render: impl Fn(&Catalog, &mut Window, &mut App) -> AnyElement + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        self.views.insert(section, Rc::new(render));
+        cx.notify();
+    }
+
+    /// The callback owns one Settings sidebar destination.
+    #[expect(
+        dead_code,
+        reason = "installed by the separate native settings migrations"
+    )]
+    pub fn attach_settings_section(
+        &mut self,
+        tab: SettingsSection,
+        render: impl Fn(&Catalog, &mut Window, &mut App) -> AnyElement + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        self.settings_views.insert(tab, Rc::new(render));
+        cx.notify();
+    }
+
+    pub fn notify_error(&mut self, message: String, cx: &mut Context<Self>) {
+        const MAX_NOTICES: usize = 8;
+        if self.notices.back() == Some(&message) {
+            return;
+        }
+
+        if self.notices.len() == MAX_NOTICES {
+            self.notices.pop_front();
+        }
+
+        self.notices.push_back(message);
+        cx.notify();
+    }
+
+    pub fn request_exit(&mut self, cx: &mut Context<Self>) {
+        if self.hud_mode != HudMode::Normal {
+            self.reset_mode(cx);
+            (self.callbacks.mode)(HudMode::Normal, cx);
+        }
+
+        if !self.exit_pending {
+            self.exit_requested = true;
+            cx.notify();
+        }
+    }
+
+    pub fn reset_mode(&mut self, cx: &mut Context<Self>) {
+        if self.hud_mode != HudMode::Normal {
+            self.hud_mode = HudMode::Normal;
+            cx.notify();
+        }
+    }
+
+    fn set_mode(&mut self, mode: HudMode, cx: &mut Context<Self>) {
+        self.hud_mode = if self.hud_mode == mode {
+            HudMode::Normal
+        } else {
+            mode
+        };
+        (self.callbacks.mode)(self.hud_mode, cx);
+        cx.notify();
+    }
+
+    fn change(&mut self, change: impl FnOnce(&mut ShellSettings), cx: &mut Context<Self>) {
+        let language = self.settings.language;
+        change(&mut self.settings);
+        if self.settings.language != language {
+            self.catalog = catalog_for(&self.settings);
+        }
+
+        if !self.settings.header_animation || !self.settings.holiday_options.cursor_trail {
+            self.cursor_trail.reset();
+        }
+
+        self.animation.update(cx, |animation, cx| {
+            animation.update_settings(self.settings, cx)
+        });
+        (self.callbacks.save)(self.settings, cx);
+        cx.notify();
+    }
+
+    fn prompt_exit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.exit_requested = false;
+        self.exit_pending = true;
+        let reply = window.prompt(
+            PromptLevel::Info,
+            &self.catalog.text("shell.exitTitle"),
+            Some(&self.catalog.text("shell.exitDescription")),
+            &[
+                PromptButton::cancel(self.catalog.text("shell.cancel")),
+                PromptButton::new(self.catalog.text("shell.hideToTray")),
+                PromptButton::new(self.catalog.text("shell.trayExit")),
+            ],
+            cx,
+        );
+        cx.spawn_in(window, async move |shell, cx| {
+            let answer = reply.await.ok();
+            let _ = shell.update(cx, |shell, cx| {
+                shell.exit_pending = false;
+                match answer {
+                    Some(1) => (shell.callbacks.hide_to_tray)(cx),
+                    Some(2) => (shell.callbacks.exit)(cx),
+                    _ => {}
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn notice(&self, message: &str, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
+            .items_center()
+            .gap_3()
+            .rounded_md()
+            .px_3()
+            .py_2()
+            .mx_4()
+            .mb_4()
+            .border_1()
+            .border_color(rgb(EDGE))
+            .bg(rgb(ELEVATED))
+            .child(div().flex_1().min_w_0().child(message.to_owned()))
+            .child(
+                mt_ui::button(
+                    "dismiss-notification",
+                    self.catalog.text("appHeader.window.close"),
+                    false,
+                )
+                .on_click(cx.listener(|shell, _, _, cx| {
+                    shell.notices.pop_front();
+                    cx.notify();
+                })),
+            )
+    }
+}
+
+impl Render for Shell {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.exit_requested {
+            let shell = cx.entity();
+            window.defer(cx, move |window, cx| {
+                shell.update(cx, |shell, cx| {
+                    if shell.exit_requested {
+                        shell.prompt_exit(window, cx);
+                    }
+                });
+            });
+        }
+
+        let content = if let Some(view) = self.views.get(&self.section) {
+            view(&self.catalog, window, cx)
+        } else if self.section == Section::Settings {
+            self.render_settings(window, cx).into_any_element()
+        } else {
+            div()
+                .p_5()
+                .text_xl()
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(self.catalog.text(self.section.title()))
+                .into_any_element()
+        };
+
+        let show_sparkles = self.settings.header_animation
+            && self.header_style() == mt_app::shell::HeaderAnimationMode::Holiday
+            && self.settings.holiday_options.cursor_trail;
+
+        div()
+            .id("shell")
+            .relative()
+            .when(show_sparkles, |root| {
+                root.on_mouse_move(cx.listener(|shell, event: &MouseMoveEvent, _, cx| {
+                    shell.cursor_trail.move_pointer(event.position);
+                    cx.notify();
+                }))
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|shell, event: &MouseDownEvent, _, cx| {
+                        shell.cursor_trail.click(event.position);
+                        cx.notify();
+                    }),
+                )
+            })
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(|shell, event: &KeyDownEvent, window, cx| {
+                if event.keystroke.key == "tab"
+                    && !event.keystroke.modifiers.control
+                    && !event.keystroke.modifiers.alt
+                    && !event.keystroke.modifiers.platform
+                {
+                    if shell.open_select.take().is_some() {
+                        cx.notify();
+                    }
+                    if event.keystroke.modifiers.shift {
+                        window.focus_prev(cx);
+                    } else {
+                        window.focus_next(cx);
+                    }
+                    *shell.reveal_focus.borrow_mut() = window.focused(cx);
+                    cx.stop_propagation();
+                }
+            }))
+            .size_full()
+            .flex()
+            .flex_col()
+            .bg(rgb(BACKGROUND))
+            .text_color(rgb(WHITE))
+            .text_sm()
+            .font_family(if self.catalog.language() == Language::Zh {
+                "Noto Sans SC"
+            } else {
+                "Exo 2"
+            })
+            .when(!window.is_maximized(), |root| {
+                root.rounded(px(10.)).overflow_hidden()
+            })
+            .child(self.render_header(window, cx))
+            .child(div().flex_1().min_h_0().child(content))
+            .children(self.notices.front().map(|message| self.notice(message, cx)))
+            .when(show_sparkles, |root| {
+                root.child(self.cursor_trail.render(window))
+            })
+            .when(!window.is_maximized(), |root| {
+                root.child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .rounded(px(10.))
+                        .border_1()
+                        .border_color(rgba(SUNKEN_EDGE)),
+                )
+            })
+    }
+}

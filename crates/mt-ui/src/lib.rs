@@ -108,9 +108,34 @@ pub fn switch(on: bool, large: bool) -> Div {
         .h(px(height))
         .px(px(2.))
         .rounded_full()
-        .bg(rgb(if on { WHITE } else { TRACK }))
+        .bg(rgb(if on { WHITE } else { CARD }))
         .when(on, |row| row.justify_end())
-        .child(div().size(px(height - 4.)).rounded_full().bg(rgb(0xffffff)))
+        .child(div().size(px(height - 4.)).rounded_full().bg(rgb(TEXT_DIM)))
+}
+
+/// A focusable control with pointer, Space and Enter activation.
+pub fn button(
+    id: impl Into<ElementId>,
+    text: impl Into<SharedString>,
+    selected: bool,
+) -> Stateful<Div> {
+    let text = text.into();
+    div()
+        .id(id)
+        .role(Role::Button)
+        .aria_label(text.clone())
+        .focusable()
+        .tab_stop(true)
+        .cursor_pointer()
+        .rounded_md()
+        .border_1()
+        .border_color(rgb(if selected { TRACK } else { EDGE }))
+        .bg(rgb(if selected { TRACK } else { RAISED }))
+        .focus(|style| style.border_color(rgb(WHITE)))
+        .hover(|style| style.bg(rgb(ELEVATED)))
+        .px_3()
+        .py_1()
+        .child(text)
 }
 
 #[cfg(test)]

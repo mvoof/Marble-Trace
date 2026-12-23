@@ -1,6 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $start = [System.Diagnostics.ProcessStartInfo]::new()
 $start.FileName = (Resolve-Path "$PSScriptRoot/../../src-tauri/target/debug/mt-desktop.exe").Path
+$start.Arguments = '0 default live'
 $start.UseShellExecute = $false
 $start.RedirectStandardInput = $true
 

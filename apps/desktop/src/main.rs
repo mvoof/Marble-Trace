@@ -1,13 +1,15 @@
-//! Windows composition prototype. Isolated profile by default.
+//! Native Windows desktop and the isolated composition proofs.
 mod disc;
 mod hud;
 mod input_trace;
+mod lifecycle;
 mod meter;
 mod overlay;
 mod proof_frame;
 mod radar;
 mod scene;
 mod settings_prototype;
+mod shell;
 mod standings;
 mod track_map;
 use standings::Panel;
@@ -105,6 +107,17 @@ async fn open<T: Playback>(
         .detach();
     }
     println!("Type q and press Enter in this console to quit.");
+    let receiver = console_quit();
+    app.spawn(async move |app| {
+        if receiver.await.is_ok() {
+            app.update(|app| app.quit());
+        }
+    })
+    .detach();
+    Ok(panel)
+}
+
+fn console_quit() -> futures::channel::oneshot::Receiver<()> {
     let (sender, receiver) = futures::channel::oneshot::channel();
     std::thread::spawn(move || {
         for line in std::io::stdin().lines().map_while(Result::ok) {
@@ -118,16 +131,10 @@ async fn open<T: Playback>(
             }
         }
     });
-    app.spawn(async move |app| {
-        if receiver.await.is_ok() {
-            app.update(|app| app.quit());
-        }
-    })
-    .detach();
-    Ok(panel)
+    receiver
 }
 
-const USAGE: &str = "Usage: mt-desktop --hud [--demo] (all displays) or mt-desktop [monitor-index [scene|settings|default|minimal-columns|with-all-columns|tauri|radar|track-map|input-trace|g-meter [live|frame [scale 0.5..2]]]]
+const USAGE: &str = "Usage: mt-desktop [--shell] or mt-desktop --hud [--demo] (all displays) or mt-desktop monitor-index [scene|settings|default|minimal-columns|with-all-columns|tauri|radar|track-map|input-trace|g-meter [live|frame [scale 0.5..2]]]
 track-map [live|frame 0..10] [scale] (waiting, recording, default, sectors, pace car, outlined zones, dim, rotated, crossing x3)
 input-trace [live|frame] [scale] [sequence|Showcase|HeavyBraking|TrailBraking|OnlyGraphic|NoTrace|SteeringLeft|SteeringRight] [chart-width 80..1200]
 sequence frames 0..209, stills frame 0.
@@ -162,6 +169,10 @@ fn main() -> Result<ExitCode> {
     if matches!(first.as_deref(), Some("--help" | "-h")) {
         println!("{USAGE}");
         return Ok(ExitCode::SUCCESS);
+    }
+    if matches!(first.as_deref(), None | Some("--shell")) {
+        ensure!(args.next().is_none(), "{USAGE}");
+        return lifecycle::run(profile_directory()?);
     }
     let all = first.as_deref() == Some("--hud");
     let monitor = first

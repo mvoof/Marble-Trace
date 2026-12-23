@@ -1400,3 +1400,10 @@ main-app-crewPage-cheatSheet-values = Valores que você pode informar
 main-app-crewPage-cheatSheet-number = número
 main-app-crewPage-cheatSheet-numberNote = Números de 0 a { $max } são ditos por extenso: “quarenta”, “cento e vinte”.
 main-app-crewPage-cheatSheet-carNumberNote = O número do carro é falado como está pintado: “trinta e três”, “zero sete”, “quinhentos e doze”. Só são reconhecidos carros da sessão.
+
+main-app-shell-trayShow = Mostrar Marble Trace
+main-app-shell-trayExit = Sair
+main-app-shell-exitTitle = Fechar o Marble Trace?
+main-app-shell-exitDescription = Você pode manter as sobreposições ativas ocultando a janela na bandeja do sistema.
+main-app-shell-cancel = Cancelar
+main-app-shell-hideToTray = Ocultar na bandeja
