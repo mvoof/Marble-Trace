@@ -200,6 +200,7 @@ impl Shell {
                 ))
                 .when(!narrow, |item| item.child(div().truncate().child(text)))
                 .on_click(cx.listener(move |shell, _, _, cx| {
+                    shell.clear_binding_widget_filter(cx);
                     if shell.settings_tab != tab {
                         shell.cancel_binding_capture(cx);
                         shell.settings_tab = tab;

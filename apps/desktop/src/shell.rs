@@ -204,6 +204,9 @@ impl Shell {
     }
 
     fn select_section(&mut self, next: Section, window: &mut Window, cx: &mut Context<Self>) {
+        if next == Section::Settings {
+            self.clear_binding_widget_filter(cx);
+        }
         if self.section != next {
             if let Some(exit) = self.section_exits.get(&self.section) {
                 exit(window, cx);
@@ -241,6 +244,12 @@ impl Shell {
     pub fn cancel_binding_capture(&self, cx: &mut Context<Self>) {
         if let Some(page) = &self.bindings {
             page.update(cx, |page, cx| page.cancel(cx));
+        }
+    }
+
+    fn clear_binding_widget_filter(&self, cx: &mut Context<Self>) {
+        if let Some(page) = &self.bindings {
+            page.update(cx, |page, cx| page.clear_widget_filter(cx));
         }
     }
 

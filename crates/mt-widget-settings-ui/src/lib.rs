@@ -647,7 +647,7 @@ impl Render for Panel {
             let hotkeys = widget.hotkeys != Some(false);
             let toggle = self.toggle(
                 Toggle {
-                    id: "hotkeys",
+                    id: "widget-hotkeys-participation",
                     title: self.catalog.text("layoutEditor.hotkeysActOn"),
                     description: Some(self.catalog.text("layoutEditor.hotkeysActOnDesc")),
                     value: hotkeys,
@@ -657,7 +657,20 @@ impl Render for Panel {
                 cx,
             );
             root = root
-                .child(self.group("hotkeys", div().children(summary).child(toggle), cx))
+                .child(
+                    self.group(
+                        "hotkeys",
+                        div().children(summary).child(
+                            div()
+                                .mt_3()
+                                .pt_3()
+                                .border_t_1()
+                                .border_color(rgb(ELEVATED))
+                                .child(toggle),
+                        ),
+                        cx,
+                    ),
+                )
                 .child(self.reset_control(cx));
         }
         root.children(self.error.clone().map(hint))

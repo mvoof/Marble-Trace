@@ -89,8 +89,13 @@ impl BindingsPage {
 
     pub fn filter_widget(&mut self, widget: String, cx: &mut Context<Self>) {
         self.filtered = Some(widget);
-        self.key_search = None;
         cx.notify();
+    }
+
+    pub fn clear_widget_filter(&mut self, cx: &mut Context<Self>) {
+        if self.filtered.take().is_some() {
+            cx.notify();
+        }
     }
 
     fn listen(&mut self, target: Capture, cx: &mut Context<Self>) {
@@ -423,7 +428,7 @@ impl BindingsPage {
                     .entries()
                     .iter()
                     .filter(|action| action.owner == kind)
-                    .map(|action| self.row(action, &model, &devices, 0, window, cx)),
+                    .map(|action| self.row(action, &model, &devices, None, window, cx)),
             )
     }
 
@@ -486,10 +491,12 @@ impl BindingsPage {
         action: &HotkeyActionSpec,
         model: &Bindings,
         devices: &[InputDevice],
-        index: usize,
+        index: Option<usize>,
+
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
+        let summary = index.is_none();
         let bindings = model.bindings_for(&action.id);
         let id = action.id.clone();
         let mut row = div()
@@ -497,9 +504,9 @@ impl BindingsPage {
             .flex()
             .items_center()
             .justify_between()
-            .gap(px(16.))
+            .gap(px(if summary { 12. } else { 16. }))
             .text_size(px(13.))
-            .when(index > 0, |row| {
+            .when(index.is_some_and(|index| index > 0), |row| {
                 row.mt_2().pt_2().border_t_1().border_color(rgb(ELEVATED))
             })
             .child(div().min_w_0().child(self.action_label(action, model)));
@@ -568,23 +575,23 @@ impl BindingsPage {
                     .id(("binding-chip", index))
                     .flex()
                     .items_center()
-                    .gap(px(6.))
-                    .py(px(3.))
-                    .px(px(10.))
-                    .rounded(px(6.))
+                    .gap(px(if summary { 4. } else { 6. }))
+                    .py(px(if summary { 2. } else { 3. }))
+                    .px(px(if summary { 8. } else { 10. }))
+                    .rounded(px(if summary { 4. } else { 6. }))
                     .border_1()
                     .border_color(rgb(if color == WHITE || offline {
                         EDGE
                     } else {
                         color
                     }))
-                    .bg(rgb(RAISED))
+                    .bg(rgb(if summary { BACKGROUND } else { RAISED }))
                     .text_color(rgb(if !conflicts.is_empty() {
                         CONFLICT
                     } else {
                         color
                     }))
-                    .text_size(px(12.))
+                    .text_size(px(if summary { 11. } else { 12. }))
                     .font_family("JetBrains Mono")
                     .when(!message.is_empty(), |chip| {
                         chip.tooltip(move |_, cx| {
@@ -729,8 +736,7 @@ impl Render for BindingsPage {
                     .child(
                         mt_ui::button("all-bindings", self.catalog.text("bindings.showAll"), false)
                             .on_click(cx.listener(|page, _, _, cx| {
-                                page.filtered = None;
-                                cx.notify();
+                                page.clear_widget_filter(cx);
                             })),
                     ),
             );
@@ -765,7 +771,7 @@ impl Render for BindingsPage {
             let rows = actions
                 .iter()
                 .enumerate()
-                .map(|(index, action)| self.row(action, &model, &devices, index, window, cx));
+                .map(|(index, action)| self.row(action, &model, &devices, Some(index), window, cx));
             body = body.child(
                 div()
                     .when(group_index > 0, |group| group.mt(px(32.)))
