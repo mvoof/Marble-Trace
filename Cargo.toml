@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/mt-design", "crates/mt-ui", "crates/mt-app", "crates/mt-presentation", "crates/mt-screen", "crates/mt-widgets", "crates/mt-widget-settings-ui", "src-tauri", "src-tauri/crates/*", "apps/desktop", "apps/web-proof"]
+members = ["crates/mt-design", "crates/mt-ui", "crates/mt-app", "crates/mt-platform-win", "crates/mt-presentation", "crates/mt-screen", "crates/mt-widgets", "crates/mt-widget-settings-ui", "src-tauri", "src-tauri/crates/*", "apps/desktop", "apps/web-proof"]
 resolver = "2"
 
 [workspace.package]

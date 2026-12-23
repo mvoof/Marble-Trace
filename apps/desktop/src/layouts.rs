@@ -14,7 +14,7 @@ use mt_app::{
 use mt_design::{theme::*, Catalog, Language};
 use mt_presentation::Content;
 use mt_ui::input::{InputEvent, InputState};
-use mt_widget_settings_ui::{Change, Panel, Read, Surface};
+use mt_widget_settings_ui::{BindingSummary, Change, Panel, Read, Surface};
 use mt_widgets::Registry;
 use std::{
     collections::{HashMap, HashSet},
@@ -56,6 +56,7 @@ pub struct Layouts {
     _activation: Option<Subscription>,
     picked: Option<InstanceId>,
     panel: Option<Entity<Panel>>,
+    bindings: Option<BindingSummary>,
     screen_focus: Option<String>,
     target_screen: Option<String>,
     attached: Vec<(String, Geometry)>,
@@ -110,6 +111,7 @@ impl Layouts {
             _activation: None,
             picked: None,
             panel: None,
+            bindings: None,
             screen_focus: None,
             target_screen: None,
             attached: Vec::new(),
@@ -165,6 +167,11 @@ impl Layouts {
         self.open(None, cx);
     }
 
+    pub fn with_bindings(mut self, bindings: BindingSummary) -> Self {
+        self.bindings = Some(bindings);
+        self
+    }
+
     pub fn localize(&mut self, language: Language, cx: &mut Context<Self>) {
         if self.catalog.language() != language {
             self.catalog = Catalog::new(language);
@@ -212,6 +219,7 @@ impl Layouts {
                     Surface::Layouts,
                     self.catalog.language(),
                 )
+                .with_bindings(self.bindings.clone())
             })
         });
         if let Some(target) = &target {

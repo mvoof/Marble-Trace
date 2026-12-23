@@ -19,6 +19,7 @@ use std::{
 
 pub type Read = Rc<dyn Fn(&PanelTarget) -> Option<Widget>>;
 pub type Change = Rc<dyn Fn(&PanelTarget, WidgetEdit, &mut App) -> Result<(), String>>;
+pub type BindingSummary = Rc<dyn Fn(&str, &mut Window, &mut App) -> Div>;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Surface {
@@ -80,6 +81,7 @@ pub struct Panel {
     read: Read,
     change: Change,
     surface: Surface,
+    bindings: Option<BindingSummary>,
     expanded: HashMap<PanelTarget, HashSet<&'static str>>,
     catalog: Catalog,
     width: Pixels,
@@ -105,6 +107,7 @@ impl Panel {
             read,
             change,
             surface,
+            bindings: None,
             catalog: Catalog::new(language),
             width: px(440.),
             title: None,
@@ -116,6 +119,11 @@ impl Panel {
             reset_target: None,
             reset_bounds: Rc::new(Cell::new(Bounds::default())),
         }
+    }
+
+    pub fn with_bindings(mut self, bindings: Option<BindingSummary>) -> Self {
+        self.bindings = bindings;
+        self
     }
 
     pub fn configure(
@@ -613,7 +621,17 @@ impl Render for Panel {
                 .children(COLORS.map(|color| self.opacity(color, &widget, window, cx)));
             root = root.child(self.group("background", colors, cx));
         }
-        if self.surface == Surface::Layouts && matches!(self.target, PanelTarget::Instance { .. }) {
+        let summary = self
+            .bindings
+            .as_ref()
+            .map(|summary| summary(&widget.r#type, window, cx));
+        if self.surface == Surface::Widgets {
+            if let Some(summary) = summary {
+                root = root.child(self.group("hotkeys", summary, cx));
+            }
+        } else if self.surface == Surface::Layouts
+            && matches!(self.target, PanelTarget::Instance { .. })
+        {
             let visibility = self.toggle(
                 Toggle {
                     id: "enabled",
@@ -639,7 +657,7 @@ impl Render for Panel {
                 cx,
             );
             root = root
-                .child(self.group("hotkeys", div().child(toggle), cx))
+                .child(self.group("hotkeys", div().children(summary).child(toggle), cx))
                 .child(self.reset_control(cx));
         }
         root.children(self.error.clone().map(hint))

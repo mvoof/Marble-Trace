@@ -10,7 +10,7 @@ use mt_app::{
 };
 use mt_design::{theme::*, Catalog, Language};
 use mt_presentation::{Content, Frame, Item};
-use mt_widget_settings_ui::{Change, Panel, Read, Surface};
+use mt_widget_settings_ui::{BindingSummary, Change, Panel, Read, Surface};
 use mt_widgets::Registry;
 use std::{collections::HashMap, rc::Rc, sync::Arc, time::Instant};
 
@@ -34,6 +34,7 @@ pub struct Widgets {
     catalog: Catalog,
     selected: Option<&'static str>,
     panel: Option<Entity<Panel>>,
+    bindings: Option<BindingSummary>,
     fit: bool,
     body: ScrollHandle,
     menu: ScrollHandle,
@@ -65,6 +66,7 @@ impl Widgets {
             catalog: Catalog::new(Language::En),
             selected: None,
             panel: None,
+            bindings: None,
             fit: true,
             body: ScrollHandle::new(),
             menu: ScrollHandle::new(),
@@ -82,6 +84,11 @@ impl Widgets {
             self.previews.clone(),
             directory,
         )
+    }
+
+    pub fn with_bindings(mut self, bindings: BindingSummary) -> Self {
+        self.bindings = Some(bindings);
+        self
     }
 
     pub fn localize(&mut self, language: Language, cx: &mut Context<Self>) {
@@ -117,6 +124,7 @@ impl Widgets {
                     Surface::Widgets,
                     self.catalog.language(),
                 )
+                .with_bindings(self.bindings.clone())
             })
         });
         cx.notify();

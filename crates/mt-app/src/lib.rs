@@ -113,6 +113,7 @@ fn slow_screen_receives_the_latest_complete_frame() {
     assert!(!screen.has_changed().unwrap());
 }
 
+pub mod bindings;
 #[cfg(test)]
 mod graph;
 pub mod profile;

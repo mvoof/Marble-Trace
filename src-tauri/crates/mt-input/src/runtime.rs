@@ -24,31 +24,53 @@ pub struct InputRuntime {
     enabled: Arc<AtomicBool>,
     running: Arc<AtomicBool>,
     devices: Arc<Mutex<Vec<DeviceIdentity>>>,
+    worker: Option<thread::JoinHandle<()>>,
 }
 
 impl InputRuntime {
     pub fn start(host: InputHost) -> Self {
-        let enabled = Arc::new(AtomicBool::new(true));
+        Self::start_polling(host, true, None)
+    }
+
+    /// The native application enrolls already held controls without firing them
+    /// on the first observation after polling was idle.
+    pub fn start_observed(host: InputHost, on_baseline: super::EdgeHandler) -> Self {
+        Self::start_polling(host, false, Some(on_baseline))
+    }
+
+    fn start_polling(
+        host: InputHost,
+        initially_enabled: bool,
+        on_baseline: Option<super::EdgeHandler>,
+    ) -> Self {
+        let enabled = Arc::new(AtomicBool::new(initially_enabled));
         let running = Arc::new(AtomicBool::new(true));
         let devices = Arc::new(Mutex::new(Vec::new()));
 
-        let runtime = Self {
-            enabled: enabled.clone(),
-            running: running.clone(),
-            devices: devices.clone(),
+        let worker = {
+            let enabled = enabled.clone();
+            let running = running.clone();
+            let devices = devices.clone();
+            thread::Builder::new()
+                .name("input-poll".to_string())
+                .spawn(move || poll_loop(host, enabled, running, devices, on_baseline))
+                .map_err(|error| tracing::error!("failed to start input poll thread: {error}"))
+                .ok()
         };
-
-        thread::Builder::new()
-            .name("input-poll".to_string())
-            .spawn(move || poll_loop(host, enabled, running, devices))
-            .map_err(|error| tracing::error!("failed to start input poll thread: {error}"))
-            .ok();
-
-        runtime
+        Self {
+            enabled,
+            running,
+            devices,
+            worker,
+        }
     }
 
     pub fn set_polling_enabled(&self, value: bool) {
-        self.enabled.store(value, Ordering::Relaxed);
+        if self.enabled.swap(value, Ordering::Relaxed) != value {
+            if let Some(worker) = &self.worker {
+                worker.thread().unpark();
+            }
+        }
     }
 
     /// Snapshot of what is attached right now, for the reconcile command.
@@ -63,6 +85,9 @@ impl InputRuntime {
 impl Drop for InputRuntime {
     fn drop(&mut self) {
         self.running.store(false, Ordering::Relaxed);
+        if let Some(worker) = self.worker.take() {
+            worker.thread().unpark();
+        }
     }
 }
 
@@ -71,6 +96,7 @@ fn poll_loop(
     enabled: Arc<AtomicBool>,
     running: Arc<AtomicBool>,
     devices: Arc<Mutex<Vec<DeviceIdentity>>>,
+    on_baseline: Option<super::EdgeHandler>,
 ) {
     let InputHost {
         sink,
@@ -108,6 +134,7 @@ fn poll_loop(
         }
     };
 
+    let mut previous_polling = false;
     while running.load(Ordering::Relaxed) {
         // Enumeration runs even when button polling is off: the settings screen
         // has to show a wheel being plugged in before any binding exists for it,
@@ -135,20 +162,38 @@ fn poll_loop(
         }
 
         // Reading button state is what the on/off switch actually gates.
-        if enabled.load(Ordering::Relaxed) {
-            for edge in session.poll() {
-                let event = InputButtonEvent {
-                    device_id: edge.device_id,
-                    button: edge.button,
-                    pressed: edge.pressed,
-                };
-
+        let polling = enabled.load(Ordering::Relaxed);
+        if polling {
+            let edges = if let Some(baseline) = &on_baseline {
+                let (edges, seeded) = session.poll_observed(!previous_polling);
+                for edge in seeded {
+                    baseline(&input_event(edge));
+                }
+                edges
+            } else {
+                session.poll()
+            };
+            for edge in edges {
+                let event = input_event(edge);
                 on_edge(&event);
-
                 let _ = sink.emit(INPUT_BUTTON_EVENT, &event);
             }
         }
 
-        thread::sleep(POLL_INTERVAL);
+        previous_polling = polling;
+        let wait = if polling || on_baseline.is_none() {
+            POLL_INTERVAL
+        } else {
+            session.enumeration_wait()
+        };
+        thread::park_timeout(wait);
+    }
+}
+
+fn input_event(edge: super::dinput::ButtonEdge) -> InputButtonEvent {
+    InputButtonEvent {
+        device_id: edge.device_id,
+        button: edge.button,
+        pressed: edge.pressed,
     }
 }

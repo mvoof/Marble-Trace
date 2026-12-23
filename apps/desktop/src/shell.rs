@@ -10,6 +10,8 @@ use mt_app::shell::ShellPreferences;
 use mt_design::{theme::*, Catalog, Language};
 
 mod appearance;
+mod bindings;
+pub(crate) use bindings::{BindingsPage, Edit as BindingEdit};
 mod header;
 pub(crate) mod icons;
 mod settings;
@@ -88,10 +90,12 @@ pub struct Shell {
     views: HashMap<Section, SectionView>,
     section_exits: HashMap<Section, SectionExit>,
     settings_views: HashMap<settings::Tab, SectionView>,
+    bindings: Option<Entity<BindingsPage>>,
     notices: VecDeque<String>,
     exit_requested: bool,
     exit_pending: bool,
     hud_mode: HudMode,
+    hud_mode_epoch: u64,
     settings_tab: settings::Tab,
     settings_scroll: ScrollHandle,
     settings_nav_scroll: ScrollHandle,
@@ -136,10 +140,12 @@ impl Shell {
             views: Default::default(),
             section_exits: Default::default(),
             settings_views: Default::default(),
+            bindings: None,
             notices: VecDeque::new(),
             exit_requested: false,
             exit_pending: false,
             hud_mode: HudMode::default(),
+            hud_mode_epoch: 0,
             settings_tab: settings::Tab::default(),
             settings_scroll: ScrollHandle::new(),
             settings_nav_scroll: ScrollHandle::new(),
@@ -202,16 +208,13 @@ impl Shell {
             if let Some(exit) = self.section_exits.get(&self.section) {
                 exit(window, cx);
             }
+            self.cancel_binding_capture(cx);
             self.section = next;
             cx.notify();
         }
     }
 
     /// The callback owns one Settings sidebar destination.
-    #[expect(
-        dead_code,
-        reason = "installed by the separate native settings migrations"
-    )]
     pub fn attach_settings_section(
         &mut self,
         tab: SettingsSection,
@@ -220,6 +223,118 @@ impl Shell {
     ) {
         self.settings_views.insert(tab, Rc::new(render));
         cx.notify();
+    }
+
+    pub fn attach_bindings(&mut self, page: Entity<BindingsPage>, cx: &mut Context<Self>) {
+        self.bindings = Some(page.clone());
+        cx.observe(&page, |_, _, cx| cx.notify()).detach();
+        self.attach_settings_section(
+            SettingsSection::Hotkeys,
+            move |catalog, _, cx| {
+                page.update(cx, |page, cx| page.localize(catalog.language(), cx));
+                page.clone().into_any_element()
+            },
+            cx,
+        );
+    }
+
+    pub fn cancel_binding_capture(&self, cx: &mut Context<Self>) {
+        if let Some(page) = &self.bindings {
+            page.update(cx, |page, cx| page.cancel(cx));
+        }
+    }
+
+    pub fn shows_bindings(&self) -> bool {
+        self.section == Section::Settings && self.settings_tab == SettingsSection::Hotkeys
+    }
+
+    pub fn show_widget_bindings(
+        &mut self,
+        widget: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.select_section(Section::Settings, window, cx);
+        if let Some(page) = &self.bindings {
+            page.update(cx, |page, cx| page.filter_widget(widget, cx));
+            self.settings_tab = SettingsSection::Hotkeys;
+            self.settings_scroll.set_offset(point(px(0.), px(0.)));
+            cx.notify();
+        }
+    }
+
+    pub fn hotkey_mode(&mut self, mode: HudMode, toggled: bool, cx: &mut Context<Self>) {
+        if toggled {
+            self.set_mode(mode, cx);
+        } else if self.hud_mode != mode {
+            self.hud_mode = mode;
+            self.hud_mode_epoch += 1;
+            (self.callbacks.mode)(mode, cx);
+            cx.notify();
+        }
+    }
+
+    pub fn hotkey_interact(
+        &mut self,
+        pressed: bool,
+        toggle: bool,
+        seconds: f32,
+        cx: &mut Context<Self>,
+    ) {
+        if !pressed && (toggle || self.hud_mode != HudMode::Interact) {
+            return;
+        }
+        self.hotkey_mode(
+            if pressed {
+                HudMode::Interact
+            } else {
+                HudMode::Normal
+            },
+            toggle,
+            cx,
+        );
+        if self.hud_mode == HudMode::Interact && seconds > 0. {
+            if let Ok(delay) = std::time::Duration::try_from_secs_f32(seconds) {
+                let epoch = self.hud_mode_epoch;
+                cx.spawn(async move |shell, cx| {
+                    cx.background_executor().timer(delay).await;
+                    let _ = shell.update(cx, |shell, cx| {
+                        if shell.hud_mode_epoch == epoch {
+                            shell.hotkey_mode(HudMode::Normal, false, cx);
+                        }
+                    });
+                })
+                .detach();
+            }
+        }
+    }
+
+    pub fn hotkey_unsupported(&mut self, id: &str, cx: &mut Context<Self>) {
+        let mut args = mt_design::FluentArgs::new();
+        let action = mt_model::app::hotkeys::find_action(id).map_or_else(
+            || id.to_string(),
+            |action| {
+                self.catalog
+                    .text(&format!("bindings.actions.{}", action.label_key))
+            },
+        );
+        args.set("action", action);
+        self.notify_error(self.catalog.format("bindings.actionUnavailable", &args), cx);
+    }
+
+    pub fn hotkey_no_pages(&mut self, cx: &mut Context<Self>) {
+        self.notify_error(
+            self.catalog
+                .text("layoutEditor.screenPages.navigationUnavailable"),
+            cx,
+        );
+    }
+
+    pub fn hotkey_hide(&mut self, cx: &mut Context<Self>) {
+        self.change(
+            |settings| settings.hud.hide_all_widgets = !settings.hud.hide_all_widgets,
+            cx,
+        );
     }
 
     pub fn notify_error(&mut self, message: String, cx: &mut Context<Self>) {
@@ -251,6 +366,7 @@ impl Shell {
     pub fn reset_mode(&mut self, cx: &mut Context<Self>) {
         if self.hud_mode != HudMode::Normal {
             self.hud_mode = HudMode::Normal;
+            self.hud_mode_epoch += 1;
             cx.notify();
         }
     }
@@ -261,6 +377,7 @@ impl Shell {
         } else {
             mode
         };
+        self.hud_mode_epoch += 1;
         (self.callbacks.mode)(self.hud_mode, cx);
         cx.notify();
     }
@@ -378,6 +495,9 @@ impl Render for Shell {
             })
             .track_focus(&self.focus)
             .on_key_down(cx.listener(|shell, event: &KeyDownEvent, window, cx| {
+                if event.keystroke.key == "escape" {
+                    shell.cancel_binding_capture(cx);
+                }
                 if event.keystroke.key == "tab"
                     && !event.keystroke.modifiers.control
                     && !event.keystroke.modifiers.alt
@@ -418,6 +538,11 @@ impl Render for Shell {
                     .cached(StyleRefinement::default().flex_1().min_h_0()),
             )
             .children(self.notices.front().map(|message| self.notice(message, cx)))
+            .children(
+                self.bindings
+                    .as_ref()
+                    .and_then(|page| page.update(cx, |page, cx| page.modal(window, cx))),
+            )
             .when(show_cursor_trail, |root| {
                 root.child(
                     self.cursor_trail

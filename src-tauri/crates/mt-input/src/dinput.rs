@@ -45,6 +45,7 @@ struct OpenDevice {
     identity: DeviceIdentity,
     joystick: Joystick,
     acquired: bool,
+    baseline: bool,
     buttons: [bool; DI_BUTTON_COUNT],
     povs: [[bool; POV_DIRECTIONS as usize]; DI_POV_COUNT],
 }
@@ -205,20 +206,39 @@ impl DirectInputSession {
             identity,
             joystick,
             acquired,
+            baseline: true,
             buttons: [false; DI_BUTTON_COUNT],
             povs: [[false; POV_DIRECTIONS as usize]; DI_POV_COUNT],
         })
     }
 
     pub fn should_reenumerate(&self) -> bool {
-        self.last_enumeration
-            .is_none_or(|enumerated_at| enumerated_at.elapsed() >= REENUM_INTERVAL)
+        self.enumeration_wait().is_zero()
+    }
+
+    pub(crate) fn enumeration_wait(&self) -> Duration {
+        self.last_enumeration.map_or(Duration::ZERO, |last| {
+            REENUM_INTERVAL.saturating_sub(last.elapsed())
+        })
     }
 
     /// One poll tick. Returns only the edges — a held button is reported once.
     pub fn poll(&mut self) -> Vec<ButtonEdge> {
-        let mut edges = Vec::new();
+        self.poll_inner(false).0
+    }
 
+    pub(crate) fn poll_observed(&mut self, resumed: bool) -> (Vec<ButtonEdge>, Vec<ButtonEdge>) {
+        if resumed {
+            for device in &mut self.devices {
+                device.baseline = true;
+            }
+        }
+        self.poll_inner(true)
+    }
+
+    fn poll_inner(&mut self, observe_baseline: bool) -> (Vec<ButtonEdge>, Vec<ButtonEdge>) {
+        let mut edges = Vec::new();
+        let mut seeded = Vec::new();
         for open in &mut self.devices {
             if !open.acquired {
                 open.acquired = open.joystick.acquire();
@@ -229,16 +249,34 @@ impl DirectInputSession {
             }
 
             let Some(state) = open.joystick.read_state() else {
-                // Input lost or not acquired: re-acquire next tick.
                 open.acquired = false;
+                if observe_baseline {
+                    // A device can stop supplying state before enumeration removes its GUID.
+                    let released = ButtonState {
+                        povs: [POV_CENTERED; DI_POV_COUNT],
+                        buttons: [0; DI_BUTTON_COUNT],
+                    };
+                    collect_button_edges(open, &released, &mut edges);
+                    collect_pov_edges(open, &released, &mut edges);
+                    open.baseline = true;
+                }
                 continue;
             };
 
+            let start = edges.len();
             collect_button_edges(open, &state, &mut edges);
             collect_pov_edges(open, &state, &mut edges);
+            if observe_baseline && std::mem::take(&mut open.baseline) {
+                for edge in edges.drain(start..).collect::<Vec<_>>() {
+                    if edge.pressed {
+                        seeded.push(edge);
+                    } else {
+                        edges.push(edge);
+                    }
+                }
+            }
         }
-
-        edges
+        (edges, seeded)
     }
 }
 

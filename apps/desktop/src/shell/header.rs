@@ -44,7 +44,7 @@ pub(super) fn links(language: Language) -> [&'static str; 4] {
     [WEBSITE, GITHUB, RELEASES, discord]
 }
 
-struct Tooltip(SharedString);
+pub(super) struct Tooltip(pub(super) SharedString);
 
 impl Render for Tooltip {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {

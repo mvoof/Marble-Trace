@@ -201,6 +201,7 @@ impl Shell {
                 .when(!narrow, |item| item.child(div().truncate().child(text)))
                 .on_click(cx.listener(move |shell, _, _, cx| {
                     if shell.settings_tab != tab {
+                        shell.cancel_binding_capture(cx);
                         shell.settings_tab = tab;
                         shell.open_select = None;
                         shell.settings_scroll.set_offset(point(px(0.), px(0.)));
@@ -231,9 +232,22 @@ impl Shell {
                     div()
                         .mt(px(6.))
                         .mb(px(16.))
-                        .text_size(px(20.))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(title),
+                        .flex()
+                        .justify_between()
+                        .items_center()
+                        .gap_3()
+                        .child(
+                            div()
+                                .text_size(px(20.))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(title),
+                        )
+                        .children(
+                            self.bindings
+                                .as_ref()
+                                .filter(|_| self.settings_tab == Tab::Hotkeys)
+                                .map(|page| page.update(cx, |page, cx| page.search(window, cx))),
+                        ),
                 )
                 .child(
                     if let Some(view) = self.settings_views.get(&self.settings_tab) {

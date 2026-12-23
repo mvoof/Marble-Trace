@@ -293,3 +293,146 @@ impl Screens {
         Ok(key)
     }
 }
+
+impl Screens {
+    fn hotkey_pages(&self, now: Instant) -> Vec<(String, String)> {
+        let Some(layout) = self.active() else {
+            return Vec::new();
+        };
+        layout
+            .monitors
+            .iter()
+            .filter_map(|monitor| {
+                let id = ScreenId::new(&layout.id, &monitor.name);
+                Some((monitor.name.clone(), self.visible(&id, now)?.to_string()))
+            })
+            .collect()
+    }
+
+    pub(crate) fn toggle_hotkey_visibility(&mut self, kind: &str, now: Instant) -> bool {
+        let pages = self.hotkey_pages(now);
+        let Some(layout) = self
+            .data
+            .layouts
+            .iter_mut()
+            .find(|layout| Some(&layout.id) == self.data.active_layout_id.as_ref())
+        else {
+            return false;
+        };
+        let targets = layout
+            .monitors
+            .iter_mut()
+            .filter_map(|monitor| {
+                let (_, page) = pages.iter().find(|(name, _)| *name == monitor.name)?;
+                Some(monitor.widgets.iter_mut().filter(move |widget| {
+                    widget.matches(page, kind) && widget.hotkeys != Some(false)
+                }))
+            })
+            .flatten()
+            .collect::<Vec<_>>();
+        let enabled = !targets.iter().any(|widget| widget.enabled);
+        let changed = !targets.is_empty();
+        for widget in targets {
+            widget.enabled = enabled;
+        }
+        changed
+    }
+
+    pub(crate) fn cycle_hotkey_setting(&mut self, action: &str, now: Instant) -> bool {
+        let (kind, setting, values): (&str, &str, &[&str]) = match action {
+            "standings:cycle-view-mode" => {
+                ("standings", "viewMode", &["all", "grouped", "cycling"])
+            }
+            "delta:cycle-reference" => (
+                "delta",
+                "reference",
+                &[
+                    "personal_best",
+                    "personal_optimal",
+                    "session_best",
+                    "session_optimal",
+                    "session_last",
+                ],
+            ),
+            _ => return false,
+        };
+        let pages = self.hotkey_pages(now);
+        let Some(layout) = self.active() else {
+            return false;
+        };
+        let leader = layout
+            .monitors
+            .iter()
+            .filter_map(|monitor| {
+                let (_, page) = pages.iter().find(|(name, _)| *name == monitor.name)?;
+                Some(
+                    monitor
+                        .widgets
+                        .iter()
+                        .filter(move |widget| widget.matches(page, kind))
+                        .map(move |widget| (monitor, widget)),
+                )
+            })
+            .flatten()
+            .min_by_key(|(monitor, widget)| {
+                (
+                    !widget.enabled,
+                    widget.hotkeys == Some(false),
+                    monitor.remote(),
+                )
+            });
+        let marked = || {
+            layout
+                .monitors
+                .iter()
+                .filter_map(|monitor| {
+                    let (_, page) = pages.iter().find(|(name, _)| *name == monitor.name)?;
+                    Some(
+                        monitor
+                            .widgets
+                            .iter()
+                            .filter(move |widget| {
+                                widget.matches(page, kind) && widget.hotkeys != Some(false)
+                            })
+                            .map(move |widget| {
+                                (ScreenId::new(&layout.id, &monitor.name), widget.id.clone())
+                            }),
+                    )
+                })
+                .flatten()
+        };
+        let Some((id, widget)) = leader
+            .filter(|(_, widget)| widget.hotkeys != Some(false))
+            .map(|(monitor, widget)| (ScreenId::new(&layout.id, &monitor.name), widget.id.clone()))
+            .or_else(|| marked().next())
+        else {
+            return false;
+        };
+        let targets = marked().collect::<Vec<_>>();
+        let current = self.panel_widget(&super::PanelTarget::Instance {
+            layout: id.layout,
+            widget,
+        });
+        let value = current
+            .as_ref()
+            .and_then(|current| current.settings.get(setting))
+            .and_then(serde_json::Value::as_str)
+            .or_else(|| {
+                self.data
+                    .widget_templates
+                    .get(kind)
+                    .and_then(|template| template.settings.get(setting))
+                    .and_then(serde_json::Value::as_str)
+            })
+            .or_else(|| values.first().copied());
+        let next = value
+            .and_then(|value| values.iter().position(|candidate| *candidate == value))
+            .map_or(0, |index| (index + 1) % values.len());
+        for (screen, widget) in targets {
+            if let Ok(widget) = self.instance_mut(&screen, &widget) {
+                widget.settings.insert(setting.into(), values[next].into());
+            }
+        }
+        true
+    }
+}

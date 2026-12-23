@@ -4842,6 +4842,8 @@ name = "mt-app"
 version = "0.0.0"
 dependencies = [
  "mt-computations",
+ "mt-hotkeys",
+ "mt-input",
  "mt-model",
  "mt-sim-iracing",
  "mt-source",
@@ -4917,6 +4919,10 @@ dependencies = [
  "image",
  "mt-app",
  "mt-design",
+ "mt-hotkeys",
+ "mt-input",
+ "mt-model",
+ "mt-platform-win",
  "mt-presentation",
  "mt-screen",
  "mt-telemetry",
@@ -4964,6 +4970,14 @@ dependencies = [
  "serde",
  "serde_json",
  "specta",
+]
+
+[[package]]
+name = "mt-platform-win"
+version = "0.0.0"
+dependencies = [
+ "global-hotkey",
+ "windows",
 ]
 
 [[package]]

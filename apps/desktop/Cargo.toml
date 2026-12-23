@@ -10,6 +10,10 @@ workspace = true
 
 [dependencies]
 mt-app.workspace = true
+mt-input.workspace = true
+mt-hotkeys.workspace = true
+mt-model.workspace = true
+mt-platform-win = { path = "../../crates/mt-platform-win" }
 tokio = { version = "1", features = ["signal"] }
 anyhow = "1"
 futures.workspace = true

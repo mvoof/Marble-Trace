@@ -1,0 +1,188 @@
+use std::time::Instant;
+
+use mt_app::{
+    bindings::{Bindings, Command},
+    profile::Settings,
+    screens::{ScreenId, Screens, HOLD_DELAY},
+};
+use mt_hotkeys::assignments::ActionEdge;
+use mt_input::identity::DeviceIdentity;
+use mt_model::app::hotkeys::{Binding, HotkeyEffect};
+use serde_json::json;
+
+fn key(name: &str) -> Binding {
+    Binding::Keyboard {
+        accelerator: name.into(),
+    }
+}
+
+fn button(device_id: &str, number: u32) -> Binding {
+    Binding::Device {
+        device_id: device_id.into(),
+        button: number,
+    }
+}
+
+fn model(settings: Option<&Settings>, screens: Option<&Screens>) -> Bindings {
+    let mut model = Bindings::new(settings, |key| Some(key.to_string()));
+    model.refresh(screens.map_or(&[], Screens::layouts), &["standings".into()]);
+    model
+}
+
+fn fixture() -> std::io::Result<Settings> {
+    let frame = json!({"x":0,"y":0,"width":200,"height":120});
+    Settings::checked(json!({
+        "app":{}, "units":{"system":"metric"}, "widgetTemplates":{},
+        "activeLayoutId":"layout é",
+        "bindings":{"future:action":[]},
+        "layouts":[{
+            "id":"layout é", "name":"Test", "createdAt":0,
+            "monitors":[{
+                "name":"Side: screen", "kind":"remote", "slug":"tablet",
+                "bounds":frame,
+                "pages":[{"id":"first","name":"First"},{"id":"next#","name":"Next"}],
+                "widgets":[
+                    {"id":"legacy","type":"standings","enabled":true,"frame":frame,"settings":{}},
+                    {"id":"unmarked","type":"standings","enabled":true,"hotkeys":false,"frame":frame,"settings":{}},
+                    {"id":"other-page","type":"standings","enabled":true,"pageId":"next#","frame":frame,"settings":{}}
+                ]
+            }]
+        }]
+    }))
+}
+
+#[test]
+fn push_to_talk_is_observable_and_releases_when_device_or_game_goes_away() {
+    let mut model = model(None, None);
+    let talk = "app:push-to-talk";
+    model.add(talk, button("rig", 9));
+    let state = model.push_to_talk();
+    let now = Instant::now();
+
+    assert!(model
+        .edge(button("rig", 9), true, None, false, now)
+        .actions
+        .is_empty());
+    model.edge(button("rig", 9), false, None, false, now);
+    let down = model.edge(button("rig", 9), true, None, true, now);
+    model.apply(&down.actions[0], None, now);
+    assert!(*state.borrow());
+
+    let disconnected = model.disconnect("rig");
+    model.apply(&disconnected[0], None, now);
+    assert!(!*state.borrow());
+
+    let down = model.edge(button("rig", 9), true, None, true, now);
+    model.apply(&down.actions[0], None, now);
+    let lost = model.lost_connection();
+    model.apply(&lost[0], None, now);
+    assert!(!*state.borrow());
+    assert!(model
+        .edge(button("rig", 9), true, None, true, now)
+        .actions
+        .is_empty());
+}
+
+#[test]
+fn toggle_interact_accepts_a_second_assigned_key_before_the_first_is_released() {
+    let mut model = model(None, None);
+    let interact = "app:toggle-interact-mode";
+    model.add(interact, key("F6"));
+    let now = Instant::now();
+    for binding in [key("F8"), key("F6")] {
+        let edges = model.edge(binding, true, None, false, now).actions;
+        assert!(matches!(
+            model.apply(&edges[0], None, now),
+            Some(Command::Dispatch(HotkeyEffect::InteractMode, true))
+        ));
+    }
+    assert!(model
+        .edge(key("F8"), false, None, false, now)
+        .actions
+        .is_empty());
+}
+
+#[test]
+fn holding_a_page_uses_encoded_ids_and_disconnect_restores_the_previous_page() {
+    let settings = fixture().unwrap();
+    let mut screens = Screens::load(&settings).unwrap();
+    let mut model = model(Some(&settings), Some(&screens));
+    let page = "screen-pages:hold:layout%20%C3%A9:Side%3A%20screen:next%23";
+    let target = ScreenId::new("layout é", "Side: screen");
+    let now = Instant::now();
+
+    assert_eq!(model.target_label(page), Some("Test · Side: screen · Next"));
+    model.add(page, button("rig", 1));
+    let down = model.edge(button("rig", 1), true, Some(&screens), false, now);
+    assert!(matches!(
+        model.apply(&down.actions[0], Some(&mut screens), now),
+        Some(Command::HeldPage)
+    ));
+    assert_eq!(screens.visible(&target, now), Some("first"));
+    assert_eq!(screens.visible(&target, now + HOLD_DELAY), Some("next#"));
+    for release in model.disconnect("rig") {
+        model.apply(&release, Some(&mut screens), now + HOLD_DELAY);
+    }
+    assert_eq!(screens.visible(&target, now + HOLD_DELAY), Some("first"));
+}
+
+#[test]
+fn visibility_targets_only_marked_instances_on_displayed_pages_including_remote_screens() {
+    let settings = fixture().unwrap();
+    let mut screens = Screens::load(&settings).unwrap();
+    let model = model(Some(&settings), Some(&screens));
+    let target = ScreenId::new("layout é", "Side: screen");
+    let now = Instant::now();
+    let toggle = ActionEdge {
+        id: "widget:standings:toggle-visibility".into(),
+        pressed: true,
+    };
+    assert!(matches!(
+        model.apply(&toggle, Some(&mut screens), now),
+        Some(Command::ScreensChanged)
+    ));
+    let enabled = screens
+        .screen(&target)
+        .unwrap()
+        .widgets
+        .iter()
+        .map(|widget| widget.enabled)
+        .collect::<Vec<_>>();
+    assert_eq!(enabled, [false, true, true]);
+}
+
+#[test]
+fn reconnected_id_is_rewritten_once_without_losing_unknown_actions() {
+    let settings = fixture().unwrap();
+    let mut stored = settings.value().clone();
+    let physical = DeviceIdentity {
+        id: "new".into(),
+        vendor_id: 0x1234,
+        product_id: 0x4321,
+        product_name: "Rig".into(),
+        button_count: 16,
+    };
+    let mut old = physical.to_device(false);
+    old.id = "old".into();
+    stored["inputDevices"] = json!([old]);
+    stored["bindings"]["future:action"] = json!([button("old", 3)]);
+    stored["bindings"]["app:toggle-drag-mode"] = json!([button("old", 5)]);
+    let stored = Settings::checked(stored).unwrap();
+    let mut model = model(Some(&stored), None);
+    model.observe_devices(vec![physical]);
+    let saved = model.persist(&stored).unwrap();
+    assert_eq!(
+        saved.value()["bindings"]["future:action"],
+        json!([button("new", 3)])
+    );
+    assert_eq!(
+        saved.value()["bindings"]["app:toggle-drag-mode"],
+        json!([button("new", 5)])
+    );
+    assert_eq!(model.devices().len(), 1);
+    assert_eq!(model.devices()[0].id, "new");
+    assert!(model
+        .edge(button("new", 3), true, None, false, Instant::now())
+        .actions
+        .is_empty());
+}

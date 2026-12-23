@@ -1,9 +1,10 @@
+mod bindings;
 mod placement;
 mod tray;
 
 use crate::{
     hud, overlay,
-    shell::{catalog_for, HudMode, Section, Shell, ShellCallbacks, SimStatus},
+    shell::{catalog_for, BindingsPage, HudMode, Section, Shell, ShellCallbacks, SimStatus},
     standings, widgets,
 };
 use anyhow::{anyhow, Context as _, Result};
@@ -32,6 +33,7 @@ use tray::Tray;
 
 enum Event {
     AskExit,
+    Bindings(bindings::InputEvent),
     Error(String),
     Exit,
     HideToTray,
@@ -182,8 +184,9 @@ async fn open(
     let mut tray = Tray::new(&catalog_for(&preferences), events.clone())?;
     let mutate = screens
         .as_ref()
-        .map(|screens| screens_owner(screens.clone(), core.clone(), hud.clone()));
+        .map(|screens| screens_owner(screens.clone(), core.clone(), hud.clone(), events.clone()));
     let widgets = screens
+        .clone()
         .zip(mutate.clone())
         .map(|(screens, mutate)| widget_page(screens, core.clone(), mutate))
         .transpose()?;
@@ -236,6 +239,19 @@ async fn open(
     let bounds = app.update(|cx| Bounds::centered(None, size(px(1280.), px(800.)), cx));
     let layouts_entity = Rc::new(RefCell::new(None));
     let layout_page = layouts_entity.clone();
+    let bindings_page = Rc::new(RefCell::new(None));
+    let page_slot = bindings_page.clone();
+    let page_events = events.clone();
+    let window_screens = screens.clone();
+    let model = core
+        .borrow_mut()
+        .command(|profile| {
+            mt_app::bindings::Bindings::new(
+                profile.settings().ok(),
+                mt_platform_win::keyboard::canonical,
+            )
+        })
+        .map_err(|_| anyhow!("Profile stopped"))?;
     let window = app
         .open_window(
             WindowOptions {
@@ -253,8 +269,38 @@ async fn open(
             move |window, cx| {
                 let shell = cx.new(|cx| {
                     let mut shell = Shell::new(preferences, callbacks, window, cx);
+                    let page = cx.new(|cx| {
+                        BindingsPage::new(
+                            Rc::new(RefCell::new(model)),
+                            window_screens,
+                            catalog_for(&preferences).language(),
+                            move |edit| {
+                                let _ = page_events.unbounded_send(Event::Bindings(
+                                    bindings::InputEvent::Edit(edit),
+                                ));
+                            },
+                            window,
+                            cx,
+                        )
+                    });
+                    *page_slot.borrow_mut() = Some(page.clone());
+                    shell.attach_bindings(page.clone(), cx);
+                    let shell_owner = cx.weak_entity();
+                    let summary: mt_widget_settings_ui::BindingSummary =
+                        Rc::new(move |kind, window, cx| {
+                            let owner = shell_owner.clone();
+                            let widget = kind.to_owned();
+                            page.update(cx, |page, cx| {
+                                page.summary(kind, window, cx, move |window, cx| {
+                                    let widget = widget.clone();
+                                    let _ = owner.update(cx, |shell, cx| {
+                                        shell.show_widget_bindings(widget, window, cx)
+                                    });
+                                })
+                            })
+                        });
                     if let Some(widgets) = widgets {
-                        let page = cx.new(|_| widgets);
+                        let page = cx.new(|_| widgets.with_bindings(summary.clone()));
                         shell.attach_section(
                             Section::Widgets,
                             move |catalog, _, cx| {
@@ -265,7 +311,8 @@ async fn open(
                         );
                     }
                     if let Some(layouts) = layouts {
-                        let page = cx.new(|cx| layouts.attach_window(window, cx));
+                        let page =
+                            cx.new(|cx| layouts.with_bindings(summary).attach_window(window, cx));
                         *layout_page.borrow_mut() = Some(page.downgrade());
                         let leave = page.clone();
                         shell.on_section_exit(Section::Layouts, move |window, cx| {
@@ -295,7 +342,16 @@ async fn open(
         )
         .await?;
     let hwnd = window.update(app, |_, window, _| overlay::handle(window))??;
-    placement::watch_minimize(hwnd, events)?;
+    placement::watch_minimize(hwnd, events.clone())?;
+    let page = bindings_page.borrow_mut().take().context("Bindings page")?;
+    let mut bindings = bindings::NativeBindings::new(
+        core.clone(),
+        screens,
+        hud.clone(),
+        bindings::TargetWindow { hwnd, window, page },
+        events,
+        app,
+    )?;
     hud::set_host_window(hwnd);
     match Placement::load(&directory).and_then(|state| {
         state
@@ -328,6 +384,7 @@ async fn open(
     });
     while let Some(event) = receive.next().await {
         match event {
+            Event::Bindings(event) => bindings.handle(event, app)?,
             Event::AskExit => {
                 placement::activate(hwnd);
                 hidden_position.set(None);
@@ -364,7 +421,10 @@ async fn open(
                     Ok(())
                 });
                 match result {
-                    Ok(()) => window.update(app, |shell, _, cx| shell.reset_mode(cx))?,
+                    Ok(()) => window.update(app, |shell, _, cx| {
+                        shell.reset_mode(cx);
+                        shell.cancel_binding_capture(cx);
+                    })?,
                     Err(error) => {
                         window.update(app, |shell, _, cx| {
                             shell.notify_error(error.to_string(), cx)
@@ -405,6 +465,7 @@ async fn open(
                 }
             }
             Event::SimStatus(status) => {
+                bindings.set_connection(status, app)?;
                 let status = match status {
                     ConnectionStatus::Idle => SimStatus::Idle,
                     ConnectionStatus::Waiting => SimStatus::Waiting,
@@ -463,6 +524,7 @@ fn screens_owner(
     screens: hud::SharedScreens,
     core: Rc<RefCell<ProfileCore>>,
     hud: HudSender,
+    events: mpsc::UnboundedSender<Event>,
 ) -> widgets::Mutate {
     Rc::new(move |action| {
         let mut next = screens.borrow().clone();
@@ -470,6 +532,7 @@ fn screens_owner(
         update_profile(&core, |current| next.settings(current))?;
         *screens.borrow_mut() = next;
         let _ = hud.unbounded_send(hud::ShellEvent::ScreensChanged);
+        let _ = events.unbounded_send(Event::Bindings(bindings::InputEvent::Refresh));
         Ok(())
     })
 }
