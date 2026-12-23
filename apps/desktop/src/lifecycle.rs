@@ -233,7 +233,7 @@ async fn open(
             },
             move |window, cx| {
                 let shell = cx.new(|cx| {
-                    let mut shell = Shell::new(preferences, callbacks, cx);
+                    let mut shell = Shell::new(preferences, callbacks, window, cx);
                     if let Some(widgets) = widgets {
                         let page = cx.new(|_| widgets);
                         shell.attach_section(

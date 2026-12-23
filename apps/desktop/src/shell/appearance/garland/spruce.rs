@@ -1,8 +1,12 @@
-use std::{f32::consts::PI, sync::LazyLock};
+use std::{f32::consts::PI, fmt::Write, sync::LazyLock};
 
 use gpui::*;
 
-use super::{mix, noise, quadratic, rotate, screen, tint, Position};
+use super::{
+    mix, noise, quadratic,
+    sprite::{Mask, Sprite},
+    tint, Position,
+};
 
 const STEM: [u8; 3] = [54, 38, 22];
 const DEEP: [u8; 3] = [10, 38, 22];
@@ -10,7 +14,10 @@ const MID: [u8; 3] = [24, 78, 44];
 const BRIGHT: [u8; 3] = [56, 126, 70];
 const TIP: [u8; 3] = [110, 168, 108];
 const FROST: [u8; 3] = [224, 240, 248];
-static SPRIGS: LazyLock<[Sprig; 4]> = LazyLock::new(|| std::array::from_fn(Sprig::new));
+const DIMENSIONS: Size<f32> = size(160., 112.);
+const PIVOT: Point<f32> = point(16., 56.);
+static SPRIGS: LazyLock<[Vec<(Mask, Hsla)>; 4]> =
+    LazyLock::new(|| std::array::from_fn(|variant| Sprig::new(variant).into_masks(variant)));
 
 struct Branch {
     start: Position,
@@ -144,65 +151,57 @@ impl Sprig {
     }
 }
 
-#[derive(Default)]
-pub(super) struct CachedPaths {
-    placement: Option<(Point<Pixels>, f32)>,
-    layers: Vec<(Path, Hsla)>,
+impl Sprig {
+    fn into_masks(self, variant: usize) -> Vec<(Mask, Hsla)> {
+        let branches = self.branches.into_iter().map(|branch| {
+            let path = format!(
+                "M {} {} Q {} {} {} {}",
+                branch.start.x,
+                branch.start.y,
+                branch.control.x,
+                branch.control.y,
+                branch.end.x,
+                branch.end.y,
+            );
+            (path, 2.6 * branch.weight, tint(STEM, 0.85))
+        });
+        let foliage = self.foliage.into_iter().map(|needles| {
+            let mut path = String::new();
+            for (start, end) in needles.segments {
+                let _ = write!(path, "M{} {}L{} {} ", start.x, start.y, end.x, end.y);
+            }
+            (path, needles.width, needles.color)
+        });
+
+        branches.chain(foliage).enumerate().map(|(index, (path, width, color))| {
+            let geometry = format!(
+                r#"<path d="{path}" fill="none" stroke="white" stroke-width="{width}" stroke-linecap="round"/>"#,
+            );
+            (
+                Mask::new(&format!("sprig-{variant}-{index}"), DIMENSIONS, PIVOT, &geometry),
+                color,
+            )
+        }).collect()
+    }
 }
 
-impl CachedPaths {
-    pub(super) fn paint(
-        &mut self,
-        variant: usize,
-        anchor: Point<Pixels>,
-        angle: f32,
-        scale: f32,
-        flip: f32,
-        window: &mut Window,
-    ) {
-        // A 112 px twig shifts under half a pixel before the transformed paths are rebuilt.
-        const ANGLE_STEP: f32 = 0.004;
-        let angle = (angle / ANGLE_STEP).round() * ANGLE_STEP;
-        if self.placement != Some((anchor, angle)) {
-            self.placement = Some((anchor, angle));
-            self.layers.clear();
-            let sprig = &SPRIGS[variant];
-            let transform = |position: Position| {
-                screen(
-                    anchor,
-                    rotate(point(position.x, position.y * flip) * scale, angle),
-                )
-            };
-            let mut stroke = |width: f32, color, draw: &mut dyn FnMut(&mut PathBuilder)| {
-                let style = PathStyle::Stroke(StrokeOptions {
-                    line_width: width * scale,
-                    line_cap: LineCap::Round,
-                    ..StrokeOptions::default()
-                });
-                let mut path = PathBuilder::stroke(px(width)).with_style(style);
-                draw(&mut path);
-                if let Ok(path) = path.build() {
-                    self.layers.push((path, color));
-                }
-            };
-            for branch in &sprig.branches {
-                stroke(2.6 * branch.weight, tint(STEM, 0.85), &mut |path| {
-                    path.move_to(transform(branch.start));
-                    path.curve_to(transform(branch.end), transform(branch.control));
-                });
-            }
-            for needles in &sprig.foliage {
-                stroke(needles.width, needles.color, &mut |path| {
-                    for (start, end) in &needles.segments {
-                        path.move_to(transform(*start));
-                        path.line_to(transform(*end));
-                    }
-                });
-            }
-        }
-
-        for (path, color) in &self.layers {
-            window.paint_path(path.clone(), *color);
-        }
+pub(super) fn paint(
+    variant: usize,
+    anchor: Point<Pixels>,
+    angle: f32,
+    scale: Size<f32>,
+    window: &mut Window,
+    cx: &App,
+) {
+    let sprite = Sprite::new(
+        DIMENSIONS,
+        PIVOT,
+        anchor,
+        angle,
+        scale,
+        window.scale_factor(),
+    );
+    for (mask, color) in &SPRIGS[variant] {
+        mask.paint(&sprite, *color, window, cx);
     }
 }

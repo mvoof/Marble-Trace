@@ -1,15 +1,23 @@
-use std::f32::consts::{PI, TAU};
+use std::{
+    f32::consts::{PI, TAU},
+    sync::LazyLock,
+};
 
-use gpui::{black, point, px, rgb, white, Bounds, Hsla, PathBuilder, Pixels, Point, Window};
+use gpui::{
+    black, point, px, rgb, size, white, App, Bounds, Hsla, PathBuilder, Pixels, Point, Size, Window,
+};
 use mt_app::shell::{HolidayLightMode, HolidayOptions};
 
 use super::dot;
+use sprite::{Mask, Sprite};
 
+mod sprite;
 mod spruce;
 
 type Color = [u8; 3];
 type Position = Point<f32>;
 
+const PHASE_SPEED: f32 = 0.55;
 const GOLD: Color = [240, 204, 118];
 const BRIGHT_GOLD: Color = [255, 236, 174];
 const BULB_COLORS: [Color; 5] = [
@@ -77,7 +85,6 @@ struct Bough {
     seed: f32,
     amplitude: f32,
     spring: Spring,
-    paths: spruce::CachedPaths,
 }
 
 struct BeadLoop {
@@ -220,7 +227,6 @@ impl Layout {
                 seed: index as f32 * 0.9,
                 amplitude: 0.025 + noise(seed * 7.1) * 0.02,
                 spring: Spring::default(),
-                paths: Default::default(),
             });
             let angle = if forward { PI - 0.36 } else { 0.36 };
             layout.boughs.push(Bough {
@@ -232,7 +238,6 @@ impl Layout {
                 seed: index as f32 * 1.4 + 2.,
                 amplitude: 0.02 + noise(seed * 67.3) * 0.018,
                 spring: Spring::default(),
-                paths: Default::default(),
             });
         }
 
@@ -411,7 +416,7 @@ impl Layout {
 }
 
 impl Garland {
-    pub(super) fn paint(&mut self, frame: Frame, window: &mut Window) {
+    pub(super) fn paint(&mut self, frame: Frame, window: &mut Window, cx: &App) {
         let Frame {
             bounds,
             pointer,
@@ -444,7 +449,7 @@ impl Garland {
         self.seconds += step;
         self.layout.step(step);
         let seconds = if reduced_motion { 0. } else { self.seconds };
-        let phase = seconds * 0.55;
+        let phase = seconds * PHASE_SPEED;
         let origin = bounds.origin;
 
         if options.snow {
@@ -458,31 +463,31 @@ impl Garland {
                 paint_pendant(pendant, origin, phase, self.layout.height_scale, window);
             }
         }
-        for bough in &mut self.layout.boughs {
+        for bough in &self.layout.boughs {
             let sway =
                 (phase * 0.85 + bough.seed).sin() * bough.amplitude + bough.spring.displacement;
-            bough.paths.paint(
+            spruce::paint(
                 bough.variant,
                 screen(origin, bough.anchor),
                 bough.angle + sway,
-                bough.scale,
-                bough.flip,
+                size(bough.scale, bough.scale * bough.flip),
                 window,
+                cx,
             );
         }
         if options.ornaments {
             for bauble in &self.layout.baubles {
-                paint_bauble(bauble, origin, phase, window);
+                paint_bauble(bauble, origin, phase, window, cx);
             }
         }
         paint_bulbs(
             &self.layout.bulbs,
             origin,
-            phase,
             seconds,
             pointer,
             options,
             window,
+            cx,
         );
     }
 }
@@ -636,7 +641,7 @@ fn paint_pendant(
     }
 }
 
-fn paint_bauble(bauble: &Bauble, origin: Point<Pixels>, phase: f32, window: &mut Window) {
+fn paint_bauble(bauble: &Bauble, origin: Point<Pixels>, phase: f32, window: &mut Window, cx: &App) {
     let base_swing = if bauble.cord > 0. {
         (phase * 1.1 + bauble.seed).sin() * 0.065
     } else {
@@ -671,13 +676,11 @@ fn paint_bauble(bauble: &Bauble, origin: Point<Pixels>, phase: f32, window: &mut
     cap_path.close();
     paint(window, cap_path, tint(cap, 0.92));
     let [light, mid, dark, rim] = bauble.theme.colors();
-    let outer = transform(0., center);
     let inner = transform(-radius * 0.32, center - radius * 0.34);
-    radial(
-        window,
-        inner,
-        outer,
-        radius * 0.08,
+    paint_radial(
+        &BAUBLE_BANDS,
+        transform(0., center),
+        angle,
         radius,
         &[
             (0., light, 1.),
@@ -685,6 +688,8 @@ fn paint_bauble(bauble: &Bauble, origin: Point<Pixels>, phase: f32, window: &mut
             (0.84, dark, 1.),
             (1., rim, 0.88),
         ],
+        window,
+        cx,
     );
     let mut highlight = PathBuilder::fill();
     ellipse(
@@ -697,48 +702,71 @@ fn paint_bauble(bauble: &Bauble, origin: Point<Pixels>, phase: f32, window: &mut
     paint(window, highlight, white().opacity(0.77));
 }
 
-// GPUI paths support linear gradients. Concentric, antialiased bands approximate a radial stop
-// without switching rendering layers, including the offset light source on an ornament.
-fn radial(
-    window: &mut Window,
-    inner: Point<Pixels>,
-    outer: Point<Pixels>,
-    inner_radius: f32,
-    outer_radius: f32,
-    stops: &[(f32, Color, f32)],
-) {
-    const BANDS: usize = 20;
-    let circle = |path: &mut PathBuilder, share, reverse| {
-        let radius = inner_radius + (outer_radius - inner_radius) * share;
-        ellipse(
-            path,
-            inner + (outer - inner) * share,
-            point(radius, radius),
-            0.,
-            reverse,
-        );
+const RADIAL_BANDS: usize = 20;
+const RADIAL_MASK_RADIUS: f32 = 32.;
+const RADIAL_DIMENSIONS: Size<f32> = size(RADIAL_MASK_RADIUS * 2., RADIAL_MASK_RADIUS * 2.);
+const RADIAL_PIVOT: Position = point(RADIAL_MASK_RADIUS, RADIAL_MASK_RADIUS);
+static BAUBLE_BANDS: LazyLock<[Mask; RADIAL_BANDS]> =
+    LazyLock::new(|| radial_bands("bauble", point(-0.32, -0.34), 0.08));
+static GLOW_BANDS: LazyLock<[Mask; RADIAL_BANDS]> =
+    LazyLock::new(|| radial_bands("glow", point(0., 0.), 0.5 / RADIAL_MASK_RADIUS));
+
+fn radial_bands(name: &str, focus: Position, inner_radius: f32) -> [Mask; RADIAL_BANDS] {
+    let circle = |share: f32| {
+        let center = focus * ((1. - share) * RADIAL_MASK_RADIUS);
+        let radius = RADIAL_MASK_RADIUS * (inner_radius + (1. - inner_radius) * share);
+        let left = center.x - radius;
+        let diameter = radius * 2.;
+        format!("M {left} {} a {radius} {radius} 0 1 0 {diameter} 0 a {radius} {radius} 0 1 0 -{diameter} 0 Z", center.y)
     };
-    for index in 0..BANDS {
-        let from = index as f32 / BANDS as f32;
-        let to = (index + 1) as f32 / BANDS as f32;
-        let middle = (from + to) * 0.5;
-        let mut band = PathBuilder::fill();
-        circle(&mut band, to, false);
-        if index > 0 {
-            circle(&mut band, from, true);
-        }
+
+    std::array::from_fn(|index| {
+        let outer = circle((index + 1) as f32 / RADIAL_BANDS as f32);
+        let inner = if index == 0 {
+            String::new()
+        } else {
+            circle(index as f32 / RADIAL_BANDS as f32)
+        };
+        let geometry = format!(r#"<path fill="white" fill-rule="evenodd" d="{outer} {inner}"/>"#,);
+        Mask::new(
+            &format!("{name}-{index}"),
+            RADIAL_DIMENSIONS,
+            RADIAL_PIVOT,
+            &geometry,
+        )
+    })
+}
+
+fn paint_radial(
+    bands: &[Mask; RADIAL_BANDS],
+    center: Point<Pixels>,
+    angle: f32,
+    radius: f32,
+    stops: &[(f32, Color, f32)],
+    window: &mut Window,
+    cx: &App,
+) {
+    let scale = radius / RADIAL_MASK_RADIUS;
+    let sprite = Sprite::new(
+        RADIAL_DIMENSIONS,
+        RADIAL_PIVOT,
+        center,
+        angle,
+        size(scale, scale),
+        window.scale_factor(),
+    );
+
+    for (index, band) in bands.iter().enumerate() {
+        let middle = (index as f32 + 0.5) / RADIAL_BANDS as f32;
         if let Some(pair) = stops.windows(2).find(|pair| middle <= pair[1].0) {
             let (start, color, alpha) = pair[0];
             let (end, next_color, next_alpha) = pair[1];
             let share = (middle - start) / (end - start);
-            paint(
-                window,
-                band,
-                tint(
-                    mix(color, next_color, share),
-                    alpha + (next_alpha - alpha) * share,
-                ),
+            let tint = tint(
+                mix(color, next_color, share),
+                alpha + (next_alpha - alpha) * share,
             );
+            band.paint(&sprite, tint, window, cx);
         }
     }
 }
@@ -770,12 +798,13 @@ fn bulb_intensity(light: &Bulb, index: usize, seconds: f32, mode: HolidayLightMo
 fn paint_bulbs(
     bulbs: &[Bulb],
     origin: Point<Pixels>,
-    phase: f32,
     seconds: f32,
     pointer: Option<Position>,
     options: HolidayOptions,
     window: &mut Window,
+    cx: &App,
 ) {
+    let phase = seconds * PHASE_SPEED;
     let mut cord = PathBuilder::stroke(px(1.));
     let mut previous: Option<Position> = None;
     for light in bulbs {
@@ -809,17 +838,18 @@ fn paint_bulbs(
         };
         let center = screen(origin, light.anchor);
         if power > 0.04 {
-            radial(
-                window,
+            paint_radial(
+                &GLOW_BANDS,
                 center,
-                center,
-                0.5,
+                0.,
                 11. + 18. * power,
                 &[
                     (0., core, 0.72 * power),
                     (0.35, color, 0.36 * power),
                     (1., color, 0.),
                 ],
+                window,
+                cx,
             );
             if power > 0.58 {
                 let length = px((power - 0.58) * 26.);

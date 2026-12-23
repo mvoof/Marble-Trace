@@ -10,7 +10,7 @@ use mt_app::shell::{HeaderAnimationMode, ShellPreferences};
 
 mod garland;
 
-fn allows_motion() -> bool {
+pub(super) fn allows_motion() -> bool {
     use windows::{
         core::BOOL,
         Win32::UI::WindowsAndMessaging::{
@@ -98,7 +98,7 @@ impl Animation {
 
 impl Render for Animation {
     fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        let active = window.is_window_active();
+        let active = window.is_window_active() && window.visibility().is_visible();
         let motion = allows_motion();
         let holiday = style(&self.settings) == HeaderAnimationMode::Holiday;
         let options = self.settings.holiday_options;
@@ -109,7 +109,7 @@ impl Render for Animation {
 
         canvas(
             |_, _, _| (),
-            move |bounds, (), window, _| {
+            move |bounds, (), window, cx| {
                 let mut clock = clock.borrow_mut();
                 let pointer = window.mouse_position() - bounds.origin;
                 let seconds = clock.step(active, connected, motion, pointer, bounds.size);
@@ -127,7 +127,7 @@ impl Render for Animation {
                             reduced_motion: !motion,
                             options,
                         };
-                        garland.borrow_mut().paint(frame, window);
+                        garland.borrow_mut().paint(frame, window, cx);
                     } else {
                         wave(bounds, &clock, window);
                     }
@@ -354,18 +354,31 @@ struct Particle {
 }
 
 impl CursorTrail {
-    pub(super) fn move_pointer(&mut self, position: Point<Pixels>) {
+    pub(super) fn new(window: &mut Window, cx: &Context<Self>) -> Self {
+        cx.observe_window_activation(window, |trail, window, cx| {
+            if !window.is_window_active() {
+                trail.reset();
+                cx.notify();
+            }
+        })
+        .detach();
+        Self::default()
+    }
+
+    pub(super) fn move_pointer(&mut self, position: Point<Pixels>, cx: &mut Context<Self>) {
         let previous = self.previous.replace(position);
         if previous.is_some_and(|previous| {
             let delta = position - previous;
             f32::from(delta.x).hypot(delta.y.into()) > 3.5
         }) {
             self.spawn(position, 2, 0.85);
+            cx.notify();
         }
     }
 
-    pub(super) fn click(&mut self, position: Point<Pixels>) {
+    pub(super) fn click(&mut self, position: Point<Pixels>, cx: &mut Context<Self>) {
         self.spawn(position, 12, 1.35);
+        cx.notify();
     }
 
     pub(super) fn reset(&mut self) {
@@ -409,9 +422,11 @@ impl CursorTrail {
             self.particles.push(particle);
         }
     }
+}
 
-    pub(super) fn render(&mut self, window: &Window) -> AnyElement {
-        if !window.is_window_active() || !allows_motion() {
+impl Render for CursorTrail {
+    fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        if !window.is_window_active() || !window.visibility().is_visible() || !allows_motion() {
             self.reset();
         }
 
@@ -448,8 +463,6 @@ impl CursorTrail {
                 }
             },
         )
-        .absolute()
-        .inset_0()
-        .into_any_element()
+        .size_full()
     }
 }

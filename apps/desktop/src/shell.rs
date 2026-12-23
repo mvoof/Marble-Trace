@@ -96,7 +96,8 @@ pub struct Shell {
     settings_focus: RefCell<HashMap<ElementId, FocusHandle>>,
     reveal_focus: Rc<RefCell<Option<FocusHandle>>>,
     animation: Entity<appearance::Animation>,
-    cursor_trail: appearance::CursorTrail,
+    cursor_trail: Entity<appearance::CursorTrail>,
+    page: Entity<ShellPage>,
     sim_status: SimStatus,
     open_select: Option<settings::OpenSelect>,
     select_bounds: RefCell<HashMap<&'static str, SelectBounds>>,
@@ -113,7 +114,17 @@ impl Shell {
         ])
     }
 
-    pub fn new(settings: ShellSettings, callbacks: ShellCallbacks, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        settings: ShellSettings,
+        callbacks: ShellCallbacks,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let shell = cx.entity();
+        let page = cx.new(|cx| ShellPage {
+            shell: shell.downgrade(),
+            _subscription: cx.observe(&shell, |_, _, cx| cx.notify()),
+        });
         Self {
             catalog: catalog_for(&settings),
             settings,
@@ -132,7 +143,8 @@ impl Shell {
             settings_focus: Default::default(),
             reveal_focus: Default::default(),
             animation: cx.new(|_| appearance::Animation::new(settings)),
-            cursor_trail: Default::default(),
+            cursor_trail: cx.new(|cx| appearance::CursorTrail::new(window, cx)),
+            page,
             sim_status: Default::default(),
             open_select: None,
             select_bounds: Default::default(),
@@ -151,6 +163,12 @@ impl Shell {
             });
             cx.notify();
         }
+    }
+
+    fn shows_cursor_trail(&self) -> bool {
+        self.settings.header_animation
+            && self.header_style() == mt_app::shell::HeaderAnimationMode::Holiday
+            && self.settings.holiday_options.cursor_trail
     }
 
     fn header_style(&self) -> mt_app::shell::HeaderAnimationMode {
@@ -233,8 +251,8 @@ impl Shell {
             self.catalog = catalog_for(&self.settings);
         }
 
-        if !self.settings.header_animation || !self.settings.holiday_options.cursor_trail {
-            self.cursor_trail.reset();
+        if !self.shows_cursor_trail() {
+            self.cursor_trail.update(cx, |trail, _| trail.reset());
         }
 
         self.animation.update(cx, |animation, cx| {
@@ -313,36 +331,26 @@ impl Render for Shell {
             });
         }
 
-        let content = if let Some(view) = self.views.get(&self.section) {
-            view(&self.catalog, window, cx)
-        } else if self.section == Section::Settings {
-            self.render_settings(window, cx).into_any_element()
-        } else {
-            div()
-                .p_5()
-                .text_xl()
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(self.catalog.text(self.section.title()))
-                .into_any_element()
-        };
-
-        let show_sparkles = self.settings.header_animation
-            && self.header_style() == mt_app::shell::HeaderAnimationMode::Holiday
-            && self.settings.holiday_options.cursor_trail;
-
+        let show_cursor_trail = self.shows_cursor_trail();
         div()
             .id("shell")
             .relative()
-            .when(show_sparkles, |root| {
-                root.on_mouse_move(cx.listener(|shell, event: &MouseMoveEvent, _, cx| {
-                    shell.cursor_trail.move_pointer(event.position);
-                    cx.notify();
+            .when(show_cursor_trail, |root| {
+                root.on_mouse_move(cx.listener(|shell, event: &MouseMoveEvent, window, cx| {
+                    if window.is_window_active() && appearance::allows_motion() {
+                        shell
+                            .cursor_trail
+                            .update(cx, |trail, cx| trail.move_pointer(event.position, cx));
+                    }
                 }))
                 .on_mouse_down(
                     MouseButton::Left,
-                    cx.listener(|shell, event: &MouseDownEvent, _, cx| {
-                        shell.cursor_trail.click(event.position);
-                        cx.notify();
+                    cx.listener(|shell, event: &MouseDownEvent, window, cx| {
+                        if window.is_window_active() && appearance::allows_motion() {
+                            shell
+                                .cursor_trail
+                                .update(cx, |trail, cx| trail.click(event.position, cx));
+                        }
                     }),
                 )
             })
@@ -380,10 +388,18 @@ impl Render for Shell {
                 root.rounded(px(10.)).overflow_hidden()
             })
             .child(self.render_header(window, cx))
-            .child(div().flex_1().min_h_0().child(content))
+            .child(
+                self.page
+                    .clone()
+                    .cached(StyleRefinement::default().flex_1().min_h_0()),
+            )
             .children(self.notices.front().map(|message| self.notice(message, cx)))
-            .when(show_sparkles, |root| {
-                root.child(self.cursor_trail.render(window))
+            .when(show_cursor_trail, |root| {
+                root.child(
+                    self.cursor_trail
+                        .clone()
+                        .cached(StyleRefinement::default().absolute().inset_0()),
+                )
             })
             .when(!window.is_maximized(), |root| {
                 root.child(
@@ -395,5 +411,32 @@ impl Render for Shell {
                         .border_color(rgba(SUNKEN_EDGE)),
                 )
             })
+    }
+}
+
+// Header and trail frame requests can reuse the page when its own state is clean.
+struct ShellPage {
+    shell: WeakEntity<Shell>,
+    _subscription: Subscription,
+}
+
+impl Render for ShellPage {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.shell
+            .update(cx, |shell, cx| {
+                if let Some(view) = shell.views.get(&shell.section) {
+                    view(&shell.catalog, window, cx)
+                } else if shell.section == Section::Settings {
+                    shell.render_settings(window, cx).into_any_element()
+                } else {
+                    div()
+                        .p_5()
+                        .text_xl()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(shell.catalog.text(shell.section.title()))
+                        .into_any_element()
+                }
+            })
+            .unwrap_or_else(|_| Empty.into_any_element())
     }
 }
