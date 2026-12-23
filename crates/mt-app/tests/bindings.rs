@@ -186,3 +186,79 @@ fn reconnected_id_is_rewritten_once_without_losing_unknown_actions() {
         .actions
         .is_empty());
 }
+
+#[test]
+fn closing_key_search_drains_an_unassigned_device_button() {
+    let mut model = model(None, None);
+    let now = Instant::now();
+    let free = button("rig", 9);
+    model.set_capture(true);
+    let captured = model.edge(free.clone(), true, None, false, now);
+    assert_eq!(captured.captured, Some(free.clone()));
+    model.set_capture(false);
+
+    assert!(model.device_polling_required());
+    model.edge(free, false, None, false, now);
+    assert!(!model.device_polling_required());
+    let keyboard = model.edge(key("F9"), true, None, false, now);
+    assert_eq!(
+        keyboard.actions,
+        [ActionEdge {
+            id: "app:toggle-drag-mode".into(),
+            pressed: true,
+        }],
+    );
+}
+
+#[test]
+fn cancel_and_repeat_capture_then_disconnect_return_to_idle() {
+    let mut model = model(None, None);
+    let now = Instant::now();
+    let first = button("rig", 9);
+    let second = button("rig", 10);
+
+    assert!(!model.device_polling_required());
+    model.set_capture(true);
+    assert!(model.device_polling_required());
+    model.set_capture(false);
+    assert!(!model.device_polling_required());
+
+    model.set_capture(true);
+    assert_eq!(
+        model.edge(first.clone(), true, None, false, now).captured,
+        Some(first.clone())
+    );
+    model.set_capture(false);
+    model.set_capture(true);
+    assert!(model.edge(first, true, None, false, now).captured.is_none());
+    assert_eq!(
+        model.edge(second.clone(), true, None, false, now).captured,
+        Some(second)
+    );
+    model.set_capture(false);
+    assert!(model.device_polling_required());
+    model.disconnect("rig");
+    assert!(!model.device_polling_required());
+    assert_eq!(
+        model.edge(key("F9"), true, None, false, now).actions.len(),
+        1
+    );
+}
+
+#[test]
+fn removing_the_last_assignment_during_capture_still_drains_its_release() {
+    let mut model = model(None, None);
+    let now = Instant::now();
+    let source = button("rig", 9);
+    let action = "app:push-to-talk";
+
+    model.add(action, source.clone());
+    assert!(model.device_polling_required());
+    model.set_capture(true);
+    model.edge(source.clone(), true, None, true, now);
+    model.set_capture(false);
+    model.remove(action, &source);
+    assert!(model.device_polling_required());
+    model.edge(source, false, None, true, now);
+    assert!(!model.device_polling_required());
+}

@@ -61,7 +61,6 @@ pub struct NativeBindings {
     window: WindowHandle<Shell>,
     keyboard: Option<Keyboard>,
     input: InputRuntime,
-    capture: bool,
     widget_types: Vec<String>,
     connected: bool,
 }
@@ -137,7 +136,6 @@ impl NativeBindings {
             window,
             keyboard,
             input,
-            capture: false,
             widget_types,
             connected: false,
         };
@@ -200,7 +198,6 @@ impl NativeBindings {
             }
             InputEvent::Edit(Edit::Capture(capture)) => {
                 configure = true;
-                self.capture = capture;
                 if let Some(keys) = &self.keyboard {
                     keys.capture(capture);
                 }
@@ -227,9 +224,8 @@ impl NativeBindings {
             if let Some(keys) = self.keyboard.as_ref() {
                 keys.configure(model.keyboards());
             }
-            self.input
-                .set_polling_enabled(self.capture || model.has_device_assignments());
         }
+        self.update_device_polling();
         if save {
             let model = self.model.borrow();
             if let Err(error) = update_profile(&self.core, |current| model.persist(current)) {
@@ -239,6 +235,11 @@ impl NativeBindings {
         }
         self.page.update(app, |_, cx| cx.notify());
         self.run(actions, app)
+    }
+
+    fn update_device_polling(&self) {
+        self.input
+            .set_polling_enabled(self.model.borrow().device_polling_required());
     }
 
     fn edge(&mut self, binding: Binding, pressed: bool, app: &mut AsyncApp) -> anyhow::Result<()> {
@@ -252,6 +253,7 @@ impl NativeBindings {
                 Instant::now(),
             )
         };
+        self.update_device_polling();
         if let Some(binding) = result.captured {
             let page = self.page.clone();
             self.window.update(app, |shell, window, cx| {

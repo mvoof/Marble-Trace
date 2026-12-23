@@ -372,11 +372,13 @@ impl Bindings {
         mt_hotkeys::dispatch::keyboard_accelerators(&self.effective)
     }
 
-    pub fn has_device_assignments(&self) -> bool {
-        self.effective
-            .values()
-            .flatten()
-            .any(|binding| matches!(binding, Binding::Device { .. }))
+    pub fn device_polling_required(&self) -> bool {
+        self.input.needs_device_input()
+            || self
+                .effective
+                .values()
+                .flatten()
+                .any(|binding| matches!(binding, Binding::Device { .. }))
     }
 
     pub fn set_capture(&mut self, capture: bool) -> Vec<ActionEdge> {

@@ -34,6 +34,10 @@ impl InputState {
         Vec::new()
     }
 
+    pub fn needs_device_input(&self) -> bool {
+        self.capturing || matches!(self.captured, Some(Binding::Device { .. }))
+    }
+
     pub fn release_actions(&mut self, release: impl Fn(&str) -> bool) -> Vec<ActionEdge> {
         self.release_where(|id, _| release(id))
     }
