@@ -1,4 +1,8 @@
-use std::rc::Rc;
+use std::{
+    cell::{Cell, RefCell},
+    collections::HashMap,
+    rc::Rc,
+};
 
 use gpui::{prelude::*, *};
 use mt_app::screens::{
@@ -7,7 +11,12 @@ use mt_app::screens::{
 };
 use mt_design::{theme::*, Catalog, FluentArgs};
 const ACCENT: u32 = editor_chrome::ACCENT;
-use mt_ui::input::{self, InputEvent, InputState};
+use mt_ui::{
+    input::{self, InputEvent, InputState},
+    popover::{self, Placement, PopoverAnchor},
+    toolbar::{self, MenuItem, PanelStyle},
+    ElementExt,
+};
 use mt_widget_settings_ui::{Change, Panel, Read, Surface};
 
 use super::{
@@ -54,12 +63,14 @@ pub(super) struct Editor {
     finish: Option<Rc<dyn Fn()>>,
     pub(super) focus: Option<FocusHandle>,
     popover: Option<Popover>,
+    popover_anchors: RefCell<HashMap<Popover, PopoverAnchor>>,
+    toolbar_bounds: Rc<Cell<Bounds<Pixels>>>,
     search: Option<Entity<InputState>>,
     panel: Option<Entity<Panel>>,
     gesture: Option<Gesture>,
 }
 
-#[derive(Clone, PartialEq)]
+#[derive(Clone, PartialEq, Eq, Hash)]
 enum Popover {
     Layouts,
     Grid,
@@ -139,6 +150,7 @@ impl Editor {
         };
         if context(&next) != context(&self.screen) {
             self.close();
+            self.popover_anchors.get_mut().clear();
             self.abort();
         }
         let present = |target: &InstanceId| {
@@ -178,6 +190,38 @@ impl Editor {
     pub(super) fn dismiss(&mut self, cx: &mut Context<Hud>) {
         self.close();
         cx.notify();
+    }
+
+    fn anchor(&self, popover: Popover, cx: &App) -> PopoverAnchor {
+        self.popover_anchors
+            .borrow_mut()
+            .entry(popover)
+            .or_insert_with(|| PopoverAnchor::new(cx))
+            .clone()
+    }
+
+    fn trigger(
+        &self,
+        trigger: Stateful<Div>,
+        popover: Popover,
+        enabled: bool,
+        cx: &Context<Hud>,
+    ) -> Stateful<Div> {
+        let open = self.popover.as_ref() == Some(&popover);
+        self.anchor(popover.clone(), cx)
+            .track(trigger, open, cx)
+            .when(!enabled, |button| {
+                button
+                    .opacity(0.35)
+                    .aria_disabled(true)
+                    .tab_stop(false)
+                    .cursor_default()
+            })
+            .on_click(cx.listener(move |hud, _, window, cx| {
+                if enabled {
+                    hud.editor.open(popover.clone(), window, cx);
+                }
+            }))
     }
 
     fn close(&mut self) {
@@ -436,12 +480,10 @@ impl Hud {
         }
         let backdrop = div().absolute().size_full().on_mouse_down(
             MouseButton::Left,
-            cx.listener(move |hud, _, window, cx| {
+            cx.listener(|hud, _, window, cx| {
                 if let Some(focus) = &hud.editor.focus {
                     window.focus(focus, cx);
                 }
-                hud.editor.close();
-                cx.notify();
             }),
         );
         surface = surface
@@ -452,11 +494,9 @@ impl Hud {
                 if event.keystroke.key != "escape" || event.is_held {
                     return;
                 }
-                if hud.editor.popover.is_some() {
+                if let Some(popover) = hud.editor.popover.take() {
+                    hud.editor.anchor(popover, cx).restore(window, cx);
                     hud.editor.close();
-                    if let Some(focus) = &hud.editor.focus {
-                        window.focus(focus, cx);
-                    }
                     cx.notify();
                 } else if let Some(finish) = &hud.editor.finish {
                     finish();
@@ -488,20 +528,20 @@ impl Hud {
         let add_title = catalog.text("overlayWidgetPicker.addWidget");
         let grid_title = catalog.text("layoutEditor.grid");
         let finish_title = catalog.text("overlayCanvas.finishEditing");
-        let toolbar = div()
+        let bounds = self.editor.toolbar_bounds.clone();
+        let owner = cx.weak_entity();
+        let open = self.editor.popover.is_some();
+        let toolbar = toolbar::bar(toolbar::BarStyle::Floating)
             .id("overlay-editor-toolbar")
-            .flex()
-            .items_center()
-            .gap(px(5.))
-            .px(px(8.))
-            .py(px(5.))
-            .font_family("Inter MT 400")
-            .rounded(px(11.))
-            .border_1()
-            .border_color(rgba(0xffffff1c))
-            .bg(rgba(0x0d0e12e0))
-            .shadow_lg()
-            .child(
+            .on_prepaint(move |area, window, cx| {
+                if bounds.replace(area) != area && open {
+                    let owner = owner.clone();
+                    window.defer(cx, move |_, cx| {
+                        let _ = owner.update(cx, |_, cx| cx.notify());
+                    });
+                }
+            })
+            .child(self.editor.trigger(
                 toolbar_button(
                     "layouts",
                     layout_title,
@@ -509,36 +549,28 @@ impl Hud {
                     Icon::Layouts,
                     ToolbarStyle::Select(self.editor.popover == Some(Popover::Layouts)),
                     window,
-                )
-                .on_click(
-                    cx.listener(|hud, _, window, cx| hud.editor.open(Popover::Layouts, window, cx)),
                 ),
-            )
+                Popover::Layouts,
+                screen.active.is_some(),
+                cx,
+            ))
             .child(toolbar_separator())
-            .child(
-                toolbar_button(
-                    "add",
-                    add_title.clone(),
-                    (!compact).then_some(add_title),
-                    Icon::Plus,
-                    ToolbarStyle::Plain,
-                    window,
-                )
-                .when(screen.target.is_none(), |button| {
-                    button.opacity(0.35).aria_disabled(true)
-                })
-                .on_click(cx.listener(|hud, _, window, cx| {
-                    if hud
-                        .editor
-                        .screen
-                        .as_ref()
-                        .is_some_and(|screen| screen.target.is_some())
-                    {
-                        hud.editor.open(Popover::Catalog, window, cx);
-                    }
-                })),
-            )
-            .child(
+            .when(screen.target.is_some(), |bar| {
+                bar.child(self.editor.trigger(
+                    toolbar_button(
+                        "add",
+                        add_title.clone(),
+                        (!compact).then_some(add_title),
+                        Icon::Plus,
+                        ToolbarStyle::Plain,
+                        window,
+                    ),
+                    Popover::Catalog,
+                    true,
+                    cx,
+                ))
+            })
+            .child(self.editor.trigger(
                 toolbar_button(
                     "grid",
                     grid_title.clone(),
@@ -546,11 +578,11 @@ impl Hud {
                     Icon::Grid,
                     ToolbarStyle::Select(self.editor.popover == Some(Popover::Grid)),
                     window,
-                )
-                .on_click(
-                    cx.listener(|hud, _, window, cx| hud.editor.open(Popover::Grid, window, cx)),
                 ),
-            )
+                Popover::Grid,
+                screen.active.is_some(),
+                cx,
+            ))
             .child(toolbar_separator())
             .child(
                 toolbar_button(
@@ -723,35 +755,30 @@ impl Hud {
                                 },
                             )),
                         )
-                        .child(
+                        .child(self.editor.trigger(
                             widget_button(
                                 "align",
                                 catalog.text("overlayPlacement.title"),
                                 Icon::Widgets,
                                 masked,
                                 window,
-                            )
-                            .on_click(cx.listener(
-                                move |hud, _, window, cx| {
-                                    hud.editor.open(Popover::Align(align.clone()), window, cx)
-                                },
-                            )),
-                        )
-                        .child(
+                            ),
+                            Popover::Align(align),
+                            true,
+                            cx,
+                        ))
+                        .child(self.editor.trigger(
                             widget_button(
                                 "settings",
                                 catalog.text("appHeader.sections.settings"),
                                 Icon::Settings2,
                                 configuring,
                                 window,
-                            )
-                            .on_click(cx.listener(
-                                move |hud, _, window, cx| {
-                                    hud.editor
-                                        .open(Popover::Settings(settings.clone()), window, cx)
-                                },
-                            )),
-                        ),
+                            ),
+                            Popover::Settings(settings),
+                            true,
+                            cx,
+                        )),
                 ),
         )
     }
@@ -763,49 +790,51 @@ impl Hud {
         screen: &Screen,
         window: &Window,
         cx: &mut Context<Self>,
-    ) -> Div {
+    ) -> AnyElement {
         let Some(catalog) = self.editor.catalog.as_ref() else {
-            return div();
+            return div().into_any_element();
         };
         let pane = window.viewport_size();
-        let center = |width: f32| ((f32::from(pane.width) - width) / 2.).max(8.);
-        let width = (f32::from(pane.width) - 24.).min(420.);
-        let menu = |name, width: f32| {
-            div()
-                .id(name)
-                .w(px(width))
-                .flex()
-                .flex_col()
-                .gap(px(4.))
-                .p(px(8.))
-                .rounded(px(8.))
-                .border_1()
-                .border_color(rgb(EDGE))
-                .bg(rgb(BACKGROUND))
-                .text_color(rgb(WHITE))
-                .text_size(px(13.))
-                .occlude()
-                .on_mouse_down_out(cx.listener(|hud, _, _, cx| {
-                    hud.editor.close();
-                    cx.notify();
-                }))
-        };
+        let anchor = self.editor.anchor(popover.clone(), cx);
+        let placement = Placement::BelowCenter(self.editor.toolbar_bounds.get());
+        let ordinary = (pane.width - px(24.)).max(px(0.)).min(toolbar::MIN_WIDTH);
+        let width = (pane.width - px(24.)).max(px(0.)).min(px(420.));
         let close = |hud: &mut Self, cx: &mut Context<Self>| {
             hud.editor.close();
             cx.notify();
         };
+        let wrap = |panel, placement, gap, cx: &Context<Self>| {
+            anchor
+                .popup(
+                    panel,
+                    popover::Position {
+                        placement,
+                        gap,
+                        priority: 2,
+                    },
+                    cx,
+                    move |hud, _, _, cx| close(hud, cx),
+                )
+                .into_any_element()
+        };
+        let menu = |name, width| toolbar::panel(name, width, PanelStyle::Widget);
+
         match popover {
-            Popover::Layouts => div().absolute().left(px(center(width))).top(px(56.)).child(
-                menu("overlay-layouts-menu", width)
-                    .max_h(px(400.))
+            Popover::Layouts => wrap(
+                toolbar::panel("overlay-layouts-menu", ordinary, PanelStyle::Menu)
                     .overflow_y_scroll()
                     .children(screen.layouts.iter().map(|(id, name)| {
                         let id = id.clone();
-                        menu_row(
+                        toolbar::item(
                             SharedString::from(id.clone()),
-                            name.clone(),
+                            MenuItem {
+                                label: name.clone(),
+                                note: None,
+                                checked: Some(screen.active.as_ref() == Some(&id)),
+                                wrap: true,
+                            },
                             None,
-                            screen.active.as_ref() == Some(&id),
+                            || icon(Icon::Check, 14., WHITE, window),
                         )
                         .on_click(cx.listener(move |hud, _, _, cx| {
                             let id = id.clone();
@@ -813,46 +842,67 @@ impl Hud {
                             close(hud, cx);
                         }))
                     })),
+                placement,
+                toolbar::GAP,
+                cx,
             ),
-            Popover::Grid => div().absolute().left(px(center(width))).top(px(56.)).child(
-                menu("overlay-grid-menu", width)
-                    .child(
-                        menu_row(
-                            "show-grid",
-                            catalog.text("layoutEditor.toggleGridTooltip"),
-                            None,
-                            screen.grid.shown,
-                        )
-                        .on_click(cx.listener(|hud, _, _, _| {
-                            hud.editor.perform(|screens| {
-                                let mut grid = screens.editor_grid();
-                                grid.shown = !grid.shown;
-                                screens.set_editor_grid(grid)
-                            });
-                        })),
+            Popover::Grid => {
+                let item = |name, label: &str, symbol, checked| {
+                    toolbar::item(
+                        name,
+                        MenuItem {
+                            label: catalog.text(label),
+                            note: None,
+                            checked: Some(checked),
+                            wrap: false,
+                        },
+                        Some(icon(symbol, 14., TEXT_DIM, window)),
+                        || icon(Icon::Check, 14., WHITE, window),
                     )
-                    .child(
-                        menu_row(
-                            "snap-grid",
-                            catalog.text("layoutEditor.snapToGridTooltip"),
-                            None,
-                            screen.grid.snap,
+                };
+                wrap(
+                    toolbar::panel("overlay-grid-menu", ordinary, PanelStyle::Menu)
+                        .child(
+                            item(
+                                "show-grid",
+                                "layoutEditor.toggleGridTooltip",
+                                Icon::Grid,
+                                screen.grid.shown,
+                            )
+                            .on_click(cx.listener(|hud, _, _, _| {
+                                hud.editor.perform(|screens| {
+                                    let mut grid = screens.editor_grid();
+                                    grid.shown = !grid.shown;
+                                    screens.set_editor_grid(grid)
+                                });
+                            })),
                         )
-                        .on_click(cx.listener(|hud, _, _, _| {
-                            hud.editor.perform(|screens| {
-                                let mut grid = screens.editor_grid();
-                                grid.snap = !grid.snap;
-                                screens.set_editor_grid(grid)
-                            });
-                        })),
-                    ),
-            ),
+                        .child(
+                            item(
+                                "snap-grid",
+                                "layoutEditor.snapToGridTooltip",
+                                Icon::Magnet,
+                                screen.grid.snap,
+                            )
+                            .on_click(cx.listener(|hud, _, _, _| {
+                                hud.editor.perform(|screens| {
+                                    let mut grid = screens.editor_grid();
+                                    grid.snap = !grid.snap;
+                                    screens.set_editor_grid(grid)
+                                });
+                            })),
+                        ),
+                    placement,
+                    toolbar::GAP,
+                    cx,
+                )
+            }
             Popover::Catalog => {
                 let Some((id, page)) = screen.target.as_ref() else {
-                    return div();
+                    return div().into_any_element();
                 };
                 let Some(search) = self.editor.search.as_ref() else {
-                    return div();
+                    return div().into_any_element();
                 };
                 let query = search.read(cx).value().trim().to_lowercase();
                 let candidates = screen
@@ -866,29 +916,34 @@ impl Hud {
                             .then_some((kind, title, *available))
                     })
                     .collect::<Vec<_>>();
-                let panel = menu("overlay-widget-picker", width)
+                let panel = toolbar::panel("overlay-widget-picker", width, PanelStyle::Catalog)
+                    .max_h(pane.height - px(60.))
                     .child(
-                        div()
-                            .flex()
+                        mt_ui::line()
+                            .px(px(12.))
+                            .py(px(8.))
                             .gap(px(6.))
-                            .items_center()
-                            .child(icon(Icon::Search, 14., MUTED, window))
-                            .child(input::field(search, window, cx))
-                            .flex_none(),
+                            .border_b_1()
+                            .border_color(rgba(0xffffff14))
+                            .child(icon(Icon::Search, 14., TEXT_DIM, window))
+                            .child(input::compact(search)),
                     )
                     .child(
                         div()
                             .id("overlay-widget-list")
-                            .max_h(px((f32::from(pane.height) - 106.).clamp(44., 420.)))
+                            .max_h(px(420.))
+                            .min_h_0()
                             .overflow_y_scroll()
                             .flex()
                             .flex_col()
+                            .p(px(4.))
                             .when(candidates.is_empty(), |list| {
                                 list.child(
                                     div()
-                                        .px(px(6.))
-                                        .py(px(8.))
-                                        .text_color(rgb(MUTED))
+                                        .p(px(12.))
+                                        .text_center()
+                                        .text_color(rgba(0xffffff73))
+                                        .text_size(px(12.))
                                         .child(catalog.text("overlayWidgetPicker.empty")),
                                 )
                             })
@@ -911,14 +966,14 @@ impl Hud {
                                 } else {
                                     catalog.text("overlayWidgetPicker.rendererUnavailable")
                                 };
-                                let row = menu_row(
+                                let row = toolbar::catalog_row(
                                     SharedString::from(kind.clone()),
                                     label,
-                                    Some(description),
-                                    false,
+                                    description,
+                                    available,
                                 );
                                 if !available {
-                                    return row.opacity(0.55).aria_disabled(true).cursor_default();
+                                    return row;
                                 }
                                 let (id, page, kind) = (id.clone(), page.clone(), kind.clone());
                                 row.on_click(cx.listener(move |hud, _, _, cx| {
@@ -933,16 +988,12 @@ impl Hud {
                                 }))
                             })),
                     );
-                div()
-                    .absolute()
-                    .left(px(center(width)))
-                    .top(px(56.))
-                    .child(panel)
+                wrap(panel, placement, px(8.), cx)
             }
             Popover::Align(target) => {
                 let Some(widget) = screen.widgets.iter().find(|widget| widget.target == target)
                 else {
-                    return div();
+                    return div().into_any_element();
                 };
                 let width = 112.;
                 let left = (widget.geometry.frame.origin.x + widget.geometry.frame.width
@@ -968,7 +1019,7 @@ impl Hud {
                         ("bottomRight", Icon::ArrowDownRight),
                     ],
                 ];
-                let panel = menu("overlay-align-menu", width).children(
+                let panel = menu("overlay-align-menu", px(width)).children(
                     buttons.into_iter().enumerate().map(|(row, buttons)| {
                         div().flex().justify_between().children(
                             buttons
@@ -1019,18 +1070,19 @@ impl Hud {
                         )
                     }),
                 );
-                div()
-                    .absolute()
-                    .left(px(left as f32))
-                    .top(px(top as f32))
-                    .child(panel)
+                wrap(
+                    panel,
+                    Placement::At(point(px(left as f32), px(top as f32))),
+                    px(0.),
+                    cx,
+                )
             }
             Popover::Settings(target) => {
                 let (Some(widget), Some(panel)) = (
                     screen.widgets.iter().find(|widget| widget.target == target),
                     self.editor.panel.as_ref(),
                 ) else {
-                    return div();
+                    return div().into_any_element();
                 };
                 let width = f32::from(pane.width).min(516.) - 16.;
                 let height = f32::from(pane.height).min(666.) - 16.;
@@ -1046,7 +1098,7 @@ impl Hud {
                     8.,
                     f64::from((f32::from(pane.height) - height - 8.).max(8.)),
                 );
-                let popup = menu("overlay-settings-popup", width).max_h(px(height));
+                let popup = menu("overlay-settings-popup", px(width)).max_h(px(height));
                 panel.update(cx, |panel, cx| {
                     panel.configure(catalog.language(), px(width - 18.), None, cx)
                 });
@@ -1079,11 +1131,12 @@ impl Hud {
                             .overflow_y_scroll()
                             .child(panel.clone()),
                     );
-                div()
-                    .absolute()
-                    .left(px(left as f32))
-                    .top(px(top as f32))
-                    .child(panel)
+                wrap(
+                    panel,
+                    Placement::At(point(px(left as f32), px(top as f32))),
+                    px(0.),
+                    cx,
+                )
             }
         }
     }
@@ -1128,36 +1181,6 @@ fn widget_button(
                     .invisible()
                     .group_hover(group, |style| style.visible())
                     .child(icon(symbol, 13., 0, window)),
-            )
-        })
-}
-
-fn menu_row(
-    id: impl Into<ElementId>,
-    title: String,
-    description: Option<String>,
-    active: bool,
-) -> Stateful<Div> {
-    div()
-        .id(id)
-        .role(Role::Button)
-        .aria_label(title.clone())
-        .cursor_pointer()
-        .rounded(px(4.))
-        .px(px(8.))
-        .py(px(6.))
-        .flex()
-        .flex_col()
-        .gap(px(3.))
-        .hover(|style| style.bg(rgb(RAISED)))
-        .text_color(rgb(if active { ACCENT } else { WHITE }))
-        .child(title)
-        .when_some(description, |row, description| {
-            row.child(
-                div()
-                    .text_size(px(11.))
-                    .text_color(rgb(MUTED))
-                    .child(description),
             )
         })
 }

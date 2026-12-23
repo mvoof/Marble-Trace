@@ -5010,6 +5010,7 @@ version = "0.0.0"
 dependencies = [
  "anyhow",
  "gpui",
+ "gpui-kit-assets",
  "mt-presentation",
  "serde",
 ]

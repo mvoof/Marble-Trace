@@ -3,6 +3,8 @@ pub use gpui_base::ElementExt;
 use mt_design::theme::*;
 pub mod color;
 pub mod input;
+pub mod popover;
+pub mod toolbar;
 
 pub fn line() -> Div {
     div().flex().items_center().gap(px(10.))

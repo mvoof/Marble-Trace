@@ -152,20 +152,18 @@ impl Layouts {
                                         cx.notify();
                                     })),
                             )
-                            .child(
+                            .child(self.widget_picker_trigger(
+                                scoped_id("layout-screen-add", &add),
                                 row_action(
                                     scoped_id("layout-screen-add", &add),
                                     self.catalog.text("layoutEditor.addWidgetTooltip"),
                                     Icon::Plus,
                                     MUTED,
                                     window,
-                                )
-                                .on_click(cx.listener(
-                                    move |editor, _, window, cx| {
-                                        editor.open_add_menu(Some(add.clone()), window, cx);
-                                    },
-                                )),
-                            )
+                                ),
+                                Some(add),
+                                cx,
+                            ))
                             .child(
                                 row_action(
                                     scoped_id("layout-screen-settings", &setting),
@@ -203,7 +201,8 @@ impl Layouts {
                         .text_size(px(12.))
                         .text_color(rgb(TEXT_DIM))
                         .child(self.catalog.text("layoutWidgetPanel.empty"))
-                        .child(
+                        .child(self.widget_picker_trigger(
+                            scoped_id("layout-add-empty", &monitor),
                             toolbar_button(
                                 scoped_id("layout-add-empty", &monitor),
                                 self.catalog.text("layoutEditor.addWidgetTooltip"),
@@ -211,13 +210,10 @@ impl Layouts {
                                 Icon::Plus,
                                 ToolbarStyle::Finish,
                                 window,
-                            )
-                            .on_click(cx.listener(
-                                move |editor, _, window, cx| {
-                                    editor.open_add_menu(Some(monitor.clone()), window, cx);
-                                },
-                            )),
-                        ),
+                            ),
+                            Some(monitor),
+                            cx,
+                        )),
                 );
             }
             for row in rows {

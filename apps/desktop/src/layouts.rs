@@ -83,8 +83,10 @@ pub struct Layouts {
     search: Option<Entity<InputState>>,
     page_name: Option<(ScreenId, String, Entity<InputState>)>,
     add_menu: bool,
+    add_popup: Option<(ElementId, PickerAnchor)>,
+    add_anchors: RefCell<HashMap<ElementId, PickerAnchor>>,
     grid_menu: bool,
-    grid_anchor: Point<Pixels>,
+    more_anchor: RefCell<Option<PickerAnchor>>,
     more_target: Option<String>,
     more_select_open: bool,
     monitor_menu: bool,
@@ -148,8 +150,10 @@ impl Layouts {
             search: None,
             page_name: None,
             add_menu: false,
+            add_popup: None,
+            add_anchors: RefCell::new(HashMap::new()),
             grid_menu: false,
-            grid_anchor: point(px(0.), px(0.)),
+            more_anchor: RefCell::new(None),
             more_target: None,
             more_select_open: false,
             monitor_menu: false,
@@ -261,6 +265,8 @@ impl Layouts {
         self.screen_focus = None;
         self.target_screen = None;
         self.add_menu = false;
+        self.add_popup = None;
+        self.add_anchors.get_mut().clear();
         self.grid_menu = false;
         self.monitor_menu = false;
         self.actions_open = true;
@@ -389,242 +395,244 @@ impl Layouts {
         } else {
             200.
         };
-        let row = mt_ui::line()
-            .flex_wrap()
-            .gap(px(6.))
-            .px(px(12.))
-            .py(px(6.))
-            .font_family("Inter MT 400")
-            .bg(rgb(SIDEBAR))
-            .when(floating, |row| {
-                row.gap(px(5.))
-                    .px(px(8.))
-                    .py(px(5.))
-                    .rounded(px(11.))
-                    .border_1()
-                    .border_color(rgba(0xffffff1c))
-                    .bg(rgba(0x0d0e12e0))
-                    .shadow_lg()
-            })
-            .when(!floating, |row| {
-                row.child(
-                    toolbar_button(
-                        "layouts-back",
-                        self.catalog.text("layoutEditor.backToLayouts"),
-                        (!compact).then(|| self.catalog.text("layoutEditor.layouts")),
-                        Icon::ArrowLeft,
-                        ToolbarStyle::Plain,
-                        window,
-                    )
-                    .on_click(cx.listener(|editor, _, window, cx| editor.leave(window, cx))),
-                )
-            })
-            .when(floating, |row| {
-                row.child(
-                    self.icon_button(
-                        "layout-widget-list",
-                        "layoutEditor.toggleWidgetPanel",
-                        Icon::PanelLeft,
-                        self.show_left,
-                        window,
-                    )
-                    .on_click(cx.listener(|editor, _, _, cx| {
-                        editor.show_left = !editor.show_left;
-                        cx.notify();
-                    })),
-                )
-            })
-            .child(
-                toolbar_cluster()
-                    .child(
-                        div()
-                            .max_w(px(name_limit))
-                            .truncate()
-                            .px(px(6.))
-                            .text_size(px(12.))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgb(WHITE))
-                            .child(layout.name.clone()),
-                    )
-                    .when(active, |row| {
-                        row.child(
-                            div()
-                                .flex()
-                                .gap(px(5.))
-                                .items_center()
-                                .mx(px(2.))
-                                .px(px(6.))
-                                .py(px(1.))
-                                .rounded(px(6.))
-                                .border_1()
-                                .border_color(rgba(0x4ade8052))
-                                .bg(rgba(0x4ade801f))
-                                .text_size(px(11.))
-                                .text_color(rgb(0x4ade80))
-                                .child(div().size(px(5.)).rounded_full().bg(rgb(0x4ade80)))
-                                .child(self.catalog.text("layoutEditor.active")),
-                        )
-                    })
-                    .when(!active, |row| {
-                        row.child(
-                            toolbar_button(
-                                "layout-make-active",
-                                self.catalog.text("layoutEditor.applyLayoutTooltip"),
-                                (!compact).then(|| self.catalog.text("layoutEditor.makeActive")),
-                                Icon::Play,
-                                ToolbarStyle::Plain,
-                                window,
-                            )
-                            .on_click(cx.listener(
-                                move |editor, _, _, cx| {
-                                    let id = activate.clone();
-                                    editor.perform(
-                                        Box::new(move |screens| screens.activate(&id)),
-                                        cx,
-                                    );
-                                },
-                            )),
-                        )
-                    }),
-            )
-            .child(toolbar_separator().h(px(18.)).mx(px(2.)).opacity(0.65))
-            .child(
-                toolbar_cluster()
-                    .child(self.monitor_picker(window, cx))
-                    .when_some(focused, |group, name| {
-                        let target = ScreenId::new(&layout.id, name);
-                        group.child(self.page_picker_navigation(
-                            &target,
-                            PagePickerSurface::Toolbar,
-                            window,
-                            cx,
-                        ))
-                    }),
-            )
-            .child(
+        let row = mt_ui::toolbar::bar(if floating {
+            mt_ui::toolbar::BarStyle::Floating
+        } else {
+            mt_ui::toolbar::BarStyle::Docked
+        })
+        .when(!floating, |row| {
+            row.child(
                 toolbar_button(
-                    "layout-add-widget",
-                    self.catalog.text("layoutEditor.addWidgetTooltip"),
-                    (!compact).then(|| self.catalog.text("layoutEditor.addWidget")),
-                    Icon::Plus,
-                    ToolbarStyle::Finish,
+                    "layouts-back",
+                    self.catalog.text("layoutEditor.backToLayouts"),
+                    (!compact).then(|| self.catalog.text("layoutEditor.layouts")),
+                    Icon::ArrowLeft,
+                    ToolbarStyle::Plain,
                     window,
                 )
-                .on_click(
-                    cx.listener(|editor, _, window, cx| editor.open_add_menu(None, window, cx)),
-                ),
+                .on_click(cx.listener(|editor, _, window, cx| editor.leave(window, cx))),
             )
-            .when(!floating, |row| row.child(div().flex_1()))
-            .child(
-                toolbar_cluster()
-                    .child(
-                        self.icon_button(
-                            "layout-overview",
-                            "layoutEditor.viewOverview",
-                            Icon::Overview,
-                            !floating,
+        })
+        .when(floating, |row| {
+            row.child(
+                self.icon_button(
+                    "layout-widget-list",
+                    "layoutEditor.toggleWidgetPanel",
+                    Icon::PanelLeft,
+                    self.show_left,
+                    window,
+                )
+                .on_click(cx.listener(|editor, _, _, cx| {
+                    editor.show_left = !editor.show_left;
+                    cx.notify();
+                })),
+            )
+        })
+        .child(
+            toolbar_cluster()
+                .child(
+                    div()
+                        .max_w(px(name_limit))
+                        .truncate()
+                        .px(px(6.))
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(rgb(WHITE))
+                        .child(layout.name.clone()),
+                )
+                .when(active, |row| {
+                    row.child(
+                        div()
+                            .flex()
+                            .gap(px(5.))
+                            .items_center()
+                            .mx(px(2.))
+                            .px(px(6.))
+                            .py(px(1.))
+                            .rounded(px(6.))
+                            .border_1()
+                            .border_color(rgba(0x4ade8052))
+                            .bg(rgba(0x4ade801f))
+                            .text_size(px(11.))
+                            .text_color(rgb(0x4ade80))
+                            .child(div().size(px(5.)).rounded_full().bg(rgb(0x4ade80)))
+                            .child(self.catalog.text("layoutEditor.active")),
+                    )
+                })
+                .when(!active, |row| {
+                    row.child(
+                        toolbar_button(
+                            "layout-make-active",
+                            self.catalog.text("layoutEditor.applyLayoutTooltip"),
+                            (!compact).then(|| self.catalog.text("layoutEditor.makeActive")),
+                            Icon::Play,
+                            ToolbarStyle::Plain,
                             window,
                         )
-                        .on_click(cx.listener(|editor, _, window, cx| {
+                        .on_click(cx.listener(move |editor, _, _, cx| {
+                            let id = activate.clone();
+                            editor.perform(Box::new(move |screens| screens.activate(&id)), cx);
+                        })),
+                    )
+                }),
+        )
+        .child(toolbar_separator().h(px(18.)).mx(px(2.)).opacity(0.65))
+        .child(
+            toolbar_cluster()
+                .child(self.monitor_picker(window, cx))
+                .when_some(focused, |group, name| {
+                    let target = ScreenId::new(&layout.id, name);
+                    group.child(self.page_picker_navigation(
+                        &target,
+                        PagePickerSurface::Toolbar,
+                        window,
+                        cx,
+                    ))
+                }),
+        )
+        .child(self.widget_picker_trigger(
+            "layout-add-widget".into(),
+            toolbar_button(
+                "layout-add-widget",
+                self.catalog.text("layoutEditor.addWidgetTooltip"),
+                (!compact).then(|| self.catalog.text("layoutEditor.addWidget")),
+                Icon::Plus,
+                ToolbarStyle::Finish,
+                window,
+            ),
+            None,
+            cx,
+        ))
+        .when(!floating, |row| row.child(div().flex_1()))
+        .child(
+            toolbar_cluster()
+                .child(
+                    self.icon_button(
+                        "layout-overview",
+                        "layoutEditor.viewOverview",
+                        Icon::Overview,
+                        !floating,
+                        window,
+                    )
+                    .on_click(cx.listener(|editor, _, window, cx| {
+                        if window.is_fullscreen() {
+                            window.toggle_fullscreen();
+                        }
+                        editor.focus_screen(None, cx);
+                    })),
+                )
+                .child(
+                    self.icon_button(
+                        "layout-full-size",
+                        "layoutEditor.viewFullSize",
+                        Icon::Maximize,
+                        focused.is_some() && !full,
+                        window,
+                    )
+                    .on_click(cx.listener(move |editor, _, window, cx| {
+                        if let Some(target) = &full_size {
                             if window.is_fullscreen() {
                                 window.toggle_fullscreen();
                             }
-                            editor.focus_screen(None, cx);
-                        })),
-                    )
-                    .child(
-                        self.icon_button(
-                            "layout-full-size",
-                            "layoutEditor.viewFullSize",
-                            Icon::Maximize,
-                            focused.is_some() && !full,
-                            window,
-                        )
-                        .on_click(cx.listener(
-                            move |editor, _, window, cx| {
-                                if let Some(target) = &full_size {
-                                    if window.is_fullscreen() {
-                                        window.toggle_fullscreen();
-                                    }
-                                    editor.focus_screen(Some(target.name.clone()), cx);
-                                }
-                            },
-                        )),
-                    )
-                    .child(
-                        self.icon_button(
-                            "layout-fullscreen",
-                            "layoutEditor.viewFullscreen",
-                            Icon::Monitor,
-                            full,
-                            window,
-                        )
-                        .on_click(cx.listener(|editor, _, window, cx| {
-                            editor.abort_gesture();
-                            if editor.screen_focus.is_none() {
-                                editor.show_left = window.is_fullscreen();
-                                editor.show_right = window.is_fullscreen();
-                            }
-                            window.toggle_fullscreen();
-                            if let Some(focus) = &editor.focus {
-                                window.focus(focus, cx);
-                            }
-                            cx.notify();
-                        })),
-                    ),
-            )
-            .when(!floating, |row| {
-                row.child(
-                    self.icon_button(
-                        "layout-arrangement",
-                        "layoutEditor.monitorArrangement",
-                        Icon::MonitorSmartphone,
-                        self.show_arrangement,
-                        window,
-                    )
-                    .on_click(cx.listener(|editor, _, _, cx| {
-                        editor.show_arrangement = !editor.show_arrangement;
-                        cx.notify();
+                            editor.focus_screen(Some(target.name.clone()), cx);
+                        }
                     })),
                 )
-            })
-            .child(
+                .child(
+                    self.icon_button(
+                        "layout-fullscreen",
+                        "layoutEditor.viewFullscreen",
+                        Icon::Monitor,
+                        full,
+                        window,
+                    )
+                    .on_click(cx.listener(|editor, _, window, cx| {
+                        editor.abort_gesture();
+                        if editor.screen_focus.is_none() {
+                            editor.show_left = window.is_fullscreen();
+                            editor.show_right = window.is_fullscreen();
+                        }
+                        window.toggle_fullscreen();
+                        if let Some(focus) = &editor.focus {
+                            window.focus(focus, cx);
+                        }
+                        cx.notify();
+                    })),
+                ),
+        )
+        .when(!floating, |row| {
+            row.child(
                 self.icon_button(
-                    "layout-grid",
-                    "layoutEditor.moreTools",
-                    Icon::More,
-                    self.grid_menu,
+                    "layout-arrangement",
+                    "layoutEditor.monitorArrangement",
+                    Icon::MonitorSmartphone,
+                    self.show_arrangement,
                     window,
                 )
-                .on_click(cx.listener(|editor, event: &ClickEvent, _, cx| {
-                    editor.toggle_more(event.position(), cx)
+                .on_click(cx.listener(|editor, _, _, cx| {
+                    editor.show_arrangement = !editor.show_arrangement;
+                    cx.notify();
                 })),
             )
-            .when(floating, |row| {
-                row.child(
-                    self.icon_button(
-                        "layout-inspector",
-                        "layoutEditor.toggleInspector",
-                        Icon::PanelRight,
-                        self.show_right,
-                        window,
-                    )
-                    .on_click(cx.listener(|editor, _, _, cx| {
-                        editor.show_right = !editor.show_right;
-                        cx.notify();
-                    })),
+        })
+        .child(self.more_trigger(window, cx))
+        .when(floating, |row| {
+            row.child(
+                self.icon_button(
+                    "layout-inspector",
+                    "layoutEditor.toggleInspector",
+                    Icon::PanelRight,
+                    self.show_right,
+                    window,
                 )
-            });
+                .on_click(cx.listener(|editor, _, _, cx| {
+                    editor.show_right = !editor.show_right;
+                    cx.notify();
+                })),
+            )
+        });
         row
+    }
+
+    pub(super) fn widget_picker_trigger(
+        &self,
+        id: ElementId,
+        button: Stateful<Div>,
+        screen: Option<String>,
+        cx: &Context<Self>,
+    ) -> Stateful<Div> {
+        let anchor = self
+            .add_anchors
+            .borrow_mut()
+            .entry(id.clone())
+            .or_insert_with(|| PickerAnchor::new(cx))
+            .clone();
+        let open = self.add_menu
+            && self
+                .add_popup
+                .as_ref()
+                .is_some_and(|(active, _)| active == &id);
+        anchor
+            .track(button, open, cx)
+            .on_click(cx.listener(move |editor, _, window, cx| {
+                editor.open_add_menu(id.clone(), anchor.clone(), screen.clone(), window, cx);
+            }))
     }
 
     fn open_add_menu(
         &mut self,
+        id: ElementId,
+        anchor: PickerAnchor,
         fixed: Option<String>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.add_menu && self.add_target == fixed {
+        if self.add_menu
+            && self
+                .add_popup
+                .as_ref()
+                .is_some_and(|(active, _)| active == &id)
+        {
             self.add_menu = false;
             self.add_search = None;
             cx.notify();
@@ -632,6 +640,7 @@ impl Layouts {
         }
 
         self.add_menu = true;
+        self.add_popup = Some((id, anchor));
         self.monitor_menu = false;
         self.page_menu = None;
         self.grid_menu = false;
@@ -893,11 +902,6 @@ impl Layouts {
     fn editor(&mut self, layout: &Layout, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let floating = window.is_fullscreen() || self.screen_focus.is_some();
         let toolbar = self.toolbar(layout, window, cx);
-        let popup = if self.add_menu {
-            Some(self.add_controls(layout, window, cx))
-        } else {
-            None
-        };
         let mut editor = div().relative().size_full().flex().flex_col().min_h_0();
         let mut workspace = div().relative().flex().flex_1().min_h_0();
         if floating {
@@ -963,29 +967,43 @@ impl Layouts {
                 .child(self.stage(layout, window, cx))
                 .child(self.inspector(layout, window, cx));
         }
-        editor.child(workspace).when_some(popup, |editor, popup| {
-            let popup = div()
-                .absolute()
-                .top(px(44.))
-                .rounded(px(10.))
-                .shadow_lg()
-                .border_1()
-                .border_color(rgb(EDGE))
-                .bg(rgba(0x111216f7))
-                .when(!self.add_menu, |popup| popup.p(px(4.)).min_w(px(220.)))
-                .occlude()
-                .on_mouse_down_out(cx.listener(|editor, _, _, cx| {
+        editor.child(workspace)
+    }
+
+    fn widget_picker_popup(
+        &self,
+        layout: &Layout,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<Deferred> {
+        if !self.add_menu {
+            return None;
+        }
+        let (_, anchor) = self.add_popup.as_ref()?;
+        let body = self.add_controls(layout, window, cx);
+        Some(
+            anchor.popup(
+                mt_ui::toolbar::panel(
+                    "layout-add-popup",
+                    px(300.),
+                    mt_ui::toolbar::PanelStyle::Menu,
+                )
+                .p_0()
+                .overflow_hidden()
+                .child(body),
+                mt_ui::popover::Position {
+                    placement: mt_ui::popover::Placement::BelowTrigger,
+                    gap: mt_ui::toolbar::GAP,
+                    priority: 2,
+                },
+                cx,
+                |editor, _, _, cx| {
                     editor.add_menu = false;
-                    editor.monitor_menu = false;
+                    editor.add_search = None;
                     cx.notify();
-                }))
-                .child(popup);
-            editor.child(if floating {
-                popup.left(relative(0.35))
-            } else {
-                popup.left(px(160.))
-            })
-        })
+                },
+            ),
+        )
     }
 }
 
@@ -1048,6 +1066,7 @@ impl Render for Layouts {
         if let Some(layout) = layout {
             root = root.child(self.editor(&layout, window, cx));
             root = root.children(self.more_popover(&layout, window, cx));
+            root = root.children(self.widget_picker_popup(&layout, window, cx));
             root = root.children(self.monitor_picker_popup(window, cx));
             root = root.children(self.page_picker_popup(window, cx));
         } else {

@@ -3,7 +3,7 @@ use mt_app::profile::schema::{Fields, Size, Template, Widget};
 use mt_computations::ProcessorId;
 use mt_design::Catalog;
 use mt_presentation::{
-    standings::{Bar, Capture, Panel, Row, Track},
+    standings::{Bar, Capture, HeaderPresentation, NoData, Panel, Row, Track},
     Content, Frame,
 };
 use mt_telemetry::native::{Demand, Products, Table};
@@ -160,17 +160,22 @@ fn prepare(
     let (mut panel, field) = match input {
         Input::Preview(Content::Standings(data)) => (settings.panel(data.as_ref().clone())?, None),
         Input::Live(view) => {
-            let field = view.computed.as_ref()?.0.field.as_deref()?;
+            let field = view
+                .computed
+                .as_ref()
+                .and_then(|computed| computed.0.field.as_deref());
+            let Some(field) = field.filter(|field| !field.rows.is_empty()) else {
+                return Some(prepare_no_data(fields, *frame, &settings));
+            };
+
             (settings.panel(empty_panel())?, Some(field))
         }
+        Input::NoData => return Some(prepare_no_data(fields, *frame, &settings)),
     };
     let zoom = (frame.width / panel.data.panel[2]).clamp(0.1, 4.) * settings.font_scale;
     panel.fit(zoom);
     if let Some(field) = field {
         live_rows(&mut panel, &settings, field, frame.height);
-        if panel.data.rows.is_empty() {
-            return None;
-        }
     }
     let natural_height = panel.data.panel[3] * panel.zoom;
     let natural_width = panel.data.panel[2] * panel.zoom;
@@ -180,6 +185,33 @@ fn prepare(
         ..*frame
     };
     Some((frame, Content::Standings(Arc::new(panel))))
+}
+
+fn prepare_no_data(fields: &Fields, frame: Frame, settings: &Settings) -> (Frame, Content) {
+    let presentation = match fields
+        .get("headerChipStyle")
+        .and_then(serde_json::Value::as_str)
+    {
+        Some("neutral") => HeaderPresentation::Neutral,
+        Some("text") => HeaderPresentation::Text,
+        _ => HeaderPresentation::Semantic,
+    };
+    let mut panel = empty_panel();
+    panel.no_data = Some(NoData {
+        driver_count: setting(fields, "showTotalDrivers", true),
+        strength_of_field: setting(fields, "showSOF", true),
+        session_time: setting(fields, "showSessionTime", true),
+        icon_labels: fields
+            .get("headerChipLabelMode")
+            .and_then(serde_json::Value::as_str)
+            == Some("icon"),
+        header: presentation,
+        font_scale: settings.font_scale,
+    });
+    panel.data.columns = None;
+    panel.fit((frame.width / settings.width()).clamp(0.1, 4.));
+
+    (frame, Content::Standings(Arc::new(panel)))
 }
 
 fn empty_panel() -> Panel {
@@ -199,6 +231,7 @@ fn empty_panel() -> Panel {
         .collect();
     Panel {
         live: true,
+        no_data: None,
         data: Capture {
             panel: [0., 0., DESIGN_WIDTH, DESIGN_HEIGHT],
             grid: String::new(),

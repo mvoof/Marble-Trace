@@ -58,9 +58,13 @@ fn settings_page_and_hide_all_are_independent() {
         .demand()
         .products
         .contains(ProcessorId::DriverEntries));
-    assert!(initial
-        .prepare(Input::Live(&View::default()), &catalog)
-        .is_empty());
+    let waiting = initial.prepare(Input::Live(&View::default()), &catalog);
+    assert_eq!(waiting.len(), 2);
+    for item in waiting {
+        let Content::Standings(panel) = item.content;
+        assert!(panel.data.rows.is_empty());
+        assert!(panel.no_data.is_some());
+    }
     let first = initial.prepare(Input::Preview(&preview), &catalog);
     assert_eq!(
         first
@@ -237,9 +241,13 @@ fn live_field_replaces_missing_data_and_keeps_real_cell_values() {
     let catalog = Catalog::new(Language::En);
     let projection = registry.project(&screens, &id, now, false);
     let absent = View::default();
-    assert!(projection
-        .prepare(Input::Live(&absent), &catalog)
-        .is_empty());
+    let waiting = projection.prepare(Input::Live(&absent), &catalog);
+    assert_eq!(waiting.len(), 2);
+    for item in &waiting {
+        let Content::Standings(panel) = &item.content;
+        assert!(panel.no_data.is_some());
+        assert!(panel.data.rows.is_empty());
+    }
 
     let row = Row {
         entry: None,
@@ -273,6 +281,7 @@ fn live_field_replaces_missing_data_and_keeps_real_cell_values() {
     assert_eq!(items.len(), 2);
     let Content::Standings(table) = &items[1].content;
     assert!(table.live);
+    assert!(table.no_data.is_none());
     for (column, expected) in [
         ("POS", "2"),
         ("DRIVER", "Telemetry Driver"),
@@ -286,8 +295,6 @@ fn live_field_replaces_missing_data_and_keeps_real_cell_values() {
             .unwrap();
         assert_eq!(table.data.rows[0].cells[index], expected);
     }
-    assert!(projection
-        .prepare(Input::Live(&absent), &catalog)
-        .is_empty());
+    assert_eq!(projection.prepare(Input::Live(&absent), &catalog), waiting);
     assert_eq!(projection.prepare(Input::Live(&view), &catalog), items);
 }

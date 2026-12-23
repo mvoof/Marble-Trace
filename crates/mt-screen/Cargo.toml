@@ -10,6 +10,7 @@ workspace = true
 
 [dependencies]
 gpui.workspace = true
+gpui-kit-assets = { version = "=1.1.0", default-features = false, features = ["bundled", "gpui-pre"] }
 mt-presentation.workspace = true
 serde.workspace = true
 anyhow = "1"

@@ -422,7 +422,8 @@ impl Composition {
         viewport: gpui::Size<gpui::Pixels>,
     ) -> Vec<Item> {
         let offline = self.hide_offline && !self.connected && self.mode != Mode::Move && !self.demo;
-        let garage = self.mode != Mode::Move
+        let garage = self.connected
+            && self.mode != Mode::Move
             && self
                 .screens
                 .as_ref()
@@ -435,10 +436,10 @@ impl Composition {
             let offline_drag = !self.fallback_preview && !self.connected && self.mode == Mode::Move;
             let input = if self.demo || offline_drag {
                 Input::Preview(&self.preview)
-            } else if let Some(view) = view {
-                Input::Live(view)
+            } else if self.connected {
+                view.map_or(Input::NoData, Input::Live)
             } else {
-                return Vec::new();
+                Input::NoData
             };
             return self
                 .registry
@@ -613,18 +614,17 @@ async fn drive(
     let (sender, mut receiver) = mpsc::unbounded();
     EVENTS.with_borrow_mut(|events| *events = Some(sender.clone()));
     let telemetry = (!composition.demo).then(Telemetry::start).transpose()?;
-    let mut status = shell
-        .as_ref()
-        .and(telemetry.as_ref())
-        .map(Telemetry::status);
+    let mut status = telemetry.as_ref().map(Telemetry::status);
     let mut situation = shell
         .as_ref()
         .and(telemetry.as_ref())
         .map(Telemetry::situation);
-    if let Some((status, shell)) = status.as_mut().zip(shell.as_ref()) {
+    if let Some(status) = status.as_mut() {
         let initial = *status.borrow_and_update();
         composition.connected = initial == ConnectionStatus::Connected;
-        (shell.status_changed)(initial);
+        if let Some(shell) = shell.as_ref() {
+            (shell.status_changed)(initial);
+        }
     }
     let mut subscription = None;
     let mut demand = Demand::default();
@@ -694,6 +694,7 @@ async fn drive(
             connection = next_status(&mut status).fuse() => {
                 let connection = connection?;
                 composition.connected = connection == ConnectionStatus::Connected;
+                view = None;
                 if let Some(shell) = shell.as_ref() {
                     (shell.status_changed)(connection);
                 }
@@ -707,7 +708,9 @@ async fn drive(
             },
             batch = next_batch(&mut subscription).fuse() => {
                 if let Some(batch) = batch {
-                    view = Some(batch.view);
+                    if composition.connected {
+                        view = Some(batch.view);
+                    }
                 } else {
                     subscription = None;
                     view = None;
@@ -985,9 +988,16 @@ fn reconnect_uses_local_frames_of_the_active_physical_page() -> Result<()> {
     assert!(composition
         .items("DISPLAY3", now, None, viewport)
         .is_empty());
-    assert!(composition
-        .items("DISPLAY2", now, None, viewport)
-        .is_empty());
+    let offline = composition.items("DISPLAY2", now, None, viewport);
+    assert_eq!(offline.len(), 1);
+    assert_eq!(offline[0].id, "one");
+    assert_eq!((offline[0].frame.left, offline[0].frame.top), (24., 12.));
+    assert_eq!(
+        (offline[0].frame.width, offline[0].frame.height),
+        (500., 300.)
+    );
+    let Content::Standings(panel) = &offline[0].content;
+    assert!(panel.no_data.is_some());
     Ok(())
 }
 
@@ -1029,7 +1039,20 @@ fn shell_hud_preferences_apply_to_live_and_offline_frames() -> Result<()> {
     };
     assert_eq!(items(&composition, &view).len(), 1);
     composition.connected = false;
-    assert_eq!(items(&composition, &view).len(), 1);
+    for disconnected in [None, Some(&view)] {
+        let offline = composition.items("DISPLAY2", now, disconnected, viewport);
+        assert_eq!(
+            offline.len(),
+            1,
+            "an enabled offline widget retains its frame"
+        );
+        let Content::Standings(panel) = &offline[0].content;
+        assert!(
+            panel.data.rows.is_empty(),
+            "offline widgets cannot retain a previous session"
+        );
+        assert!(panel.no_data.is_some());
+    }
     preferences.hud.hide_widgets_when_game_closed = true;
     composition.apply_preferences(&preferences);
     assert!(items(&composition, &view).is_empty());
@@ -1051,9 +1074,13 @@ fn shell_hud_preferences_apply_to_live_and_offline_frames() -> Result<()> {
     composition.mode = Mode::Move;
     assert_eq!(items(&composition, &view).len(), 1);
     preferences.hud.hide_all_widgets = false;
+    preferences.hud.hide_widgets_when_game_closed = false;
     composition.apply_preferences(&preferences);
     assert_eq!(items(&composition, &view).len(), 1);
     composition.mode = Mode::Passive;
-    assert!(items(&composition, &view).is_empty());
+    let offline = items(&composition, &view);
+    assert_eq!(offline.len(), 1);
+    let Content::Standings(panel) = &offline[0].content;
+    assert!(panel.data.rows.is_empty());
     Ok(())
 }

@@ -40,10 +40,31 @@ pub struct Track {
     pub width: f32,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum HeaderPresentation {
+    Semantic,
+    Neutral,
+    Text,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NoData {
+    pub driver_count: bool,
+    pub strength_of_field: bool,
+    pub session_time: bool,
+    pub icon_labels: bool,
+    pub header: HeaderPresentation,
+    pub font_scale: f32,
+}
+
 #[derive(Clone, Debug, PartialEq, Deserialize, serde::Serialize)]
 pub struct Panel {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub live: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub no_data: Option<NoData>,
     pub data: Capture,
     pub tracks: Vec<Track>,
     pub frame: u8,
@@ -113,6 +134,7 @@ impl Panel {
         }
         Ok(Self {
             live: false,
+            no_data: None,
             data,
             tracks,
             frame,

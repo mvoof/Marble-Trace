@@ -1,8 +1,12 @@
 //! Layout prototype for the four captured Standings views. All geometry is in
 //! logical pixels. The fixture scale and user zoom are independent of Windows DPI.
 use anyhow::Result;
-use gpui::{div, img, prelude::*, px, rgb, rgba, App, Context, Div, Image, ImageFormat, Window};
-use mt_presentation::standings::{Bar, Panel as Data, Row, Track};
+use gpui::{
+    div, img, prelude::*, px, rgb, rgba, svg, App, AssetSource, Context, Div, FontWeight, Image,
+    ImageFormat, Window,
+};
+use gpui_kit_assets::{icon_assets, IconName};
+use mt_presentation::standings::{Bar, HeaderPresentation, NoData, Panel as Data, Row, Track};
 use std::{borrow::Cow, sync::Arc};
 
 const INTER: &str = "Inter MT 800";
@@ -16,6 +20,7 @@ const RULE: u32 = 0x1c1e24;
 
 pub fn load_fonts(app: &App) -> Result<()> {
     app.text_system().add_fonts(vec![
+        Cow::Borrowed(include_bytes!("../../../apps/desktop/assets/inter600.ttf")),
         Cow::Borrowed(include_bytes!("../../../apps/desktop/assets/inter700.ttf")),
         Cow::Borrowed(include_bytes!("../../../apps/desktop/assets/inter800.ttf")),
         Cow::Borrowed(include_bytes!(
@@ -389,6 +394,146 @@ impl Render for Panel {
 
 pub(crate) fn render(data: &Data, app: &App, custom_background: bool) -> Div {
     Table(data, custom_background).render(app, false)
+}
+
+icon_assets!(WaitingIcons, [Users, Gauge, Clock]);
+
+pub(crate) fn no_data(data: NoData, scale: f32) -> Div {
+    let font = |size| px(size * data.font_scale * scale);
+    let chip =
+        |label: &'static str, value: &'static str, symbol: IconName, lead: u32, edge: u32| {
+            let semantic = data.header == HeaderPresentation::Semantic;
+            let plain = data.header == HeaderPresentation::Text;
+            let label_color = if plain { MUTED } else { 0xe5e7eb };
+            let face = div()
+                .flex()
+                .items_center()
+                .justify_center()
+                .py(px(2. * scale))
+                .px(px(if plain { 0. } else { 6. * scale }))
+                .line_height(font(14.))
+                .text_size(font(9.))
+                .font_family("Inter")
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(rgb(label_color))
+                .when(!plain, |face| {
+                    face.bg(rgb(if semantic { lead } else { 0x181b20 }))
+                })
+                .when_else(
+                    data.icon_labels,
+                    |face| {
+                        face.children(WaitingIcons.load(&symbol.path()).ok().flatten().map(
+                            |bytes| {
+                                svg()
+                                    .data(&bytes)
+                                    .size(px(12. * scale))
+                                    .text_color(rgb(label_color))
+                            },
+                        ))
+                    },
+                    |face| face.child(label),
+                );
+            let reading = div()
+                .flex()
+                .items_center()
+                .justify_center()
+                .py(px(2. * scale))
+                .px(px(if plain { 0. } else { 8. * scale }))
+                .font_family(HEAVY)
+                .line_height(font(14.))
+                .text_size(font(10.))
+                .text_color(rgb(if label == "TIME" && semantic {
+                    GOLD
+                } else {
+                    WHITE
+                }))
+                .child(value);
+
+            div()
+                .flex()
+                .flex_shrink_0()
+                .items_stretch()
+                .overflow_hidden()
+                .rounded(px(3. * scale))
+                .when(plain, |row| row.gap(px(6. * scale)))
+                .when(!plain, |row| {
+                    row.border_1()
+                        .border_color(rgb(if semantic { edge } else { 0x252830 }))
+                        .bg(rgb(0x111317))
+                })
+                .child(face)
+                .child(reading)
+        };
+    div()
+        .size_full()
+        .flex()
+        .flex_col()
+        .when(
+            data.driver_count || data.strength_of_field || data.session_time,
+            |panel| {
+                panel.child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .items_center()
+                        .justify_between()
+                        .gap(px(4. * scale))
+                        .px(px(10. * scale))
+                        .py(px(6. * scale))
+                        .border_b_1()
+                        .border_color(rgb(0x282b33))
+                        .bg(rgba(0xffffff06))
+                        .when(data.driver_count || data.strength_of_field, |bar| {
+                            bar.child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(6. * scale))
+                                    .when(data.driver_count, |row| {
+                                        row.child(chip(
+                                            "DRIVERS",
+                                            "0",
+                                            IconName::Users,
+                                            0x284370,
+                                            0x294571,
+                                        ))
+                                    })
+                                    .when(data.strength_of_field, |row| {
+                                        row.child(chip(
+                                            "SOF",
+                                            "\u{2014}",
+                                            IconName::Gauge,
+                                            0x63521c,
+                                            0x5d4819,
+                                        ))
+                                    }),
+                            )
+                        })
+                        .when(data.session_time, |bar| {
+                            bar.child(div().ml_auto().child(chip(
+                                "TIME",
+                                "+00:00:00",
+                                IconName::Clock,
+                                0x63521c,
+                                0x5d4819,
+                            )))
+                        }),
+                )
+            },
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_h_0()
+                .flex()
+                .justify_center()
+                .items_center()
+                .font_family("Inter")
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_size(font(13.))
+                .text_color(rgba(0xffffff8c))
+                .child("NO DATA"),
+        )
 }
 
 impl Table<'_> {

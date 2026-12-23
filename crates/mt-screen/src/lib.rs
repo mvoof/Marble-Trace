@@ -20,18 +20,27 @@ pub fn compose(items: &[Item], app: &App) -> Div {
                 .h(px(frame.height))
                 .overflow_hidden()
                 .opacity(appearance.opacity);
-            if let Some(background) = appearance.background {
-                slot = slot.bg(rgba(background));
-            }
-            if let Some(border) = appearance.border {
-                slot = slot.border_1().border_color(rgba(border));
-            }
-            match &item.content {
-                Content::Standings(data) => slot.child(standings::render(
+            let Content::Standings(data) = &item.content;
+            if let Some(empty) = data.no_data {
+                slot = slot
+                    .rounded(px(6.))
+                    .bg(rgba(appearance.background.unwrap_or(0x15161acc)))
+                    .border_2()
+                    .border_color(rgba(appearance.border.unwrap_or(0xffffff1a)))
+                    .child(standings::no_data(empty, data.scale));
+            } else {
+                if let Some(background) = appearance.background {
+                    slot = slot.bg(rgba(background));
+                }
+                if let Some(border) = appearance.border {
+                    slot = slot.border_1().border_color(rgba(border));
+                }
+                slot = slot.child(standings::render(
                     data,
                     app,
                     appearance.background.is_some(),
-                )),
+                ));
             }
+            slot
         }))
 }

@@ -14,6 +14,7 @@ mod standings;
 pub enum Input<'a> {
     Preview(&'a Content),
     Live(&'a View),
+    NoData,
 }
 
 pub type Prepare = fn(&Fields, &Frame, Input<'_>, &Catalog) -> Option<(Frame, Content)>;

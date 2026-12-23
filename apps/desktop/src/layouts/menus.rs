@@ -1,62 +1,11 @@
 use super::*;
-use gpui::Anchor as PopupCorner;
 use mt_app::screens::{Direction, EditorMonitorChoice, EditorMonitorKind, EditorPageChoice};
-use mt_ui::ElementExt;
-use std::cell::Cell;
+use mt_ui::{
+    popover::{self, Placement},
+    toolbar::{self, MenuItem, PanelStyle},
+};
 
-const MENU_WIDTH: f32 = 220.;
-const MENU_GAP: f32 = 6.;
-const MENU_ROW: f32 = 28.;
-
-#[derive(Clone)]
-pub(super) struct PickerAnchor {
-    bounds: Rc<Cell<Bounds<Pixels>>>,
-    panel: Rc<Cell<Bounds<Pixels>>>,
-    trigger: FocusHandle,
-    first_item: FocusHandle,
-}
-
-impl PickerAnchor {
-    fn new(cx: &App) -> Self {
-        Self {
-            bounds: Default::default(),
-            panel: Default::default(),
-            trigger: cx.focus_handle(),
-            first_item: cx.focus_handle(),
-        }
-    }
-
-    fn track(&self, trigger: Stateful<Div>, open: bool, cx: &Context<Layouts>) -> Stateful<Div> {
-        let bounds = self.bounds.clone();
-        let owner = cx.weak_entity();
-        trigger
-            .track_focus(&self.trigger)
-            .on_prepaint(move |area, window, cx| {
-                if bounds.replace(area) != area && open {
-                    let owner = owner.clone();
-                    window.defer(cx, move |_, cx| {
-                        let _ = owner.update(cx, |_, cx| cx.notify());
-                    });
-                }
-            })
-    }
-
-    fn restore(&self, window: &mut Window, cx: &mut Context<Layouts>) {
-        window.focus(&self.trigger, cx);
-    }
-
-    fn popup(&self, content: Stateful<Div>, priority: usize, gap: f32) -> impl IntoElement {
-        let panel = self.panel.clone();
-        deferred(
-            anchored()
-                .attach(self.bounds.get(), PopupCorner::BottomLeft)
-                .offset(point(px(0.), px(gap)))
-                .snap_to_window_with_margin(px(MENU_GAP))
-                .child(content.on_prepaint(move |area, _, _| panel.set(area))),
-        )
-        .with_priority(priority)
-    }
-}
+pub(super) use mt_ui::popover::PopoverAnchor as PickerAnchor;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(super) enum PagePickerSurface {
@@ -113,7 +62,7 @@ impl Layouts {
                 editor.add_menu = false;
                 editor.page_menu = None;
                 if editor.monitor_menu && event.is_keyboard() {
-                    window.focus(&focus.first_item, cx);
+                    window.focus(focus.first_item(), cx);
                 }
                 cx.notify();
             }))
@@ -128,52 +77,48 @@ impl Layouts {
             return None;
         }
         let anchor = self.monitor_anchor.borrow().as_ref()?.clone();
-        let bounds = anchor.bounds.clone();
-        let escape = anchor.clone();
         let overview_focus = anchor.clone();
         let rows = self.screens.borrow().editor_monitor_choices(&self.attached);
-        let popup = picker_card("layout-monitor-popup", px(MENU_WIDTH))
-            .on_mouse_down_out(cx.listener(move |editor, event: &MouseDownEvent, _, cx| {
-                if !bounds.get().contains(&event.position) {
-                    editor.monitor_menu = false;
-                    cx.notify();
-                }
-            }))
-            .on_key_down(
-                cx.listener(move |editor, event: &KeyDownEvent, window, cx| {
-                    if event.keystroke.key == "escape" {
-                        editor.monitor_menu = false;
-                        escape.restore(window, cx);
-                        cx.stop_propagation();
-                        cx.notify();
-                    }
-                }),
-            )
+        let popup = toolbar::panel("layout-monitor-popup", toolbar::MIN_WIDTH, PanelStyle::Menu)
             .child(
-                picker_list("layout-monitor-options", false, window)
-                    .child(
-                        picker_row(
-                            "monitor-select-overview",
-                            self.catalog.text("layoutEditor.allMonitors"),
-                            Icon::Overview,
-                            None,
-                            Some(self.screen_focus.is_none()),
-                            window,
-                        )
-                        .track_focus(&anchor.first_item)
-                        .on_click(cx.listener(
-                            move |editor, _, window, cx| {
-                                editor.focus_screen(None, cx);
-                                overview_focus.restore(window, cx);
-                            },
-                        )),
+                toolbar::list(
+                    "layout-monitor-options",
+                    false,
+                    window.viewport_size().height,
+                )
+                .child(
+                    picker_row(
+                        "monitor-select-overview",
+                        self.catalog.text("layoutEditor.allMonitors"),
+                        Icon::Overview,
+                        None,
+                        Some(self.screen_focus.is_none()),
+                        window,
                     )
-                    .children(
-                        rows.into_iter()
-                            .map(|choice| self.monitor_option(choice, &anchor, window, cx)),
-                    ),
+                    .track_focus(anchor.first_item())
+                    .on_click(cx.listener(move |editor, _, window, cx| {
+                        editor.focus_screen(None, cx);
+                        overview_focus.restore(window, cx);
+                    })),
+                )
+                .children(
+                    rows.into_iter()
+                        .map(|choice| self.monitor_option(choice, &anchor, window, cx)),
+                ),
             );
-        Some(anchor.popup(popup, 2, MENU_GAP))
+        Some(anchor.popup(
+            popup,
+            popover::Position {
+                placement: Placement::BelowTrigger,
+                gap: toolbar::GAP,
+                priority: 2,
+            },
+            cx,
+            |editor, _, _, cx| {
+                editor.monitor_menu = false;
+                cx.notify();
+            },
+        ))
     }
 
     fn monitor_option(
@@ -263,7 +208,7 @@ impl Layouts {
                             edit: Box::new(move |screens| screens.remove_editor_monitor(&id)),
                         });
                         editor.monitor_confirmation = Some(remove_restore.clone());
-                        window.focus(&remove_restore.first_item, cx);
+                        window.focus(remove_restore.first_item(), cx);
                         cx.notify();
                     })),
                 )
@@ -364,7 +309,7 @@ impl Layouts {
                                     "layout-monitor-delete",
                                     self.catalog.text("layoutEditor.delete"),
                                 )
-                                .track_focus(&anchor.first_item)
+                                .track_focus(anchor.first_item())
                                 .h(px(32.))
                                 .px(px(14.))
                                 .rounded(px(4.))
@@ -462,8 +407,8 @@ impl Layouts {
             .child(div().flex_1().truncate().child(label))
             .child(icon(Icon::ChevronDown, 12., TEXT_DIM, window))
         };
-        let first = focus.first_item.clone();
-        let trigger_focus = focus.trigger.clone();
+        let first = focus.first_item().clone();
+        let trigger_focus = focus.trigger_focus().clone();
         let keyboard_target = target.clone();
         let selected = picker.selected.to_owned();
         let trigger = focus
@@ -591,17 +536,15 @@ impl Layouts {
     ) -> Option<impl IntoElement + use<>> {
         let key = self.page_menu.as_ref()?.clone();
         let anchor = self.page_anchors.borrow().get(&key)?.clone();
-        let bounds = anchor.bounds.clone();
         let screens = self.screens.borrow();
         let picker = screens.editor_page_picker(&key.target)?;
         let add_target = key.target.clone();
         let add_focus = anchor.clone();
-        let escape = anchor.clone();
         let more = key.surface == PagePickerSurface::More;
         let width = if more {
-            anchor.bounds.get().size.width.max(px(142.))
+            anchor.original_width().max(px(142.))
         } else {
-            px(MENU_WIDTH)
+            toolbar::MIN_WIDTH
         };
         let add_label = self.catalog.text("layoutEditor.screenPages.add");
         let add = if more {
@@ -612,86 +555,87 @@ impl Layouts {
                 .text_color(rgb(WHITE))
         } else {
             picker_row("layout-page-add", add_label, Icon::Plus, None, None, window)
-                .track_focus(&anchor.first_item)
+                .track_focus(anchor.first_item())
         };
         let add = add.on_click(cx.listener(move |editor, _, window, cx| {
             editor.switch_page(&add_target, PageChange::Add, cx);
             add_focus.restore(window, cx);
         }));
         let list = if more {
-            picker_list("layout-page-options", true, window)
+            toolbar::list("layout-page-options", true, window.viewport_size().height)
                 .role(Role::ListBox)
                 .max_h(px(224.))
         } else {
-            picker_list("layout-page-options", true, window)
+            toolbar::list("layout-page-options", true, window.viewport_size().height)
         };
-        let popup = picker_card("layout-page-popup", width)
-            .when(more, |menu| {
-                menu.rounded(px(4.)).border_0().bg(rgb(0x1d1f25))
-            })
-            .on_mouse_down_out(cx.listener(move |editor, event: &MouseDownEvent, _, cx| {
-                if !bounds.get().contains(&event.position) {
-                    editor.page_menu = None;
-                    cx.notify();
-                }
-            }))
-            .on_key_down(
-                cx.listener(move |editor, event: &KeyDownEvent, window, cx| {
-                    if event.keystroke.key == "escape" {
-                        editor.page_menu = None;
-                        escape.restore(window, cx);
-                        cx.stop_propagation();
-                        cx.notify();
-                    }
-                }),
-            )
-            .child(add)
-            .child(list.children(picker.pages.iter().map(|page| {
-                let target = key.target.clone();
-                let page_id = page.id.to_owned();
-                let restore = anchor.clone();
-                let label = self.page_choice_label(page);
-                let is_current = picker.selected == page.id;
-                let option = if more {
-                    mt_ui::line()
-                        .id(scoped_id("layout-page-choice", page.id))
-                        .role(Role::ListBoxOption)
-                        .aria_label(label.clone())
-                        .aria_selected(is_current)
-                        .focusable()
-                        .tab_stop(true)
-                        .h(px(32.))
-                        .flex_shrink_0()
-                        .px(px(12.))
-                        .rounded(px(4.))
-                        .text_size(px(14.))
-                        .text_color(rgba(0xe0e0e0d9))
-                        .cursor_pointer()
-                        .when(is_current, |row| {
-                            row.bg(rgb(0x707070)).font_weight(FontWeight::SEMIBOLD)
-                        })
-                        .when(
-                            !is_current && self.page_highlight.as_deref() == Some(page.id),
-                            |row| row.bg(rgba(0xffffff12)),
-                        )
-                        .hover(|row| row.bg(rgba(0xffffff16)))
-                        .child(label)
-                } else {
-                    picker_row(
-                        scoped_id("layout-page-choice", page.id),
-                        label,
-                        Icon::Files,
-                        None,
-                        Some(is_current),
-                        window,
+        let popup = toolbar::panel(
+            "layout-page-popup",
+            width,
+            if more {
+                PanelStyle::Select
+            } else {
+                PanelStyle::Menu
+            },
+        )
+        .child(add)
+        .child(list.children(picker.pages.iter().map(|page| {
+            let target = key.target.clone();
+            let page_id = page.id.to_owned();
+            let restore = anchor.clone();
+            let label = self.page_choice_label(page);
+            let is_current = picker.selected == page.id;
+            let option = if more {
+                mt_ui::line()
+                    .id(scoped_id("layout-page-choice", page.id))
+                    .role(Role::ListBoxOption)
+                    .aria_label(label.clone())
+                    .aria_selected(is_current)
+                    .focusable()
+                    .tab_stop(true)
+                    .h(px(32.))
+                    .flex_shrink_0()
+                    .px(px(12.))
+                    .rounded(px(4.))
+                    .text_size(px(14.))
+                    .text_color(rgba(0xe0e0e0d9))
+                    .cursor_pointer()
+                    .when(is_current, |row| {
+                        row.bg(rgb(0x707070)).font_weight(FontWeight::SEMIBOLD)
+                    })
+                    .when(
+                        !is_current && self.page_highlight.as_deref() == Some(page.id),
+                        |row| row.bg(rgba(0xffffff12)),
                     )
-                };
-                option.on_click(cx.listener(move |editor, _, window, cx| {
-                    editor.switch_page(&target, PageChange::Select(page_id.clone()), cx);
-                    restore.restore(window, cx);
-                }))
-            })));
-        Some(anchor.popup(popup, 3, if more { 4. } else { MENU_GAP }))
+                    .hover(|row| row.bg(rgba(0xffffff16)))
+                    .child(label)
+            } else {
+                picker_row(
+                    scoped_id("layout-page-choice", page.id),
+                    label,
+                    Icon::Files,
+                    None,
+                    Some(is_current),
+                    window,
+                )
+            };
+            option.on_click(cx.listener(move |editor, _, window, cx| {
+                editor.switch_page(&target, PageChange::Select(page_id.clone()), cx);
+                restore.restore(window, cx);
+            }))
+        })));
+        Some(anchor.popup(
+            popup,
+            popover::Position {
+                placement: Placement::BelowTrigger,
+                gap: if more { px(4.) } else { toolbar::GAP },
+                priority: 3,
+            },
+            cx,
+            |editor, _, _, cx| {
+                editor.page_menu = None;
+                cx.notify();
+            },
+        ))
     }
 
     pub(super) fn inside_more_pages(&self, cursor: Point<Pixels>) -> bool {
@@ -699,7 +643,7 @@ impl Layouts {
             .as_ref()
             .filter(|key| key.surface == PagePickerSurface::More)
             .and_then(|key| self.page_anchors.borrow().get(key).cloned())
-            .is_some_and(|anchor| anchor.panel.get().contains(&cursor))
+            .is_some_and(|anchor| anchor.contains_panel(cursor))
     }
 
     fn page_choice_label(&self, page: &EditorPageChoice<'_>) -> String {
@@ -746,40 +690,6 @@ fn dimensions(bounds: Geometry) -> String {
     format!("{}\u{00d7}{}", bounds.width, bounds.height)
 }
 
-fn picker_card(id: &'static str, width: Pixels) -> Stateful<Div> {
-    div()
-        .id(id)
-        .role(Role::Menu)
-        .w(width)
-        .max_h(px(420.))
-        .flex()
-        .flex_col()
-        .p(px(4.))
-        .rounded(px(10.))
-        .border_1()
-        .border_color(rgb(EDGE))
-        .bg(rgba(0x111216f7))
-        .font_family("Inter MT 400")
-        .occlude()
-        .shadow_lg()
-}
-
-fn picker_list(id: &'static str, separator: bool, window: &Window) -> Stateful<Div> {
-    div()
-        .id(id)
-        .flex()
-        .flex_col()
-        .min_h_0()
-        .overflow_y_scroll()
-        .max_h(px(240.).min(window.viewport_size().height * 0.44))
-        .when(separator, |list| {
-            list.mt(px(4.))
-                .pt(px(4.))
-                .border_t_1()
-                .border_color(rgb(0x1d1f25))
-        })
-}
-
 fn picker_row(
     id: impl Into<ElementId>,
     label: String,
@@ -788,53 +698,15 @@ fn picker_row(
     checked: Option<bool>,
     window: &Window,
 ) -> Stateful<Div> {
-    let accessible = note
-        .as_ref()
-        .map_or_else(|| label.clone(), |note| format!("{label} {note}"));
-    let checked_item = checked.unwrap_or_default();
-    let role = if checked.is_some() {
-        Role::MenuItemCheckBox
-    } else {
-        Role::MenuItem
-    };
-    mt_ui::line()
-        .id(id)
-        .role(role)
-        .aria_label(accessible)
-        .focusable()
-        .tab_stop(true)
-        .when_some(checked, |row, checked| {
-            row.aria_toggled(if checked {
-                Toggled::True
-            } else {
-                Toggled::False
-            })
-        })
-        .flex_1()
-        .flex_shrink_0()
-        .min_w_0()
-        .h(px(MENU_ROW))
-        .min_h(px(MENU_ROW))
-        .px(px(8.))
-        .gap(px(8.))
-        .cursor_pointer()
-        .rounded(px(6.))
-        .text_size(px(12.))
-        .text_color(rgb(if checked_item { WHITE } else { MUTED }))
-        .hover(|row| row.bg(rgba(0xffffff0d)).text_color(rgb(WHITE)))
-        .focus_visible(|row| row.bg(rgb(RAISED)).text_color(rgb(WHITE)))
-        .child(icon(symbol, 14., TEXT_DIM, window))
-        .child(div().flex_1().min_w_0().truncate().child(label))
-        .when_some(note, |row, note| {
-            row.child(
-                div()
-                    .flex_shrink_0()
-                    .text_size(px(11.))
-                    .text_color(rgb(TEXT_DIM))
-                    .child(note),
-            )
-        })
-        .when(checked_item, |row| {
-            row.child(icon(Icon::Check, 14., WHITE, window))
-        })
+    toolbar::item(
+        id,
+        MenuItem {
+            label,
+            note,
+            checked,
+            wrap: false,
+        },
+        Some(icon(symbol, 14., TEXT_DIM, window)),
+        || icon(Icon::Check, 14., WHITE, window),
+    )
 }

@@ -1,13 +1,45 @@
 use super::*;
+use mt_ui::{
+    popover::{self, Dismiss, Placement},
+    toolbar::{self, MenuItem, PanelStyle},
+};
 
 const MIN_MORE_WIDTH: f32 = 282.;
 
 impl Layouts {
-    pub(super) fn toggle_more(&mut self, position: Point<Pixels>, cx: &mut Context<Self>) {
+    pub(super) fn more_trigger(&self, window: &Window, cx: &Context<Self>) -> Stateful<Div> {
+        let anchor = self
+            .more_anchor
+            .borrow_mut()
+            .get_or_insert_with(|| PickerAnchor::new(cx))
+            .clone();
+        anchor
+            .track(
+                self.icon_button(
+                    "layout-grid",
+                    "layoutEditor.moreTools",
+                    Icon::More,
+                    self.grid_menu,
+                    window,
+                ),
+                self.grid_menu,
+                cx,
+            )
+            .on_click(cx.listener(|editor, _, _, cx| editor.toggle_more(cx)))
+            .on_key_down(cx.listener(|editor, event: &KeyDownEvent, _, cx| {
+                if event.keystroke.key == "escape" && editor.grid_menu {
+                    editor.grid_menu = false;
+                    editor.page_menu = None;
+                    cx.stop_propagation();
+                    cx.notify();
+                }
+            }))
+    }
+
+    fn toggle_more(&mut self, cx: &mut Context<Self>) {
         self.grid_menu = !self.grid_menu;
         self.monitor_menu = false;
         self.add_menu = false;
-        self.grid_anchor = position;
         self.more_select_open = false;
         self.page_menu = None;
         if self.grid_menu {
@@ -45,18 +77,8 @@ impl Layouts {
         let placeholder = self.catalog.text("layoutEditor.monitorPlaceholder");
         let value = target.map_or_else(|| placeholder.clone(), |screen| screen.name.clone());
         let target_id = target.map(|screen| ScreenId::new(&layout.id, &screen.name));
-        let mut menu = div()
-            .id("layout-more-popover")
-            .w(width)
-            .p(px(5.))
-            .flex()
-            .flex_col()
-            .rounded(px(7.))
-            .shadow_lg()
-            .border_1()
-            .border_color(rgb(EDGE))
-            .bg(rgb(BACKGROUND))
-            .occlude()
+        let anchor = self.more_anchor.borrow().as_ref()?.clone();
+        let mut menu = toolbar::panel("layout-more-popover", width, PanelStyle::Menu)
             .child(self.menu_heading("layoutEditor.grid"))
             .child(self.more_grid(window, cx))
             .child(
@@ -118,13 +140,7 @@ impl Layouts {
                                 }))
                         })),
                 )
-            })
-            .on_mouse_down_out(cx.listener(|editor, event: &MouseDownEvent, _, cx| {
-                if !editor.inside_more_pages(event.position) {
-                    editor.grid_menu = false;
-                    cx.notify();
-                }
-            }));
+            });
         let set = target_id.clone();
         let unavailable = self.file_busy || set.is_none();
         menu = menu.child(
@@ -133,6 +149,7 @@ impl Layouts {
                 "layoutEditor.setBackgroundTooltip",
                 Icon::Image,
                 unavailable,
+                None,
                 window,
             )
             .on_click(cx.listener(move |editor, _, window, cx| {
@@ -152,6 +169,7 @@ impl Layouts {
                         "layoutEditor.clearBackgroundTooltip",
                         Icon::ImageOff,
                         self.file_busy,
+                        None,
                         window,
                     )
                     .on_click(cx.listener(move |editor, _, window, cx| {
@@ -174,6 +192,7 @@ impl Layouts {
                         "layoutEditor.screenPages.settings",
                         Icon::Settings,
                         false,
+                        None,
                         window,
                     )
                     .on_click(cx.listener(move |editor, _, _, cx| {
@@ -185,12 +204,16 @@ impl Layouts {
                     })),
                 );
         }
-        Some(deferred(
-            anchored()
-                .position(self.grid_anchor + point(-width + px(10.), px(20.)))
-                .snap_to_window()
-                .child(menu),
-        ))
+        Some(anchor.popup(menu, popover::Position {
+            placement: Placement::BelowTriggerEnd, gap: toolbar::GAP, priority: 2,
+        }, cx, |editor, dismiss, _, cx| {
+            if matches!(dismiss, Dismiss::Outside(position) if editor.inside_more_pages(position)) {
+                return;
+            }
+            editor.grid_menu = false;
+            editor.page_menu = None;
+            cx.notify();
+        }))
     }
 
     fn more_grid(&self, window: &Window, cx: &mut Context<Self>) -> Div {
@@ -201,13 +224,9 @@ impl Layouts {
                 "layoutEditor.toggleGridTooltip",
                 Icon::Grid,
                 false,
+                Some(grid.shown),
                 window,
             )
-            .aria_selected(grid.shown)
-            .when(grid.shown, |row| {
-                row.child(div().flex_1())
-                    .child(icon(Icon::Check, 12., WHITE, window))
-            })
             .on_click(cx.listener(move |editor, _, _, cx| {
                 editor.perform(
                     Box::new(move |screens| {
@@ -225,13 +244,9 @@ impl Layouts {
                 "layoutEditor.snapToGridTooltip",
                 Icon::Magnet,
                 false,
+                Some(grid.snap),
                 window,
             )
-            .aria_selected(grid.snap)
-            .when(grid.snap, |row| {
-                row.child(div().flex_1())
-                    .child(icon(Icon::Check, 12., WHITE, window))
-            })
             .on_click(cx.listener(move |editor, _, _, cx| {
                 editor.perform(
                     Box::new(move |screens| {
@@ -305,28 +320,25 @@ impl Layouts {
         key: &str,
         glyph: Icon,
         disabled: bool,
+        checked: Option<bool>,
         window: &Window,
     ) -> Stateful<Div> {
-        let label = self.catalog.text(key);
-        mt_ui::line()
-            .id(id.to_owned())
-            .role(Role::Button)
-            .aria_label(label.clone())
-            .aria_disabled(disabled)
-            .h(px(28.))
-            .px(px(8.))
-            .gap(px(8.))
-            .rounded(px(6.))
-            .text_size(px(12.))
-            .text_color(rgb(MUTED))
-            .when(disabled, |row| row.opacity(0.35))
-            .when(!disabled, |row| {
-                row.focusable()
-                    .tab_stop(true)
-                    .cursor_pointer()
-                    .hover(|style| style.bg(rgb(EDGE)).text_color(rgb(WHITE)))
-            })
-            .child(icon(glyph, 14., TEXT_DIM, window))
-            .child(div().min_w_0().flex_1().truncate().child(label))
+        toolbar::item(
+            id.to_owned(),
+            MenuItem {
+                label: self.catalog.text(key),
+                note: None,
+                checked,
+                wrap: false,
+            },
+            Some(icon(glyph, 14., TEXT_DIM, window)),
+            || icon(Icon::Check, 14., WHITE, window),
+        )
+        .when(disabled, |row| {
+            row.aria_disabled(true)
+                .opacity(0.35)
+                .tab_stop(false)
+                .cursor_default()
+        })
     }
 }

@@ -195,12 +195,7 @@ pub fn placeholder_outline(scale: f64) -> impl IntoElement {
     .inset_0()
 }
 
-pub enum ToolbarStyle {
-    Plain,
-    Active,
-    Select(bool),
-    Finish,
-}
+pub use mt_ui::toolbar::{separator as toolbar_separator, ButtonStyle as ToolbarStyle};
 
 pub fn toolbar_button(
     id: impl Into<ElementId>,
@@ -210,47 +205,16 @@ pub fn toolbar_button(
     style: ToolbarStyle,
     window: &Window,
 ) -> Stateful<Div> {
-    let finish = matches!(style, ToolbarStyle::Finish);
-    let select = matches!(style, ToolbarStyle::Select(_));
-    let color = match style {
-        ToolbarStyle::Plain => MUTED,
-        ToolbarStyle::Active => WHITE,
-        ToolbarStyle::Select(_) => WHITE,
-        ToolbarStyle::Finish => BACKGROUND,
-    };
-    crate::shell::header::chrome_button(id, title)
-        .h(px(26.))
-        .px(px(if select { 7. } else { 8. }))
-        .rounded(px(6.))
-        .gap(px(5.))
-        .text_size(px(12.))
-        .text_color(rgb(color))
-        .font_weight(if finish {
-            FontWeight::SEMIBOLD
-        } else if select {
-            FontWeight::MEDIUM
-        } else {
-            FontWeight::NORMAL
-        })
-        .when(finish, |button| button.bg(rgb(WHITE)))
-        .when(matches!(style, ToolbarStyle::Active), |button| {
-            button.bg(rgb(RAISED))
-        })
-        .hover(move |button| {
-            if finish {
-                button.bg(rgb(0xffffff)).text_color(rgb(0))
-            } else {
-                button.bg(rgba(0xffffff0d)).text_color(rgb(WHITE))
-            }
-        })
-        .when(label.is_none(), |button| button.w(px(26.)).px_0())
-        .child(icon(symbol, 14., color, window))
-        .when_some(label, |button, label| {
-            button.child(div().max_w(px(180.)).truncate().child(label))
-        })
-        .when(select, |button| {
-            button.child(icon(
-                if matches!(style, ToolbarStyle::Select(true)) {
+    mt_ui::toolbar::button(
+        id,
+        title,
+        label,
+        style,
+        window.viewport_size().width <= px(1000.),
+        |color| icon(symbol, 14., color, window),
+        |expanded| {
+            icon(
+                if expanded {
                     Icon::ChevronUp
                 } else {
                     Icon::ChevronDown
@@ -258,12 +222,9 @@ pub fn toolbar_button(
                 14.,
                 WHITE,
                 window,
-            ))
-        })
-}
-
-pub fn toolbar_separator() -> Div {
-    div().w(px(1.)).h(px(16.)).flex_shrink_0().bg(rgb(EDGE))
+            )
+        },
+    )
 }
 
 #[cfg(test)]

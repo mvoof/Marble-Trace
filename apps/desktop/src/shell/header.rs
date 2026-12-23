@@ -44,42 +44,8 @@ pub(super) fn links(language: Language) -> [&'static str; 4] {
     [WEBSITE, GITHUB, RELEASES, discord]
 }
 
-pub(super) struct Tooltip(pub(super) SharedString);
-
-impl Render for Tooltip {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div()
-            .rounded_md()
-            .px_2()
-            .py_1()
-            .bg(rgb(ELEVATED))
-            .text_sm()
-            .text_color(rgb(WHITE))
-            .shadow_md()
-            .child(self.0.clone())
-    }
-}
-
-pub(crate) fn chrome_button(id: impl Into<ElementId>, title: String) -> Stateful<Div> {
-    let title: SharedString = title.into();
-    div()
-        .id(id)
-        .occlude()
-        .role(Role::Button)
-        .aria_label(title.clone())
-        .tooltip(move |_, cx| cx.new(|_| Tooltip(title.clone())).into())
-        .focusable()
-        .tab_stop(true)
-        .cursor_pointer()
-        .flex_shrink_0()
-        .flex()
-        .justify_center()
-        .items_center()
-        .rounded(px(8.))
-        .border_1()
-        .border_color(transparent_black())
-        .focus_visible(|style| style.border_color(rgb(WHITE)))
-}
+pub(crate) use mt_ui::toolbar::action as chrome_button;
+pub(super) use mt_ui::toolbar::Tooltip;
 
 fn icon_button(id: &'static str, title: String, image: Div) -> Stateful<Div> {
     chrome_button(id, title)
