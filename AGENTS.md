@@ -33,6 +33,18 @@ Environment variables: `CONTRIBUTING.md` → Environment variables.
 
 ## Workflow
 
+- **Tauri → GPUI migration.** Apply these steps to every ticket and pass them
+  to the next session. Read the original React components, SCSS, tokens, assets
+  and interaction states before implementing UI. Trace behavior through MobX
+  stores, services, Rust commands and tests. Port domain rules and data operations
+  to Rust modules testable without GPUI. Keep rendering, local interaction state
+  and command dispatch in the UI.
+  Preserve Tauri behavior and design from the first implementation. Only small
+  visual changes that improve the design are acceptable, subject to explicit
+  owner decisions. Before accepting UI, compare the real Tauri and GPUI windows
+  at the same size, DPI, language and data in each affected state. Fix discrepancies
+  in the same ticket. Record the comparison and justify any retained differences
+  in the Answer. If parity is infeasible, stop and consult the owner (Q358–359).
 - **Use the relevant engineering skill** from
   [mattpocock/skills](https://github.com/mattpocock/skills) for agent work.
   Follow the repository guidance in
