@@ -62,6 +62,28 @@ pub struct AutoRule {
 }
 
 impl AutoRule {
+    pub fn allows_car(&self, car: &SwitchCar) -> bool {
+        self.car_id == Some(car.car_id)
+            || self
+                .car_class
+                .as_ref()
+                .is_none_or(|class| class == &car.badge)
+    }
+
+    pub fn choose_class(&mut self, class: Option<String>) {
+        if class.is_some() {
+            self.car_id = None;
+        }
+        self.car_class = class;
+    }
+
+    pub fn choose_car(&mut self, car: Option<i32>) {
+        if car.is_some() {
+            self.car_class = None;
+        }
+        self.car_id = car;
+    }
+
     fn same_conditions(&self, other: &Self) -> bool {
         self.context == other.context
             && self.car_class == other.car_class
@@ -131,6 +153,63 @@ impl Screens {
 
     pub fn situation(&self) -> Option<&SwitchSituation> {
         self.situation.as_ref()
+    }
+
+    pub fn set_live_switch_cars(&mut self, cars: Vec<SwitchCar>) {
+        self.live_switch_cars = cars;
+    }
+
+    pub fn switch_car_name<'data>(
+        &'data self,
+        catalogue: &'data [SwitchCar],
+        id: i32,
+    ) -> Option<&'data str> {
+        self.live_switch_cars
+            .iter()
+            .chain(catalogue)
+            .find(|car| car.car_id == id && !car.name.is_empty())
+            .map(|car| car.name.as_str())
+    }
+
+    pub fn rule_cars(&self, catalogue: &[SwitchCar], draft: &AutoRule) -> Vec<SwitchCar> {
+        let mut merged = std::collections::BTreeMap::new();
+        for car in self.live_switch_cars.iter().rev() {
+            merged.insert(car.car_id, car.clone());
+        }
+        for car in catalogue {
+            let entry = merged.entry(car.car_id).or_insert_with(|| car.clone());
+            if entry.name.is_empty() {
+                entry.name.clone_from(&car.name);
+            }
+            if entry.badge.is_empty() {
+                entry.badge.clone_from(&car.badge);
+            }
+            entry.retired = car.retired;
+        }
+        let mut cars = merged
+            .into_values()
+            .filter(|car| !car.retired || draft.car_id == Some(car.car_id))
+            .collect::<Vec<_>>();
+        cars.sort_by(|left, right| {
+            left.name
+                .to_lowercase()
+                .cmp(&right.name.to_lowercase())
+                .then(left.car_id.cmp(&right.car_id))
+        });
+        cars
+    }
+
+    pub fn rule_layout(
+        &self,
+        context: Option<RuleContext>,
+        class: Option<&str>,
+        car: Option<i32>,
+    ) -> Option<&Layout> {
+        let rules = self.auto_rules();
+        let rule = rules.iter().find(|rule| {
+            rule.context == context && rule.car_class.as_deref() == class && rule.car_id == car
+        })?;
+        self.layout(&rule.layout_id)
     }
 
     pub fn layout_for(&self, situation: &SwitchSituation) -> Option<&str> {

@@ -1,12 +1,5 @@
 use super::*;
-use anyhow::Context as _;
-use mt_app::screens::{IncomingLayout, MAX_LAYOUT_BYTES};
-use std::{
-    fs::{self, File},
-    io::{Read, Write},
-    path::Path,
-    time::{SystemTime, UNIX_EPOCH},
-};
+use crate::layout_storage::{backgrounds, read_layout, timestamp, write_layout};
 
 impl Layouts {
     pub(super) fn import_file(&mut self, cx: &mut Context<Self>) {
@@ -35,12 +28,15 @@ impl Layouts {
                             Box::new(move |screens| screens.add_imported(layout, &id, timestamp())),
                             cx,
                         ) {
-                            editor.success =
-                                Some(editor.message("layoutList.imported", "name", &name));
+                            editor.file_notice(
+                                editor.message("layoutList.imported", "name", &name),
+                                false,
+                                cx,
+                            );
                         }
                     }
                     Ok(None) => {}
-                    Err(error) => editor.file_error("layoutList.importFailed", error),
+                    Err(error) => editor.file_error("layoutList.importFailed", error, cx),
                 }
                 cx.notify();
             });
@@ -53,19 +49,14 @@ impl Layouts {
             return;
         }
         self.begin_file(cx);
-        let Some((name, bytes)) = ({
-            let screens = self.screens.borrow();
-            screens
-                .layout(id)
-                .map(|layout| (layout.name.clone(), screens.export_layout(id)))
-        }) else {
+        let Some(layout) = self.screens.borrow().layout(id).cloned() else {
             self.file_busy = false;
             return;
         };
         let directory = self.directory.join("layouts");
         let work = cx
             .background_executor()
-            .spawn(async move { write_layout(&directory, &name, &bytes?) });
+            .spawn(async move { write_layout(&directory, layout) });
         cx.spawn(async move |owner, cx| {
             let result = work.await;
             let _ = owner.update(cx, |editor, cx| {
@@ -73,13 +64,17 @@ impl Layouts {
                 match result {
                     Ok(path) => {
                         cx.reveal_path(&path);
-                        editor.success = Some(editor.message(
-                            "layoutList.exported",
-                            "path",
-                            &path.display().to_string(),
-                        ));
+                        editor.file_notice(
+                            editor.message(
+                                "layoutList.exported",
+                                "path",
+                                &path.display().to_string(),
+                            ),
+                            false,
+                            cx,
+                        );
                     }
-                    Err(error) => editor.file_error("layoutList.exportFailed", error),
+                    Err(error) => editor.file_error("layoutList.exportFailed", error, cx),
                 }
                 cx.notify();
             });
@@ -91,101 +86,43 @@ impl Layouts {
         if self.file_busy {
             return;
         }
-        let sources = {
-            let screens = self.screens.borrow();
-            let Some(layout) = screens.layout(id) else {
-                return;
-            };
-            layout
-                .monitors
-                .iter()
-                .filter_map(|screen| {
-                    mt_app::screens::background_source(layout, screen).map(str::to_owned)
-                })
-                .collect::<HashSet<_>>()
+        let Some(layout) = self.screens.borrow().layout(id).cloned() else {
+            return;
         };
         self.begin_file(cx);
         let id = id.to_owned();
         let directory = self.backgrounds.directory().to_owned();
-        let destination = directory.clone();
         let work = cx.background_executor().spawn(async move {
-            let mut failed = false;
-            let copies = sources
-                .into_iter()
-                .filter_map(
-                    |source| match backgrounds::copy_background(&destination, &source) {
-                        Ok(copy) => Some((source, copy)),
-                        Err(error) => {
-                            eprintln!("Skip unavailable layout background: {error}");
-                            failed = true;
-                            None
-                        }
-                    },
-                )
-                .collect::<HashMap<_, _>>();
-            (copies, failed)
+            std::sync::Arc::new(backgrounds::PreparedCopies::prepare(directory, &layout))
         });
         cx.spawn(async move |owner, cx| {
-            let (copies, failed) = work.await;
+            let copies = work.await;
             let mut used = HashSet::new();
             let _ = owner.update(cx, |editor, cx| {
                 editor.file_busy = false;
-                let id_new = uuid::Uuid::new_v4().to_string();
-                let stored_id = id_new.clone();
-                let lookup = copies.clone();
+                let new_id = uuid::Uuid::new_v4().to_string();
+                let stored_id = new_id.clone();
+                let files = copies.clone();
                 if editor.perform(
-                    Box::new(move |screens| {
-                        screens
-                            .clone_layout(&id, &stored_id, timestamp(), |source, _| {
-                                lookup.get(source).cloned()
-                            })
-                            .map(|_| ())
-                    }),
+                    Box::new(move |screens| files.apply(screens, &id, &stored_id, timestamp())),
                     cx,
                 ) {
-                    let screens = editor.screens.borrow();
-                    if let Some(layout) = screens.layout(&id_new) {
-                        used.extend(layout.monitors.iter().filter_map(|screen| {
-                            mt_app::screens::background_source(layout, screen).map(str::to_owned)
-                        }));
-                    }
-                    if failed {
-                        editor.error =
-                            Some(editor.catalog.text("layoutList.copyBackgroundSkipped"));
+                    used = copies.installed(&editor.screens.borrow(), &new_id);
+                    if copies.skipped {
+                        editor.file_notice(
+                            editor.catalog.text("layoutList.copyBackgroundSkipped"),
+                            true,
+                            cx,
+                        );
                     }
                 }
                 cx.notify();
             });
-            let unused = copies
-                .into_iter()
-                .filter_map(|(source, copy)| {
-                    (source != copy && !used.contains(&copy)).then_some(copy)
-                })
-                .collect::<Vec<_>>();
-            if !unused.is_empty() {
-                cx.background_executor()
-                    .spawn(async move {
-                        for copy in unused {
-                            if let Err(error) = fs::remove_file(directory.join(copy)) {
-                                eprintln!("Remove uninstalled background: {error}");
-                            }
-                        }
-                    })
-                    .await;
-            }
+            cx.background_executor()
+                .spawn(async move { copies.cleanup(&used) })
+                .await;
         })
         .detach();
-    }
-
-    pub(super) fn confirm_delete_layout(&mut self, id: String, cx: &mut Context<Self>) {
-        if !self.file_busy {
-            self.confirmation = Some(Confirmation {
-                title: self.catalog.text("layoutList.deleteLayoutConfirmTitle"),
-                action: "layoutList.delete",
-                edit: Box::new(move |screens| screens.remove_layout(&id)),
-            });
-            cx.notify();
-        }
     }
 
     pub(super) fn set_image(
@@ -224,7 +161,7 @@ impl Layouts {
                             }
                         }
                         Ok(None) => {}
-                        Err(error) => editor.error = Some(error.to_string()),
+                        Err(error) => editor.file_notice(error.to_string(), true, cx),
                     }
                     cx.notify();
                 });
@@ -232,9 +169,7 @@ impl Layouts {
             if let Some(name) = unused {
                 cx.background_executor()
                     .spawn(async move {
-                        if let Err(error) = fs::remove_file(directory.join(name)) {
-                            eprintln!("Remove uninstalled background: {error}");
-                        }
+                        backgrounds::remove_uninstalled(&directory, &name);
                     })
                     .await;
             }
@@ -269,8 +204,54 @@ impl Layouts {
         cx.notify();
     }
 
-    fn file_error(&mut self, key: &str, error: anyhow::Error) {
-        self.error = Some(format!("{}\n{error:#}", self.catalog.text(key)));
+    fn file_error(&mut self, key: &str, error: anyhow::Error, cx: &mut Context<Self>) {
+        self.file_notice(format!("{}\n{error:#}", self.catalog.text(key)), true, cx);
+    }
+
+    fn file_notice(&mut self, text: String, error: bool, cx: &mut Context<Self>) {
+        self.notice_sequence = self.notice_sequence.wrapping_add(1);
+        let sequence = self.notice_sequence;
+        self.file_notice = Some((text, error));
+        let timer = cx
+            .background_executor()
+            .timer(std::time::Duration::from_secs(if error { 5 } else { 3 }));
+        cx.spawn(async move |owner, cx| {
+            timer.await;
+            let _ = owner.update(cx, |editor, cx| {
+                if editor.notice_sequence == sequence {
+                    editor.file_notice = None;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    pub(super) fn file_toast(&self, window: &Window) -> Option<impl IntoElement + use<>> {
+        let (text, error) = self.file_notice.as_ref()?;
+        let (icon_kind, tone) = if *error {
+            (Icon::CircleAlert, 0xff5a5a)
+        } else {
+            (Icon::CircleCheck, 0x52c41a)
+        };
+        let row = mt_ui::line()
+            .px(px(12.))
+            .py(px(8.))
+            .rounded(px(8.))
+            .max_w(px(700.))
+            .border_1()
+            .border_color(rgb(EDGE))
+            .bg(rgb(ELEVATED))
+            .shadow_lg()
+            .child(icon(icon_kind, 16., tone, window))
+            .child(div().min_w_0().text_size(px(14.)).child(text.clone()));
+        Some(deferred(
+            anchored()
+                .anchor(gpui::Anchor::TopCenter)
+                .position(point(window.viewport_size().width / 2., px(20.)))
+                .child(row),
+        ))
     }
 
     pub(super) fn message(&self, key: &str, field: &str, value: &str) -> String {
@@ -294,67 +275,4 @@ fn pick_file(
 
 fn picked_path(paths: Option<Vec<PathBuf>>) -> Option<PathBuf> {
     paths?.into_iter().next()
-}
-
-fn read_layout(path: &Path) -> anyhow::Result<IncomingLayout> {
-    let file = File::open(path)?;
-    anyhow::ensure!(
-        file.metadata()?.len() <= MAX_LAYOUT_BYTES as u64,
-        "Layout file exceeds the size limit"
-    );
-    let mut bytes = Vec::new();
-    file.take(MAX_LAYOUT_BYTES as u64 + 1)
-        .read_to_end(&mut bytes)?;
-    IncomingLayout::decode(&bytes).context("Read Marble Trace layout")
-}
-
-fn write_layout(directory: &Path, name: &str, bytes: &[u8]) -> anyhow::Result<PathBuf> {
-    // SAFETY: GetLocalTime returns a value with no borrowed data.
-    let local = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
-    let stem = format!(
-        "{}-{:04}-{:02}-{:02}_{:02}-{:02}-{:02}-{:03}",
-        file_stem(name),
-        local.wYear,
-        local.wMonth,
-        local.wDay,
-        local.wHour,
-        local.wMinute,
-        local.wSecond,
-        local.wMilliseconds,
-    );
-    fs::create_dir_all(directory)?;
-    let mut file = tempfile::NamedTempFile::new_in(directory)?;
-    file.write_all(bytes)?;
-    file.as_file().sync_all()?;
-    let path = directory.join(format!("{stem}.json"));
-    file.persist_noclobber(&path).map_err(|error| error.error)?;
-    Ok(path)
-}
-
-fn file_stem(name: &str) -> String {
-    let mut stem = String::new();
-    let mut separator = false;
-    for character in name.chars().take(80).flat_map(char::to_lowercase) {
-        if character.is_alphanumeric() {
-            if separator && !stem.is_empty() {
-                stem.push('-');
-            }
-            stem.push(character);
-            separator = false;
-        } else {
-            separator = true;
-        }
-    }
-    if stem.is_empty() {
-        return "layout".into();
-    }
-    stem
-}
-
-fn timestamp() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .ok()
-        .and_then(|duration| u64::try_from(duration.as_millis()).ok())
-        .unwrap_or_default()
 }

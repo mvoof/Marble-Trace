@@ -9,9 +9,9 @@ use anyhow::{ensure, Result};
 use futures::{channel::mpsc, FutureExt, StreamExt};
 use gpui::{prelude::*, App, AsyncApp, WindowHandle};
 use mt_app::{
-    screens::{Direction, Geometry, Position, ScreenId, Screens, SwitchSituation},
+    screens::{Direction, Geometry, Position, ScreenId, Screens},
     shell::{LanguagePreference, ShellPreferences},
-    telemetry::{ConnectionStatus, Telemetry},
+    telemetry::{ConnectionStatus, SwitchObservation, Telemetry},
 };
 use mt_design::{Catalog, Language};
 use mt_presentation::{Content, Frame, Item};
@@ -489,7 +489,7 @@ pub async fn run_shell(
     settings: &ShellPreferences,
     events: mpsc::UnboundedReceiver<ShellEvent>,
     status_changed: impl Fn(ConnectionStatus) + 'static,
-    situation_changed: impl Fn(Option<SwitchSituation>) + 'static,
+    situation_changed: impl Fn(Option<SwitchObservation>) + 'static,
 ) -> Result<()> {
     let mut composition = Composition::with_screens(screens, false)?;
     composition.demo = false;
@@ -510,7 +510,7 @@ pub async fn run_shell(
 struct ShellHost {
     events: mpsc::UnboundedReceiver<ShellEvent>,
     status_changed: Box<dyn Fn(ConnectionStatus)>,
-    situation_changed: Box<dyn Fn(Option<SwitchSituation>)>,
+    situation_changed: Box<dyn Fn(Option<SwitchObservation>)>,
 }
 
 async fn run_loop(
@@ -746,8 +746,8 @@ async fn next_status(
     }
 }
 async fn next_situation(
-    situation: &mut Option<watch::Receiver<Option<SwitchSituation>>>,
-) -> Result<Option<SwitchSituation>> {
+    situation: &mut Option<watch::Receiver<Option<SwitchObservation>>>,
+) -> Result<Option<SwitchObservation>> {
     match situation {
         Some(situation) => {
             situation.changed().await?;

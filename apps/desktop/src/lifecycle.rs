@@ -13,9 +13,9 @@ use gpui::{
 };
 use mt_app::{
     profile::{Profile, Settings},
-    screens::{Screens, SwitchSituation},
+    screens::Screens,
     shell::ShellPreferences,
-    telemetry::ConnectionStatus,
+    telemetry::{ConnectionStatus, SwitchObservation},
     Core,
 };
 use placement::Placement;
@@ -39,7 +39,7 @@ enum Event {
     ResetMode,
     Show,
     SimStatus(ConnectionStatus),
-    Situation(Option<SwitchSituation>),
+    Situation(Option<SwitchObservation>),
 }
 
 pub fn run(directory: PathBuf) -> Result<ExitCode> {
@@ -385,7 +385,13 @@ async fn open(
             Event::Situation(situation) => {
                 if let Some(update) = &mutate {
                     let result = update(Box::new(move |screens| {
-                        screens.observe_situation(situation);
+                        if let Some(observation) = situation {
+                            screens.set_live_switch_cars(observation.cars);
+                            screens.observe_situation(Some(observation.situation));
+                        } else {
+                            screens.set_live_switch_cars(Vec::new());
+                            screens.observe_situation(None);
+                        }
                         Ok(())
                     }));
                     window.update(app, |shell, _, cx| {

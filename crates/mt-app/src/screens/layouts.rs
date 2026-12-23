@@ -63,6 +63,21 @@ impl Screens {
         self.data.layouts.push(layout);
         Ok(skipped)
     }
+    pub fn rename_layout(&mut self, id: &str, name: &str) -> Result<()> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err(Error::InvalidProfile);
+        }
+        let layout = self
+            .data
+            .layouts
+            .iter_mut()
+            .find(|layout| layout.id == id)
+            .ok_or(Error::Missing)?;
+        layout.name = name.into();
+        Ok(())
+    }
+
     pub fn remove_layout(&mut self, id: &str) -> Result<()> {
         let index = self
             .data

@@ -848,3 +848,49 @@ fn switch_precedence_is_independent_of_rule_order_and_missing_displays() {
         );
     }
 }
+
+#[test]
+fn the_rule_picker_merges_live_models_and_keeps_retired_cars_out_of_new_rules() {
+    let settings = fixture().unwrap();
+    let mut screens = Screens::load(&settings).unwrap();
+    let car = |car_id, name: &str, badge: &str, retired| SwitchCar {
+        car_id,
+        name: name.into(),
+        badge: badge.into(),
+        retired,
+    };
+    let catalogue = [
+        car(14, "Catalogue fourteen", "GT3", false),
+        car(20, "Retired twenty", "GT4", true),
+    ];
+    screens.set_live_switch_cars(vec![
+        car(14, "Live fourteen", "", false),
+        car(23, "Unlisted twenty-three", "TCR", false),
+        car(20, "Live twenty", "GT4", false),
+    ]);
+    let mut draft = AutoRule {
+        id: "draft".into(),
+        layout_id: "race".into(),
+        context: Some(RuleContext::Garage),
+        car_class: Some("TCR".into()),
+        car_id: None,
+    };
+    let options = screens.rule_cars(&catalogue, &draft);
+    assert_eq!(
+        options,
+        [
+            car(14, "Live fourteen", "GT3", false),
+            car(23, "Unlisted twenty-three", "TCR", false),
+        ]
+    );
+    assert!(!draft.allows_car(&options[0]));
+    assert!(draft.allows_car(&options[1]));
+    draft.choose_car(Some(23));
+    assert_eq!(draft.car_class, None);
+    assert_eq!(draft.car_id, Some(23));
+
+    screens
+        .rename_layout("race", "  Renamed on screen  ")
+        .unwrap();
+    assert_eq!(screens.active().unwrap().name, "Renamed on screen");
+}

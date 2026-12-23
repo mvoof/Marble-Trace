@@ -373,12 +373,15 @@ impl Layouts {
             .map(|screen| Geometry::from(&screen.bounds))
             .filter(|bounds| bounds.valid())
             .reduce(Geometry::union);
-        let pane = Geometry {
-            origin: Position { x: 8., y: 8. },
-            width: f64::from(width - 16.),
-            height: f64::from(height - 16.),
-        };
-        if let Some(viewport) = world.and_then(|world| Viewport::fit(world, pane)) {
+        const PREVIEW_ASPECT: f64 = 16. / 9.;
+        if let Some(world) = world {
+            let aspect = world.width / world.height;
+            let fit_width = (aspect / PREVIEW_ASPECT).min(1.) * f64::from(width);
+            let fit_height = (PREVIEW_ASPECT / aspect).min(1.) * f64::from(height);
+            let scale_x = fit_width / world.width;
+            let scale_y = fit_height / world.height;
+            let left = (f64::from(width) - fit_width) / 2.;
+            let top = (f64::from(height) - fit_height) / 2.;
             for screen in &layout.monitors {
                 let bounds = Geometry::from(&screen.bounds);
                 if !bounds.valid() {
@@ -387,10 +390,20 @@ impl Layouts {
                 let image =
                     self.backgrounds
                         .image(layout, screen, ImageSize::Thumbnail, window, cx);
-                let mut plate = screen_plate(viewport.project(bounds), image);
-                let screens = self.screens.borrow();
-                let id = ScreenId::new(&layout.id, &screen.name);
-                for widget in screens.editor_widgets(&id) {
+                let mut plate = screen_plate(
+                    Geometry {
+                        origin: Position {
+                            x: left + (bounds.origin.x - world.origin.x) * scale_x,
+                            y: top + (bounds.origin.y - world.origin.y) * scale_y,
+                        },
+                        width: bounds.width * scale_x,
+                        height: bounds.height * scale_y,
+                    },
+                    image,
+                )
+                .bg(rgb(BACKGROUND))
+                .border_color(rgb(0x3a3d45));
+                for widget in screen.widgets.iter().filter(|widget| widget.enabled) {
                     let geometry = Geometry::from(&widget.frame);
                     if !geometry.valid() {
                         continue;
@@ -398,17 +411,38 @@ impl Layouts {
                     plate = plate.child(
                         slot(Geometry {
                             origin: Position {
-                                x: geometry.origin.x * viewport.scale,
-                                y: geometry.origin.y * viewport.scale,
+                                x: geometry.origin.x * scale_x,
+                                y: geometry.origin.y * scale_y,
                             },
-                            width: geometry.width * viewport.scale,
-                            height: geometry.height * viewport.scale,
+                            width: geometry.width * scale_x,
+                            height: geometry.height * scale_y,
                         })
-                        .bg(rgba(0xffffff30)),
+                        .rounded(px(1.))
+                        .border_1()
+                        .border_color(rgba(0xe0e0e059))
+                        .bg(rgba(0xe0e0e02e)),
                     );
                 }
                 tile = tile.child(plate);
             }
+        }
+        let empty = layout
+            .monitors
+            .iter()
+            .all(|screen| screen.widgets.iter().all(|widget| !widget.enabled));
+        if empty {
+            tile = tile.child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .text_size(px(10.))
+                    .font_family("JetBrains Mono")
+                    .text_color(rgb(TEXT_DIM))
+                    .child(self.catalog.text("layoutList.emptyLayout").to_uppercase()),
+            );
         }
         tile
     }
@@ -777,7 +811,22 @@ fn screen_plate(bounds: Geometry, image: Option<std::sync::Arc<RenderImage>>) ->
         .border_color(rgb(TRACK))
         .overflow_hidden()
         .when_some(image, |plate, image| {
-            plate.child(img(image).size_full().object_fit(ObjectFit::Cover))
+            let cover = ObjectFit::Cover.get_bounds(
+                Bounds::new(
+                    point(px(0.), px(0.)),
+                    size(px(bounds.width as f32), px(bounds.height as f32)),
+                ),
+                image.size(0),
+            );
+            plate.child(
+                img(image)
+                    .absolute()
+                    .left(cover.origin.x)
+                    .top(cover.origin.y)
+                    .w(cover.size.width)
+                    .h(cover.size.height)
+                    .object_fit(ObjectFit::Fill),
+            )
         })
 }
 

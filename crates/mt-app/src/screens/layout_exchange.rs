@@ -45,18 +45,7 @@ struct Document {
 
 impl Screens {
     pub fn export_layout(&self, id: &str) -> std::result::Result<Vec<u8>, LayoutFileError> {
-        let mut layout = self.layout(id).ok_or(LayoutFileError::Missing)?.clone();
-        strip_private_fields(&mut layout);
-        validate(&layout)?;
-        let document = Document {
-            kind: KIND.into(),
-            layout,
-        };
-        let bytes = serde_json::to_vec_pretty(&document).map_err(LayoutFileError::Json)?;
-        if bytes.len() > MAX_LAYOUT_BYTES {
-            return Err(LayoutFileError::TooLarge);
-        }
-        Ok(bytes)
+        encode_layout_file(self.layout(id).ok_or(LayoutFileError::Missing)?.clone())
     }
 
     pub fn import_layout(
@@ -84,6 +73,20 @@ impl Screens {
         self.data.layouts.push(layout);
         Ok(())
     }
+}
+
+pub fn encode_layout_file(mut layout: Layout) -> std::result::Result<Vec<u8>, LayoutFileError> {
+    strip_private_fields(&mut layout);
+    validate(&layout)?;
+    let document = Document {
+        kind: KIND.into(),
+        layout,
+    };
+    let bytes = serde_json::to_vec_pretty(&document).map_err(LayoutFileError::Json)?;
+    if bytes.len() > MAX_LAYOUT_BYTES {
+        return Err(LayoutFileError::TooLarge);
+    }
+    Ok(bytes)
 }
 
 pub struct IncomingLayout(Layout);

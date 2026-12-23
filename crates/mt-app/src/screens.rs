@@ -71,6 +71,7 @@ pub struct Screens {
     resolvers: HashMap<String, ResolveSettings>,
     data: ProfileData,
     situation: Option<SwitchSituation>,
+    live_switch_cars: Vec<SwitchCar>,
     hide_in_garage: bool,
     switch_changed: bool,
     editor: Option<String>,
@@ -173,6 +174,7 @@ impl Screens {
             resolvers: HashMap::new(),
             editor: None,
             situation: None,
+            live_switch_cars: Vec::new(),
             hide_in_garage: false,
             switch_changed: false,
             data,
@@ -395,7 +397,7 @@ pub use editor::{
 };
 
 mod layout_exchange;
-pub use layout_exchange::{IncomingLayout, LayoutFileError, MAX_LAYOUT_BYTES};
+pub use layout_exchange::{encode_layout_file, IncomingLayout, LayoutFileError, MAX_LAYOUT_BYTES};
 
 mod auto_switch;
 pub use auto_switch::{switch_catalogue, AutoRule, RuleContext, SwitchCar, SwitchSituation};

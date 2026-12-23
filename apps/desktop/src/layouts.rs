@@ -24,9 +24,11 @@ use std::{
 
 mod auto_switch;
 mod backgrounds;
+mod cards;
 mod create;
 mod files;
 mod inspector;
+mod more;
 mod stage;
 
 use backgrounds::Backgrounds;
@@ -68,17 +70,25 @@ pub struct Layouts {
     page_name: Option<(ScreenId, String, Entity<InputState>)>,
     add_menu: bool,
     grid_menu: bool,
+    grid_anchor: Point<Pixels>,
+    more_target: Option<String>,
+    more_select_open: bool,
+    more_pages_open: bool,
     monitor_menu: bool,
     stage_bounds: Option<Bounds<Pixels>>,
     gesture: Option<Gesture>,
     error: Option<String>,
     success: Option<String>,
     file_busy: bool,
+    file_notice: Option<(String, bool)>,
+    notice_sequence: u64,
     switch_cars: Vec<mt_app::screens::SwitchCar>,
     rule_draft: Option<auto_switch::RuleDraft>,
     directory: PathBuf,
     confirmation: Option<Confirmation>,
     new_layout_name: Option<Entity<InputState>>,
+    rename_layout_id: Option<String>,
+    delete_layout: Option<(String, Point<Pixels>)>,
     backgrounds: Backgrounds,
 }
 
@@ -114,17 +124,25 @@ impl Layouts {
             page_name: None,
             add_menu: false,
             grid_menu: false,
+            grid_anchor: point(px(0.), px(0.)),
+            more_target: None,
+            more_select_open: false,
+            more_pages_open: false,
             monitor_menu: false,
             stage_bounds: None,
             gesture: None,
             error: None,
             success: None,
             file_busy: false,
+            file_notice: None,
+            notice_sequence: 0,
             switch_cars: auto_switch::available_cars(),
             rule_draft: None,
             directory: directory.clone(),
             confirmation: None,
             new_layout_name: None,
+            rename_layout_id: None,
+            delete_layout: None,
             backgrounds: Backgrounds::new(directory),
         }
     }
@@ -215,6 +233,8 @@ impl Layouts {
         self.confirmation = None;
         self.rule_draft = None;
         self.new_layout_name = None;
+        self.rename_layout_id = None;
+        self.delete_layout = None;
         self.inspector_screen = false;
         self.kept_hidden.clear();
         self.search = None;
@@ -309,169 +329,6 @@ impl Layouts {
             .and_then(|name| layout.monitors.iter().find(|monitor| &monitor.name == name))
             .or_else(|| layout.monitors.first())
             .map(|monitor| ScreenId::new(&layout.id, &monitor.name))
-    }
-
-    fn layout_cards(&mut self, width: f32, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let (layouts, live) = {
-            let screens = self.screens.borrow();
-            (
-                screens.layouts().to_vec(),
-                screens.active().map(|layout| layout.id.clone()),
-            )
-        };
-        let card_width = ((width - 72.) / 3.).clamp(222., 340.);
-        let mut cards = div().flex().flex_wrap().gap(px(16.));
-        for layout in &layouts {
-            let is_live = live.as_deref() == Some(&layout.id);
-            let edit_id = layout.id.clone();
-            let live_id = layout.id.clone();
-            let export_id = layout.id.clone();
-            let copy_id = layout.id.clone();
-            let delete_id = layout.id.clone();
-            cards = cards.child(
-                div()
-                    .w(px(card_width))
-                    .rounded(px(9.))
-                    .border_1()
-                    .border_color(rgb(if is_live { ACCENT } else { EDGE }))
-                    .bg(rgb(CARD))
-                    .overflow_hidden()
-                    .child(self.thumbnail(layout, card_width - 2., 138., window, cx))
-                    .child(
-                        div()
-                            .p(px(12.))
-                            .flex()
-                            .flex_col()
-                            .gap(px(8.))
-                            .child(
-                                mt_ui::line()
-                                    .flex_wrap()
-                                    .child(
-                                        div()
-                                            .flex_1()
-                                            .truncate()
-                                            .font_weight(FontWeight::SEMIBOLD)
-                                            .child(layout.name.clone()),
-                                    )
-                                    .when(is_live, |row| {
-                                        row.child(
-                                            div()
-                                                .text_color(rgb(ACCENT))
-                                                .child(self.catalog.text("layoutList.onScreen")),
-                                        )
-                                    }),
-                            )
-                            .child(div().text_color(rgb(MUTED)).child(
-                                self.catalog.count(
-                                    "layoutList.monitorsCount",
-                                    layout.monitors.len() as u32,
-                                ),
-                            ))
-                            .child(self.rules_on_card(layout, cx))
-                            .child(
-                                mt_ui::line()
-                                    .flex_wrap()
-                                    .child(
-                                        self.button(
-                                            scoped_id("open-layout", layout.id.clone()),
-                                            "layoutList.open",
-                                            false,
-                                        )
-                                        .on_click(
-                                            cx.listener(move |editor, _, _, cx| {
-                                                editor.open(Some(edit_id.clone()), cx)
-                                            }),
-                                        ),
-                                    )
-                                    .child(
-                                        self.button(
-                                            scoped_id("export-layout", layout.id.clone()),
-                                            "layoutList.export",
-                                            false,
-                                        )
-                                        .aria_disabled(self.file_busy)
-                                        .on_click(
-                                            cx.listener(move |editor, _, _, cx| {
-                                                editor.export_file(&export_id, cx);
-                                            }),
-                                        ),
-                                    )
-                                    .child(
-                                        self.icon_button(
-                                            scoped_id("copy-layout", &layout.id),
-                                            "layoutList.duplicate",
-                                            Icon::Copy,
-                                            false,
-                                            window,
-                                        )
-                                        .aria_disabled(self.file_busy)
-                                        .on_click(
-                                            cx.listener(move |editor, _, _, cx| {
-                                                editor.copy_layout(&copy_id, cx)
-                                            }),
-                                        ),
-                                    )
-                                    .child(
-                                        self.icon_button(
-                                            scoped_id("delete-layout", &layout.id),
-                                            "layoutList.delete",
-                                            Icon::Close,
-                                            false,
-                                            window,
-                                        )
-                                        .aria_disabled(self.file_busy)
-                                        .on_click(
-                                            cx.listener(move |editor, _, _, cx| {
-                                                editor.confirm_delete_layout(delete_id.clone(), cx)
-                                            }),
-                                        ),
-                                    )
-                                    .when(!is_live, |row| {
-                                        row.child(
-                                            self.button(
-                                                scoped_id("activate-layout", layout.id.clone()),
-                                                "layoutList.putOnScreen",
-                                                false,
-                                            )
-                                            .on_click(
-                                                cx.listener(move |editor, _, _, cx| {
-                                                    let id = live_id.clone();
-                                                    editor.perform(
-                                                        Box::new(move |screens| {
-                                                            screens.activate(&id)
-                                                        }),
-                                                        cx,
-                                                    );
-                                                }),
-                                            ),
-                                        )
-                                    }),
-                            ),
-                    ),
-            );
-        }
-        div()
-            .flex()
-            .flex_col()
-            .size_full()
-            .p(px(20.))
-            .gap(px(16.))
-            .child(self.list_heading(layouts.len() as u32, window, cx))
-            .children(self.switch_now())
-            .child(
-                div()
-                    .id("layout-cards")
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_y_scroll()
-                    .child(cards.when(layouts.is_empty(), |cards| {
-                        cards.child(
-                            div()
-                                .text_color(rgb(MUTED))
-                                .child(self.catalog.text("layoutList.emptyLayout")),
-                        )
-                    })),
-            )
     }
 
     fn toolbar(&self, layout: &Layout, window: &Window, cx: &mut Context<Self>) -> Div {
@@ -669,11 +526,8 @@ impl Layouts {
                     self.grid_menu,
                     window,
                 )
-                .on_click(cx.listener(|editor, _, _, cx| {
-                    editor.grid_menu = !editor.grid_menu;
-                    editor.monitor_menu = false;
-                    editor.add_menu = false;
-                    cx.notify();
+                .on_click(cx.listener(|editor, event: &ClickEvent, _, cx| {
+                    editor.toggle_more(event.position(), cx)
                 })),
             )
             .when(floating, |row| {
@@ -849,91 +703,6 @@ impl Layouts {
                 }))
             }))
     }
-    fn grid_controls(&self, layout: &Layout, cx: &mut Context<Self>) -> Div {
-        let grid = self.screens.borrow().editor_grid();
-        let options = [
-            (
-                "layout-grid-shown",
-                "layoutEditor.toggleGridTooltip",
-                grid.shown,
-                EditorGrid {
-                    shown: !grid.shown,
-                    ..grid
-                },
-            ),
-            (
-                "layout-grid-snap",
-                "layoutEditor.snapToGridTooltip",
-                grid.snap,
-                EditorGrid {
-                    snap: !grid.snap,
-                    ..grid
-                },
-            ),
-        ];
-        mt_ui::line()
-            .flex_wrap()
-            .children(options.into_iter().map(|(id, key, active, next)| {
-                self.button(id, key, active)
-                    .on_click(cx.listener(move |editor, _, _, cx| {
-                        editor.perform(Box::new(move |screens| screens.set_editor_grid(next)), cx);
-                    }))
-            }))
-            .children(GRID_STEPS.into_iter().map(|step| {
-                mt_ui::button(
-                    ("layout-grid-step", step as usize),
-                    step.to_string(),
-                    step == grid.step,
-                )
-                .on_click(cx.listener(move |editor, _, _, cx| {
-                    editor.perform(
-                        Box::new(move |screens| {
-                            screens.set_editor_grid(EditorGrid { step, ..grid })
-                        }),
-                        cx,
-                    );
-                }))
-            }))
-            .children(self.target(layout).map(|target| {
-                let clear = self.screens.borrow().background(&target).is_some();
-                let replace_target = target.clone();
-                mt_ui::line()
-                    .flex_wrap()
-                    .child(
-                        self.button(
-                            "set-layout-image",
-                            "layoutEditor.setBackgroundTooltip",
-                            false,
-                        )
-                        .aria_disabled(self.file_busy)
-                        .on_click(cx.listener(
-                            move |editor, _, window, cx| {
-                                editor.grid_menu = false;
-                                editor.set_image(replace_target.clone(), window, cx);
-                            },
-                        )),
-                    )
-                    .when(clear, |row| {
-                        row.child(
-                            self.button(
-                                "clear-layout-image",
-                                "layoutEditor.clearBackgroundTooltip",
-                                false,
-                            )
-                            .aria_disabled(self.file_busy)
-                            .on_click(cx.listener(
-                                move |editor, _, window, cx| {
-                                    if !editor.file_busy {
-                                        editor.grid_menu = false;
-                                        editor.commit_image(target.clone(), None, window, cx);
-                                    }
-                                },
-                            )),
-                        )
-                    })
-            }))
-    }
-
     fn widget_list(
         &mut self,
         layout: &Layout,
@@ -1147,8 +916,6 @@ impl Layouts {
             Some(self.monitor_controls(layout, cx))
         } else if self.add_menu {
             Some(self.add_controls(layout, cx))
-        } else if self.grid_menu {
-            Some(self.grid_controls(layout, cx))
         } else {
             None
         };
@@ -1285,6 +1052,7 @@ impl Render for Layouts {
         let mut root = div().id("layouts").relative().size_full().min_h_0();
         if let Some(layout) = layout {
             root = root.child(self.editor(&layout, window, cx));
+            root = root.children(self.more_popover(&layout, window, cx));
         } else {
             root =
                 root.child(self.layout_cards(f32::from(window.viewport_size().width), window, cx));
@@ -1350,8 +1118,27 @@ impl Render for Layouts {
             root = root.children(self.create_dialog(window, cx));
         }
         if self.rule_draft.is_some() {
-            root = root.children(self.rule_dialog(window, cx));
+            root = root.children(self.rule_picker(window, cx));
         }
+        root = root.children(self.delete_popover(window, cx));
+        root = root.children(self.file_toast(window));
         root
+    }
+}
+
+struct TextTooltip(String);
+
+impl Render for TextTooltip {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .max_w(px(360.))
+            .px(px(8.))
+            .py(px(4.))
+            .rounded(px(5.))
+            .bg(rgb(TRACK_SUNKEN))
+            .text_color(rgb(WHITE))
+            .text_size(px(12.))
+            .shadow_md()
+            .child(self.0.clone())
     }
 }

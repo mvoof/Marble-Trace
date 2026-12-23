@@ -1,5 +1,5 @@
 //! The SDK handle and the mutable projection never leave their owner thread.
-use crate::screens::{RuleContext, SwitchSituation};
+use crate::screens::{RuleContext, SwitchCar, SwitchSituation};
 use mt_model::pit::pit_command::PitCommandRequest;
 use mt_sim_iracing::native::Native;
 use mt_source::{
@@ -28,6 +28,12 @@ pub enum ConnectionStatus {
     Idle,
     Waiting,
     Connected,
+}
+
+#[derive(Clone, Debug)]
+pub struct SwitchObservation {
+    pub situation: SwitchSituation,
+    pub cars: Vec<SwitchCar>,
 }
 
 enum Request {
@@ -62,7 +68,7 @@ pub struct Telemetry {
     thread: Option<JoinHandle<Activity>>,
     stop: SyncSender<()>,
     status: watch::Receiver<ConnectionStatus>,
-    situation: watch::Receiver<Option<SwitchSituation>>,
+    situation: watch::Receiver<Option<SwitchObservation>>,
 }
 
 impl Telemetry {
@@ -86,7 +92,7 @@ impl Telemetry {
     pub fn status(&self) -> watch::Receiver<ConnectionStatus> {
         self.status.clone()
     }
-    pub fn situation(&self) -> watch::Receiver<Option<SwitchSituation>> {
+    pub fn situation(&self) -> watch::Receiver<Option<SwitchObservation>> {
         self.situation.clone()
     }
     fn submit<Reply>(
@@ -160,7 +166,7 @@ fn run(
     requests: Receiver<Request>,
     shutdown: Receiver<()>,
     status: watch::Sender<ConnectionStatus>,
-    situation: watch::Sender<Option<SwitchSituation>>,
+    situation: watch::Sender<Option<SwitchObservation>>,
 ) -> Activity {
     let mut activity = Activity::default();
     let origin = Instant::now();
@@ -237,7 +243,7 @@ fn run(
 }
 
 fn publish_situation(
-    out: &watch::Sender<Option<SwitchSituation>>,
+    out: &watch::Sender<Option<SwitchObservation>>,
     frame: &SourceFrame,
     parsed: Option<&mt_source::ParsedSession>,
 ) {
@@ -272,15 +278,43 @@ fn publish_situation(
             (!car.car_class_short_name.is_empty()).then_some(car.car_class_short_name.as_str())
         })
     });
+    let cars = snapshot
+        .into_iter()
+        .flat_map(|snapshot| &snapshot.cars)
+        .filter(|car| !car.is_pace_car)
+        .map(|car| {
+            (
+                car.car_id,
+                car.car_screen_name.as_str(),
+                car.car_class_short_name.as_str(),
+            )
+        });
     out.send_if_modified(|previous| {
+        let mut current = cars.clone();
         if previous.as_ref().is_some_and(|previous| {
-            previous.context == context
-                && previous.car_id == car_id
-                && previous.car_class.as_deref() == car_class
+            previous.situation.context == context
+                && previous.situation.car_id == car_id
+                && previous.situation.car_class.as_deref() == car_class
+                && previous.cars.iter().all(|car| {
+                    current.next().is_some_and(|(id, name, badge)| {
+                        car.car_id == id && car.name == name && car.badge == badge
+                    })
+                })
+                && current.next().is_none()
         }) {
             return false;
         }
-        *previous = Some(SwitchSituation::new(context, car_id, car_class));
+        *previous = Some(SwitchObservation {
+            situation: SwitchSituation::new(context, car_id, car_class),
+            cars: cars
+                .map(|(car_id, name, badge)| SwitchCar {
+                    car_id,
+                    name: name.into(),
+                    badge: badge.into(),
+                    retired: false,
+                })
+                .collect(),
+        });
         true
     });
 }
