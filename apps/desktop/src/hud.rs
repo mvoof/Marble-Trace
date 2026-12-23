@@ -150,6 +150,7 @@ pub enum ShellEvent {
     Preferences(ShellPreferences),
     Mode(HudMode, Option<InteractExit>),
     ScreensChanged,
+    ScreenAction,
 }
 pub type SharedScreens = Rc<RefCell<Screens>>;
 thread_local! {
@@ -297,6 +298,40 @@ struct Hud {
     editor: editor::Editor,
     banner: Option<String>,
     mode: Mode,
+}
+
+impl Hud {
+    fn apply_frame(
+        &mut self,
+        items: Vec<Item>,
+        mode: Mode,
+        banner: Option<String>,
+        editor_changed: bool,
+    ) -> bool {
+        if self.items == items && self.mode == mode && self.banner == banner && !editor_changed {
+            return false;
+        }
+
+        self.items = items;
+        self.mode = mode;
+        self.banner = banner;
+        true
+    }
+}
+
+fn post_control_frame(window: &gpui::Window) {
+    let Ok(hwnd) = overlay::handle(window) else {
+        return;
+    };
+
+    // The Windows GPUI pump can paint the animating foreground window while
+    // leaving a HUD's invalid region pending. Queue a normal GPUI paint dispatch
+    // for discrete changes after this window update returns.
+    // SAFETY: this live HUD is owned by GPUI. WM_PAINT carries no borrowed data.
+    let queued = unsafe { PostMessageW(Some(hwnd), WM_PAINT, WPARAM(0), LPARAM(0)) };
+    if let Err(error) = queued {
+        eprintln!("Queue HUD control frame: {error}");
+    }
 }
 
 impl Render for Hud {
@@ -636,6 +671,7 @@ async fn drive(
     let mut retry_task = None;
     let mut generation = 0;
     let mut previous_foreground = None;
+    let mut control_frame_pending = false;
     let mut focus_poll = app.background_executor().timer(Duration::from_millis(100));
     loop {
         let now = Instant::now();
@@ -654,21 +690,18 @@ async fn drive(
                 None
             };
         }
+        let control_frame = std::mem::take(&mut control_frame_pending);
         for (name, panel) in panels.iter() {
             let _ = panel.update(app, |hud, window, context| {
                 let items = composition.items(name, now, view.as_deref(), window.viewport_size());
                 let editor_changed = hud.editor.update(name, composition, now, context);
                 let banner = composition.interact_banner();
-                if items != hud.items
-                    || editor_changed
-                    || hud.banner != banner
-                    || hud.mode != composition.mode
-                {
-                    hud.items = items;
-                    hud.banner = banner;
-                    hud.mode = composition.mode;
+                if hud.apply_frame(items, composition.mode, banner, editor_changed) {
                     window.refresh();
                     context.notify();
+                    if control_frame {
+                        post_control_frame(window);
+                    }
                 }
             });
         }
@@ -693,7 +726,9 @@ async fn drive(
             },
             connection = next_status(&mut status).fuse() => {
                 let connection = connection?;
-                composition.connected = connection == ConnectionStatus::Connected;
+                let connected = connection == ConnectionStatus::Connected;
+                control_frame_pending = composition.connected != connected;
+                composition.connected = connected;
                 view = None;
                 if let Some(shell) = shell.as_ref() {
                     (shell.status_changed)(connection);
@@ -741,6 +776,7 @@ async fn drive(
                 continue;
             }
             Event::Restore | Event::Interrupt => {
+                control_frame_pending = true;
                 if previous_mode != Mode::Passive {
                     if let Some(finish) = &composition.finish {
                         finish();
@@ -758,11 +794,18 @@ async fn drive(
             }
             Event::Shell(ShellEvent::Preferences(settings)) => {
                 composition.apply_preferences(&settings);
+                control_frame_pending = true;
                 continue;
             }
+            // Layout gestures share this path, so let GPUI pace these updates.
             Event::Shell(ShellEvent::ScreensChanged) => continue,
+            Event::Shell(ShellEvent::ScreenAction) => {
+                control_frame_pending = true;
+                continue;
+            }
             Event::Shell(ShellEvent::Mode(mode, ref exit)) => {
                 composition.interact_exit = exit.clone();
+                control_frame_pending = true;
                 match mode {
                     HudMode::Normal => Mode::Passive,
                     HudMode::Drag => Mode::Move,
@@ -1083,4 +1126,31 @@ fn shell_hud_preferences_apply_to_live_and_offline_frames() -> Result<()> {
     let Content::Standings(panel) = &offline[0].content;
     assert!(panel.data.rows.is_empty());
     Ok(())
+}
+
+#[test]
+fn mode_changes_and_hold_hint_releases_dirty_an_unchanged_hud() {
+    let mut hud = Hud::default();
+    let items = Vec::new();
+    assert!(!hud.apply_frame(items.clone(), Mode::Passive, None, false));
+    assert!(hud.apply_frame(items.clone(), Mode::Move, None, false));
+    assert!(hud.apply_frame(
+        items.clone(),
+        Mode::Interact,
+        Some("Release F8".into()),
+        false
+    ));
+    assert!(hud.apply_frame(
+        items.clone(),
+        Mode::Interact,
+        Some("Release button 1".into()),
+        false
+    ));
+    assert!(!hud.apply_frame(
+        items.clone(),
+        Mode::Interact,
+        Some("Release button 1".into()),
+        false
+    ));
+    assert!(hud.apply_frame(items, Mode::Passive, None, false));
 }

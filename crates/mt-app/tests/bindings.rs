@@ -340,3 +340,41 @@ fn interact_hold_releases_only_after_last_binding_and_requires_a_new_press() {
         }]
     );
 }
+
+#[test]
+fn device_release_clears_the_interact_banner_after_the_other_source_is_released() {
+    use mt_app::interaction::{HudMode, InteractExit, Interaction};
+    use mt_model::app::hotkeys::InteractHotkeyMode;
+
+    let mut bindings = model(None, None);
+    let behavior = InteractHotkeyMode::Hold;
+    bindings.set_interact_behavior(behavior);
+    let device = button("wheel", 4);
+    let keyboard = key("F8");
+    bindings.add("app:toggle-interact-mode", device.clone());
+    let mut mode = Interaction::default();
+    let now = Instant::now();
+    for (binding, pressed, hint, active) in [
+        (keyboard.clone(), true, "F8", true),
+        (device.clone(), true, "button 5", true),
+        (keyboard, false, "F8", true),
+        (device, false, "button 5", false),
+    ] {
+        for edge in bindings.edge(binding, pressed, None, false, now).actions {
+            if let Some(Command::Dispatch(HotkeyEffect::InteractMode, pressed)) =
+                bindings.apply(&edge, None, now)
+            {
+                mode.hotkey_interact(pressed, behavior, 15, hint.into(), now);
+            }
+        }
+        if bindings
+            .interaction_hold_source()
+            .is_some_and(|source| matches!(source, Binding::Device { .. }))
+        {
+            mode.update_hold_label("button 5".into());
+            assert_eq!(mode.exit(), Some(&InteractExit::Release("button 5".into())));
+        }
+        assert_eq!(mode.mode() == HudMode::Interact, active);
+        assert_eq!(mode.exit().is_some(), active);
+    }
+}

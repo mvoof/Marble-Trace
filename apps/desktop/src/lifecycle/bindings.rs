@@ -298,7 +298,7 @@ impl NativeBindings {
                         }
                     }
                     *screens.borrow_mut() = next;
-                    let _ = self.hud.unbounded_send(ShellEvent::ScreensChanged);
+                    let _ = self.hud.unbounded_send(ShellEvent::ScreenAction);
                     let _ = self.events.unbounded_send(Event::ScreensChanged);
                     if matches!(command, Some(Command::HeldPage)) {
                         let hud = self.hud.clone();
@@ -306,7 +306,7 @@ impl NativeBindings {
                             app.background_executor()
                                 .timer(HOLD_DELAY.saturating_sub(now.elapsed()))
                                 .await;
-                            let _ = hud.unbounded_send(ShellEvent::ScreensChanged);
+                            let _ = hud.unbounded_send(ShellEvent::ScreenAction);
                         })
                         .detach();
                     }
