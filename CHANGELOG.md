@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **GPUI preview:** Try the native Windows app with Standings, multi-monitor layouts, automatic layout switching, and keyboard or controller shortcuts for editing and interacting with the overlay.
+
 ## [0.33.0] — 2026-12-18
 
 ### Added
