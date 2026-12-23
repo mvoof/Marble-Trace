@@ -77,6 +77,7 @@ pub fn catalog_for(settings: &ShellSettings) -> Catalog {
 type SelectBounds = Rc<Cell<Option<Bounds<Pixels>>>>;
 
 type SectionView = Rc<dyn Fn(&Catalog, &mut Window, &mut App) -> AnyElement>;
+type SectionExit = Rc<dyn Fn(&mut Window, &mut App)>;
 
 pub struct Shell {
     settings: ShellSettings,
@@ -85,6 +86,7 @@ pub struct Shell {
     focus: FocusHandle,
     section: Section,
     views: HashMap<Section, SectionView>,
+    section_exits: HashMap<Section, SectionExit>,
     settings_views: HashMap<settings::Tab, SectionView>,
     notices: VecDeque<String>,
     exit_requested: bool,
@@ -132,6 +134,7 @@ impl Shell {
             focus: cx.focus_handle(),
             section: Section::default(),
             views: Default::default(),
+            section_exits: Default::default(),
             settings_views: Default::default(),
             notices: VecDeque::new(),
             exit_requested: false,
@@ -184,6 +187,24 @@ impl Shell {
     ) {
         self.views.insert(section, Rc::new(render));
         cx.notify();
+    }
+
+    pub fn on_section_exit(
+        &mut self,
+        section: Section,
+        exit: impl Fn(&mut Window, &mut App) + 'static,
+    ) {
+        self.section_exits.insert(section, Rc::new(exit));
+    }
+
+    fn select_section(&mut self, next: Section, window: &mut Window, cx: &mut Context<Self>) {
+        if self.section != next {
+            if let Some(exit) = self.section_exits.get(&self.section) {
+                exit(window, cx);
+            }
+            self.section = next;
+            cx.notify();
+        }
     }
 
     /// The callback owns one Settings sidebar destination.
@@ -331,7 +352,8 @@ impl Render for Shell {
             });
         }
 
-        let show_cursor_trail = self.shows_cursor_trail();
+        let fullscreen_editor = self.section == Section::Layouts && window.is_fullscreen();
+        let show_cursor_trail = !fullscreen_editor && self.shows_cursor_trail();
         div()
             .id("shell")
             .relative()
@@ -384,10 +406,12 @@ impl Render for Shell {
             } else {
                 "Exo 2"
             })
-            .when(!window.is_maximized(), |root| {
+            .when(!window.is_maximized() && !fullscreen_editor, |root| {
                 root.rounded(px(10.)).overflow_hidden()
             })
-            .child(self.render_header(window, cx))
+            .when(!fullscreen_editor, |root| {
+                root.child(self.render_header(window, cx))
+            })
             .child(
                 self.page
                     .clone()
@@ -401,7 +425,7 @@ impl Render for Shell {
                         .cached(StyleRefinement::default().absolute().inset_0()),
                 )
             })
-            .when(!window.is_maximized(), |root| {
+            .when(!window.is_maximized() && !fullscreen_editor, |root| {
                 root.child(
                     div()
                         .absolute()

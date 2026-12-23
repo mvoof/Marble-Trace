@@ -1,6 +1,35 @@
 use super::*;
 
 impl Screens {
+    pub fn create_layout(
+        &mut self,
+        id: &str,
+        name: &str,
+        created_at: u64,
+        primary: Option<(&str, Geometry)>,
+    ) -> Result<()> {
+        let name = name.trim();
+        if id.is_empty() || name.is_empty() {
+            return Err(Error::InvalidProfile);
+        }
+        if self.layout(id).is_some() {
+            return Err(Error::Duplicate);
+        }
+        let monitors = primary
+            .map(|(name, bounds)| Monitor::physical(name, bounds))
+            .transpose()?
+            .into_iter()
+            .collect();
+        self.data.layouts.push(Layout {
+            id: id.into(),
+            name: name.into(),
+            created_at: created_at.into(),
+            monitors,
+            extra: Fields::new(),
+        });
+        Ok(())
+    }
+
     /// Background storage is supplied by the owner. Return screens whose images were skipped.
     pub fn clone_layout(
         &mut self,
@@ -43,6 +72,8 @@ impl Screens {
             .ok_or(Error::Missing)?;
         layout.monitors.remove(index);
         self.presses.retain(|press| press.screen != *id);
+        self.cancel_geometry_where(|target| target.screen == *id);
+        self.screen_moves.retain(|_, screen| screen != id);
         Ok(())
     }
 }

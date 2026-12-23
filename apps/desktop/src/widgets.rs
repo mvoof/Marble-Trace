@@ -28,8 +28,8 @@ pub struct Widgets {
     screens: SharedScreens,
     mutate: Mutate,
     save: Save,
-    registry: Registry,
-    previews: HashMap<&'static str, Content>,
+    registry: Rc<Registry>,
+    previews: Rc<HashMap<&'static str, Content>>,
     preferences: ViewPreferences,
     catalog: Catalog,
     selected: Option<&'static str>,
@@ -59,8 +59,8 @@ impl Widgets {
             screens,
             mutate,
             save,
-            registry,
-            previews,
+            registry: Rc::new(registry),
+            previews: Rc::new(previews),
             preferences,
             catalog: Catalog::new(Language::En),
             selected: None,
@@ -72,6 +72,16 @@ impl Widgets {
             drag: None,
             error: None,
         })
+    }
+
+    pub(crate) fn layouts(&self, directory: std::path::PathBuf) -> crate::layouts::Layouts {
+        crate::layouts::Layouts::new(
+            self.screens.clone(),
+            self.mutate.clone(),
+            self.registry.clone(),
+            self.previews.clone(),
+            directory,
+        )
     }
 
     pub fn localize(&mut self, language: Language, cx: &mut Context<Self>) {
@@ -147,7 +157,7 @@ impl Widgets {
             .hover(|style| style.text_color(rgb(WHITE)))
     }
 
-    fn title(kind: &str) -> String {
+    pub(crate) fn title(kind: &str) -> String {
         kind.split('-')
             .map(|part| {
                 let mut chars = part.chars();

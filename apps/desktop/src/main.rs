@@ -2,6 +2,7 @@
 mod disc;
 mod hud;
 mod input_trace;
+mod layouts;
 mod lifecycle;
 mod meter;
 mod overlay;

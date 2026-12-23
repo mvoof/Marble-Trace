@@ -7,9 +7,9 @@ use crate::{
 use anyhow::Context as _;
 use anyhow::{ensure, Result};
 use futures::{channel::mpsc, FutureExt, StreamExt};
-use gpui::{prelude::*, AsyncApp, WindowHandle};
+use gpui::{prelude::*, App, AsyncApp, WindowHandle};
 use mt_app::{
-    screens::{Direction, ScreenId, Screens},
+    screens::{Direction, Geometry, Position, ScreenId, Screens},
     shell::{LanguagePreference, ShellPreferences},
     telemetry::{ConnectionStatus, Telemetry},
 };
@@ -98,6 +98,29 @@ impl Display {
         let (width, height) = self.local(self.left + self.width, self.top + self.height);
         (width.round() as i32, height.round() as i32)
     }
+}
+
+pub(crate) fn layout_displays(app: &App) -> Vec<(String, Geometry)> {
+    let primary = app.primary_display().map(|display| display.id());
+    let mut displays = app.displays();
+    displays.sort_by_key(|display| Some(display.id()) != primary);
+    displays
+        .into_iter()
+        .filter_map(|display| Display::read(display.id().into()).ok())
+        .map(|display| {
+            let scale = 96. / f64::from(display.dpi);
+            let (width, height) = display.logical_size();
+            let bounds = Geometry {
+                origin: Position {
+                    x: (f64::from(display.left) * scale).round(),
+                    y: (f64::from(display.top) * scale).round(),
+                },
+                width: f64::from(width),
+                height: f64::from(height),
+            };
+            (display.name, bounds)
+        })
+        .collect()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

@@ -1,0 +1,853 @@
+use super::*;
+use backgrounds::ImageSize;
+use mt_app::screens::{
+    Edge, GeometryGesture, GestureSource, Handle, Resize, ResizeRule, ScreenMove, Viewport,
+};
+use mt_presentation::{Frame, Item};
+
+const HANDLE_SIZE: f32 = 8.;
+
+struct WidgetHit {
+    screen: Geometry,
+    frame: Geometry,
+    view: Viewport,
+    target: InstanceId,
+    start: Geometry,
+    drawn: Geometry,
+    design: Geometry,
+    rule: ResizeRule,
+    selected: bool,
+    pitch: Option<f64>,
+}
+
+impl WidgetHit {
+    fn gesture(&self, cursor: Position) -> Option<WidgetGesture> {
+        if !self.screen.contains(cursor) {
+            return None;
+        }
+        if self.selected {
+            for handle in self.rule.handles() {
+                let center = Position {
+                    x: self.frame.origin.x + edge_fraction(handle.horizontal) * self.frame.width,
+                    y: self.frame.origin.y + edge_fraction(handle.vertical) * self.frame.height,
+                };
+                let radius = f64::from(HANDLE_SIZE) / 2. + 2.;
+                if (center.x - cursor.x).abs() <= radius && (center.y - cursor.y).abs() <= radius {
+                    return Some(WidgetGesture::Resize(Resize {
+                        start: self.start,
+                        drawn: self.drawn,
+                        design: self.design,
+                        handle,
+                        rule: self.rule,
+                        pitch: self.pitch,
+                    }));
+                }
+            }
+        }
+        self.frame.contains(cursor).then_some(WidgetGesture::Move {
+            start: self.start,
+            drawn: self.drawn,
+            rule: self.rule,
+        })
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum WidgetGesture {
+    Move {
+        start: Geometry,
+        drawn: Geometry,
+        rule: ResizeRule,
+    },
+    Resize(Resize),
+}
+
+pub(super) enum Gesture {
+    Widget {
+        target: InstanceId,
+        token: GeometryGesture,
+        viewport: Viewport,
+        press: Position,
+        mode: WidgetGesture,
+        changed: bool,
+    },
+    Screen {
+        target: ScreenId,
+        token: ScreenMove,
+        viewport: Viewport,
+        press: Position,
+        start: Geometry,
+        current: Geometry,
+    },
+}
+
+impl Gesture {
+    fn viewport(&self) -> Viewport {
+        match self {
+            Self::Widget { viewport, .. } | Self::Screen { viewport, .. } => *viewport,
+        }
+    }
+}
+
+impl Layouts {
+    pub(super) fn abort_gesture(&mut self) {
+        match self.gesture.take() {
+            Some(Gesture::Widget { token, .. }) => self.screens.borrow_mut().end_geometry(token),
+            Some(Gesture::Screen { token, .. }) => {
+                let _ = self.screens.borrow_mut().finish_screen_move(token, None);
+            }
+            None => {}
+        }
+    }
+
+    fn grab_widget(
+        &mut self,
+        target: InstanceId,
+        viewport: Viewport,
+        mode: WidgetGesture,
+        event: &MouseDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.abort_gesture();
+        self.select_instance(Some(target.clone()), cx);
+        if let Some(focus) = &self.focus {
+            window.focus(focus, cx);
+        }
+        let token = self
+            .screens
+            .borrow_mut()
+            .begin_geometry(GestureSource::Layouts, target.clone());
+        if let Ok(token) = token {
+            self.gesture = Some(Gesture::Widget {
+                target,
+                token,
+                viewport,
+                press: viewport.world(position(event.position)),
+                mode,
+                changed: false,
+            });
+            cx.notify();
+        }
+        cx.stop_propagation();
+    }
+
+    fn grab_screen(
+        &mut self,
+        target: ScreenId,
+        viewport: Viewport,
+        start: Geometry,
+        event: &MouseDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.abort_gesture();
+        self.select_instance(None, cx);
+        self.target_screen = Some(target.name.clone());
+        let Ok(token) = self.screens.borrow_mut().begin_screen_move(target.clone()) else {
+            return;
+        };
+        if let Some(focus) = &self.focus {
+            window.focus(focus, cx);
+        }
+        self.gesture = Some(Gesture::Screen {
+            target,
+            token,
+            viewport,
+            start,
+            current: start,
+            press: viewport.world(position(event.position)),
+        });
+        cx.stop_propagation();
+        cx.notify();
+    }
+
+    fn pointer_move(&mut self, location: Point<Pixels>, shift: bool, cx: &mut Context<Self>) {
+        let grid = self.screens.borrow().editor_grid();
+        let Some(gesture) = &mut self.gesture else {
+            return;
+        };
+        let where_now = gesture.viewport().world(position(location));
+        match gesture {
+            Gesture::Screen {
+                press,
+                start,
+                current,
+                ..
+            } => {
+                let travel = delta(where_now, *press);
+                if *current != *start || travel.x.abs() >= 0.5 || travel.y.abs() >= 0.5 {
+                    *current = start.move_by(travel, grid.pitch(), None);
+                    cx.notify();
+                }
+            }
+            Gesture::Widget {
+                target,
+                token,
+                press,
+                mode,
+                changed,
+                ..
+            } => {
+                let travel = delta(where_now, *press);
+                if !*changed && travel.x.abs() < 0.5 && travel.y.abs() < 0.5 {
+                    return;
+                }
+                let area = self
+                    .screens
+                    .borrow()
+                    .screen(&target.screen)
+                    .map(|screen| Geometry {
+                        origin: Position::default(),
+                        ..Geometry::from(&screen.bounds)
+                    });
+                let next = match *mode {
+                    WidgetGesture::Move { start, drawn, rule } => {
+                        let next = Geometry {
+                            origin: drawn.move_by(travel, grid.pitch(), area).origin,
+                            ..start
+                        };
+                        area.map_or(next, |area| next.clamped(area, rule))
+                    }
+                    WidgetGesture::Resize(resize) => {
+                        let next = resize.apply(travel, shift || self.aspect_lock);
+                        if let Some(area) = area.filter(|_| next.origin != resize.start.origin) {
+                            next.clamped(area, resize.rule)
+                        } else {
+                            next
+                        }
+                    }
+                };
+                let original = self
+                    .screens
+                    .borrow()
+                    .editor_instance(target)
+                    .map(|widget| Geometry::from(&widget.frame));
+                if original == Some(next) {
+                    return;
+                }
+                let token = *token;
+                *changed = true;
+                if !self.perform(
+                    Box::new(move |screens| screens.update_geometry(token, next)),
+                    cx,
+                ) {
+                    self.abort_gesture();
+                }
+            }
+        }
+    }
+
+    fn pointer_release(&mut self, cx: &mut Context<Self>) {
+        let Some(gesture) = self.gesture.take() else {
+            return;
+        };
+        match gesture {
+            Gesture::Screen {
+                token,
+                start,
+                current,
+                ..
+            } => {
+                if start != current {
+                    self.perform(
+                        Box::new(move |screens| screens.finish_screen_move(token, Some(current))),
+                        cx,
+                    );
+                }
+                let _ = self.screens.borrow_mut().finish_screen_move(token, None);
+            }
+            Gesture::Widget { token, .. } => self.screens.borrow_mut().end_geometry(token),
+        }
+        cx.notify();
+    }
+
+    fn keyboard(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let key = &event.keystroke;
+        if key.modifiers.control || key.modifiers.alt || key.modifiers.platform {
+            return;
+        }
+        if key.key == "escape" {
+            if self.gesture.is_some() {
+                self.abort_gesture();
+            } else if self.monitor_menu || self.add_menu || self.grid_menu {
+                self.monitor_menu = false;
+                self.add_menu = false;
+                self.grid_menu = false;
+            } else if window.is_fullscreen() {
+                window.toggle_fullscreen();
+                if self.screen_focus.is_none() {
+                    self.show_left = true;
+                    self.show_right = true;
+                }
+                self.select_instance(None, cx);
+            } else if self.picked.is_some() {
+                self.select_instance(None, cx);
+            } else {
+                return;
+            }
+            cx.stop_propagation();
+            cx.notify();
+            return;
+        }
+        let Some(target) = self.picked.clone() else {
+            return;
+        };
+        if matches!(key.key.as_str(), "delete" | "backspace") {
+            self.abort_gesture();
+            let target = panel_target(&target);
+            if self.perform(
+                Box::new(move |screens| screens.edit_widget(&target, WidgetEdit::Enabled(false))),
+                cx,
+            ) {
+                self.select_instance(None, cx);
+            }
+            cx.stop_propagation();
+            return;
+        }
+        let direction = match key.key.as_str() {
+            "up" => Position { x: 0., y: -1. },
+            "down" => Position { x: 0., y: 1. },
+            "left" => Position { x: -1., y: 0. },
+            "right" => Position { x: 1., y: 0. },
+            _ => return,
+        };
+        let next = {
+            let screens = self.screens.borrow();
+            screens
+                .editor_instance(&target)
+                .map(|widget| {
+                    Geometry::from(&widget.frame).nudge(
+                        direction,
+                        key.modifiers.shift,
+                        screens.editor_grid(),
+                    )
+                })
+                .and_then(|frame| {
+                    let area = Geometry::from(&screens.screen(&target.screen)?.bounds);
+                    let rule = ResizeRule::for_widget(&screens.editor_instance(&target)?.r#type);
+                    Some(frame.clamped(area, rule))
+                })
+        };
+        if let Some(frame) = next {
+            self.perform(
+                Box::new(move |screens| screens.place_instance(&target, frame)),
+                cx,
+            );
+            cx.stop_propagation();
+        }
+    }
+
+    fn preview(&self, widget: &Widget, scale: f64) -> Option<Item> {
+        self.registry.preview(
+            &widget.r#type,
+            &widget.settings,
+            Frame {
+                left: 0.,
+                top: 0.,
+                width: (widget.frame.width * scale) as f32,
+                height: (widget.frame.height * scale) as f32,
+            },
+            self.previews.get(widget.r#type.as_str())?,
+            &self.catalog,
+        )
+    }
+
+    pub(super) fn thumbnail(
+        &mut self,
+        layout: &Layout,
+        width: f32,
+        height: f32,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let mut tile = div()
+            .relative()
+            .w(px(width))
+            .h(px(height))
+            .overflow_hidden()
+            .bg(rgb(SUNKEN));
+        let world = layout
+            .monitors
+            .iter()
+            .map(|screen| Geometry::from(&screen.bounds))
+            .filter(|bounds| bounds.valid())
+            .reduce(Geometry::union);
+        let pane = Geometry {
+            origin: Position { x: 8., y: 8. },
+            width: f64::from(width - 16.),
+            height: f64::from(height - 16.),
+        };
+        if let Some(viewport) = world.and_then(|world| Viewport::fit(world, pane)) {
+            for screen in &layout.monitors {
+                let bounds = Geometry::from(&screen.bounds);
+                if !bounds.valid() {
+                    continue;
+                }
+                let image =
+                    self.backgrounds
+                        .image(layout, screen, ImageSize::Thumbnail, window, cx);
+                let mut plate = screen_plate(viewport.project(bounds), image);
+                let screens = self.screens.borrow();
+                let id = ScreenId::new(&layout.id, &screen.name);
+                for widget in screens.editor_widgets(&id) {
+                    let geometry = Geometry::from(&widget.frame);
+                    if !geometry.valid() {
+                        continue;
+                    }
+                    plate = plate.child(
+                        slot(Geometry {
+                            origin: Position {
+                                x: geometry.origin.x * viewport.scale,
+                                y: geometry.origin.y * viewport.scale,
+                            },
+                            width: geometry.width * viewport.scale,
+                            height: geometry.height * viewport.scale,
+                        })
+                        .bg(rgba(0xffffff30)),
+                    );
+                }
+                tile = tile.child(plate);
+            }
+        }
+        tile
+    }
+
+    pub(super) fn stage(
+        &mut self,
+        layout: &Layout,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let bounds = self.stage_bounds;
+        let editor = cx.weak_entity();
+        let listener = canvas(
+            |bounds, _, _| bounds,
+            move |_, actual, window, cx| {
+                if bounds != Some(actual) {
+                    let editor = editor.clone();
+                    window.defer(cx, move |_, cx| {
+                        let _ = editor.update(cx, |editor, cx| {
+                            if editor.stage_bounds != Some(actual) {
+                                editor.stage_bounds = Some(actual);
+                                cx.notify();
+                            }
+                        });
+                    });
+                }
+                let moving = editor.clone();
+                window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
+                    if phase != DispatchPhase::Capture {
+                        return;
+                    }
+                    let _ = moving.update(cx, |editor, cx| {
+                        if event.pressed_button == Some(MouseButton::Left)
+                            && window.is_window_active()
+                        {
+                            editor.pointer_move(event.position, event.modifiers.shift, cx);
+                        } else if editor.gesture.is_some() {
+                            editor.abort_gesture();
+                            cx.notify();
+                        }
+                    });
+                });
+                let release = editor.clone();
+                window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
+                    if phase == DispatchPhase::Capture && event.button == MouseButton::Left {
+                        let _ = release.update(cx, |editor, cx| editor.pointer_release(cx));
+                    }
+                });
+            },
+        )
+        .absolute()
+        .inset_0();
+        let mut stage = div()
+            .id("layout-stage")
+            .relative()
+            .flex_1()
+            .min_w_0()
+            .min_h_0()
+            .overflow_hidden()
+            .rounded(px(5.))
+            .border_1()
+            .border_color(rgb(EDGE))
+            .bg(rgb(CARD))
+            .when_some(self.focus.as_ref(), |stage, focus| stage.track_focus(focus))
+            .on_key_down(cx.listener(Self::keyboard))
+            .child(listener);
+        let Some(bounds) = bounds else { return stage };
+        let pane = Geometry {
+            origin: Position {
+                x: f64::from(f32::from(bounds.origin.x)),
+                y: f64::from(f32::from(bounds.origin.y)),
+            },
+            width: f64::from(f32::from(bounds.size.width)),
+            height: f64::from(f32::from(bounds.size.height)),
+        };
+        let margin = 1.;
+        let available = Geometry {
+            origin: Position {
+                x: pane.origin.x + margin,
+                y: pane.origin.y + margin,
+            },
+            width: pane.width - margin * 2.,
+            height: pane.height - margin * 2.,
+        };
+        let monitors: Vec<_> = layout
+            .monitors
+            .iter()
+            .filter(|screen| {
+                Geometry::from(&screen.bounds).valid()
+                    && self
+                        .screen_focus
+                        .as_ref()
+                        .is_none_or(|name| name == &screen.name)
+            })
+            .collect();
+        let view = monitors
+            .iter()
+            .map(|screen| Geometry::from(&screen.bounds))
+            .reduce(Geometry::union);
+        let viewport = self
+            .gesture
+            .as_ref()
+            .map(Gesture::viewport)
+            .or_else(|| view.and_then(|world| Viewport::fit(world, available)));
+        let Some(viewport) = viewport else {
+            return stage.child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .text_color(rgb(MUTED))
+                    .child(self.catalog.text("layoutList.noMonitors")),
+            );
+        };
+        let local = |mut geometry: Geometry| {
+            geometry.origin = delta(geometry.origin, pane.origin);
+            geometry
+        };
+        let grid = self.screens.borrow().editor_grid();
+        let mut screens_to_paint = Vec::new();
+        let mut screen_handles = Vec::new();
+        let mut remote_hits = Vec::new();
+        for screen in monitors {
+            let id = ScreenId::new(&layout.id, &screen.name);
+            let start = Geometry::from(&screen.bounds);
+            let current = match &self.gesture {
+                Some(Gesture::Screen {
+                    target, current, ..
+                }) if *target == id => *current,
+                _ => start,
+            };
+            let rect = local(viewport.project(current));
+            let image = self
+                .backgrounds
+                .image(layout, screen, ImageSize::Editor, window, cx);
+            let mut plate = screen_plate(rect, image);
+            if grid.shown {
+                plate = plate.child(grid_lines(grid.step, viewport.scale));
+            }
+            let name = screen.name.clone();
+            let screen_clicked = id.clone();
+            stage = stage.child(plate.id(scoped_id("layout-screen", name.clone())).on_click(
+                cx.listener(move |editor, event: &ClickEvent, _, cx| {
+                    editor.target_screen = Some(screen_clicked.name.clone());
+                    if event.click_count() == 2 {
+                        editor.focus_screen(Some(screen_clicked.name.clone()), cx);
+                    }
+                    cx.notify();
+                }),
+            ));
+            if screen.remote() && self.screen_focus.is_none() {
+                let bar = Geometry {
+                    origin: rect.origin,
+                    width: rect.width.min(108.),
+                    height: 22.,
+                };
+                remote_hits.push((
+                    Geometry {
+                        origin: Position {
+                            x: pane.origin.x + bar.origin.x,
+                            y: pane.origin.y + bar.origin.y,
+                        },
+                        ..bar
+                    },
+                    id.clone(),
+                    start,
+                ));
+                screen_handles.push(
+                    slot(bar)
+                        .id(scoped_id("layout-remote-handle", name.clone()))
+                        .truncate()
+                        .text_xs()
+                        .px(px(6.))
+                        .text_color(rgb(WHITE))
+                        .bg(rgba(0x121319cc))
+                        .cursor_move()
+                        .child(format!("⠿  {name}")),
+                );
+            }
+            let screens = self.screens.borrow();
+            let page = screens.editor_page(&id).unwrap_or_default();
+            let mut placed = Vec::new();
+            for widget in screens.editor_widgets(&id) {
+                let start = Geometry::from(&widget.frame);
+                if !start.valid() {
+                    continue;
+                }
+                let target = InstanceId {
+                    screen: id.clone(),
+                    page: page.into(),
+                    widget: widget.id.clone(),
+                };
+                let title = widget_title(widget, &screens, &target);
+                let world = Geometry {
+                    origin: Position {
+                        x: current.origin.x + start.origin.x,
+                        y: current.origin.y + start.origin.y,
+                    },
+                    ..start
+                };
+                let item = self.preview(widget, viewport.scale);
+                let mut drawn = start;
+                if let Some(item) = &item {
+                    drawn.width = f64::from(item.frame.width) / viewport.scale;
+                    drawn.height = f64::from(item.frame.height) / viewport.scale;
+                }
+                let mut actual = local(viewport.project(Geometry {
+                    origin: world.origin,
+                    ..drawn
+                }));
+                actual.origin = delta(actual.origin, rect.origin);
+                let design = widget.design.as_ref().map_or(start, |size| Geometry {
+                    width: size.width,
+                    height: size.height,
+                    ..start
+                });
+                let rule = ResizeRule::for_widget(&widget.r#type);
+                placed.push((target, title, start, design, drawn, actual, item, rule));
+            }
+            screens_to_paint.push((rect, placed));
+        }
+        let mut hits = Vec::new();
+        for (screen, placed) in screens_to_paint {
+            let mut layer = slot(screen).overflow_hidden();
+            for (target, title, start, design, drawn, actual, item, rule) in placed {
+                let selected = self.picked.as_ref() == Some(&target);
+                let empty = item.is_none();
+                let screen_window = Geometry {
+                    origin: Position {
+                        x: pane.origin.x + screen.origin.x,
+                        y: pane.origin.y + screen.origin.y,
+                    },
+                    ..screen
+                };
+                hits.push(WidgetHit {
+                    screen: screen_window,
+                    frame: Geometry {
+                        origin: Position {
+                            x: screen_window.origin.x + actual.origin.x,
+                            y: screen_window.origin.y + actual.origin.y,
+                        },
+                        ..actual
+                    },
+                    view: viewport,
+                    target: target.clone(),
+                    start,
+                    drawn,
+                    design,
+                    rule,
+                    selected,
+                    pitch: grid.pitch(),
+                });
+                let mut widget = div()
+                    .relative()
+                    .size_full()
+                    .id(scoped_id("layout-widget", target.widget.clone()))
+                    .cursor_move();
+                if let Some(item) = item {
+                    widget = widget.child(mt_screen::compose(&[item], cx));
+                } else {
+                    widget = widget.child(
+                        div()
+                            .size_full()
+                            .overflow_hidden()
+                            .flex()
+                            .flex_col()
+                            .justify_center()
+                            .text_size(px(10.))
+                            .text_color(rgb(WHITE))
+                            .bg(rgba(0x0d0e1270))
+                            .child(div().truncate().child(title))
+                            .child(
+                                div()
+                                    .truncate()
+                                    .text_color(rgb(MUTED))
+                                    .child(self.catalog.text("layoutCanvas.nothingToShow")),
+                            ),
+                    );
+                }
+                widget = widget.child(div().absolute().inset_0().border_1().border_color(rgba(
+                    if selected {
+                        0x1677ffff
+                    } else if empty {
+                        0xffffff64
+                    } else {
+                        0xffffff31
+                    },
+                )));
+                let mut shell = slot(actual).child(widget);
+                if selected {
+                    for handle in rule.handles() {
+                        shell = shell.child(handle_element(handle));
+                    }
+                }
+                layer = layer.child(shell);
+            }
+            stage = stage.child(layer);
+        }
+        stage.children(screen_handles).on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |editor, event: &MouseDownEvent, window, cx| {
+                editor.monitor_menu = false;
+                editor.add_menu = false;
+                editor.grid_menu = false;
+                let cursor = position(event.position);
+                if let Some((_, target, start)) = remote_hits
+                    .iter()
+                    .rev()
+                    .find(|(bar, _, _)| bar.contains(cursor))
+                {
+                    editor.grab_screen(target.clone(), viewport, *start, event, window, cx);
+                    return;
+                }
+                for hit in hits.iter().rev() {
+                    if let Some(gesture) = hit.gesture(cursor) {
+                        editor.grab_widget(
+                            hit.target.clone(),
+                            hit.view,
+                            gesture,
+                            event,
+                            window,
+                            cx,
+                        );
+                        return;
+                    }
+                }
+                editor.select_instance(None, cx);
+                if let Some(focus) = &editor.focus {
+                    window.focus(focus, cx);
+                }
+                cx.notify();
+            }),
+        )
+    }
+}
+
+fn position(point: Point<Pixels>) -> Position {
+    Position {
+        x: f64::from(f32::from(point.x)),
+        y: f64::from(f32::from(point.y)),
+    }
+}
+
+fn delta(point: Position, origin: Position) -> Position {
+    Position {
+        x: point.x - origin.x,
+        y: point.y - origin.y,
+    }
+}
+
+fn slot(bounds: Geometry) -> Div {
+    div()
+        .absolute()
+        .left(px(bounds.origin.x as f32))
+        .top(px(bounds.origin.y as f32))
+        .w(px(bounds.width as f32))
+        .h(px(bounds.height as f32))
+}
+
+fn screen_plate(bounds: Geometry, image: Option<std::sync::Arc<RenderImage>>) -> Div {
+    slot(bounds)
+        .bg(rgb(RAISED))
+        .border_1()
+        .border_color(rgb(TRACK))
+        .overflow_hidden()
+        .when_some(image, |plate, image| {
+            plate.child(img(image).size_full().object_fit(ObjectFit::Cover))
+        })
+}
+
+fn grid_lines(step: u32, scale: f64) -> impl IntoElement {
+    canvas(
+        |_, _, _| (),
+        move |bounds, (), window, _| {
+            let pitch = (f64::from(step) * scale).max(3.) as f32;
+            let width = f32::from(bounds.size.width);
+            let height = f32::from(bounds.size.height);
+            for col in 1..(width / pitch).ceil() as usize {
+                let origin = bounds.origin + point(px(col as f32 * pitch), px(0.));
+                window.paint_quad(fill(
+                    Bounds::new(origin, size(px(1.), bounds.size.height)),
+                    rgba(0xffffff0d),
+                ));
+            }
+            for row in 1..(height / pitch).ceil() as usize {
+                let origin = bounds.origin + point(px(0.), px(row as f32 * pitch));
+                window.paint_quad(fill(
+                    Bounds::new(origin, size(bounds.size.width, px(1.))),
+                    rgba(0xffffff0d),
+                ));
+            }
+            for (origin, size) in [
+                (
+                    point(bounds.size.width / 2., px(0.)),
+                    size(px(1.), bounds.size.height),
+                ),
+                (
+                    point(px(0.), bounds.size.height / 2.),
+                    size(bounds.size.width, px(1.)),
+                ),
+            ] {
+                window.paint_quad(fill(
+                    Bounds::new(bounds.origin + origin, size),
+                    rgba(0x2cab9080),
+                ));
+            }
+        },
+    )
+    .absolute()
+    .inset_0()
+}
+
+fn handle_element(handle: Handle) -> Div {
+    let cursor = match (handle.horizontal, handle.vertical) {
+        (Edge::Fixed, _) => CursorStyle::ResizeUpDown,
+        (_, Edge::Fixed) => CursorStyle::ResizeLeftRight,
+        (Edge::Start, Edge::Start) | (Edge::End, Edge::End) => CursorStyle::ResizeUpLeftDownRight,
+        _ => CursorStyle::ResizeUpRightDownLeft,
+    };
+    div()
+        .absolute()
+        .left(relative(edge_fraction(handle.horizontal) as f32))
+        .top(relative(edge_fraction(handle.vertical) as f32))
+        .ml(px(-HANDLE_SIZE / 2.))
+        .mt(px(-HANDLE_SIZE / 2.))
+        .size(px(HANDLE_SIZE))
+        .rounded(px(2.))
+        .bg(rgb(ACCENT))
+        .border_1()
+        .border_color(rgb(WHITE))
+        .cursor(cursor)
+}
+
+fn edge_fraction(edge: Edge) -> f64 {
+    match edge {
+        Edge::Start => 0.,
+        Edge::Fixed => 0.5,
+        Edge::End => 1.,
+    }
+}

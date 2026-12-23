@@ -10,7 +10,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ScreenId {
     pub layout: String,
     pub name: String,
@@ -62,6 +62,10 @@ pub type ResolveSettings = fn(&Widget, &mut Fields) -> Option<Size>;
 
 #[derive(Clone)]
 pub struct Screens {
+    gestures: Vec<editor::ActiveGesture>,
+    screen_moves: HashMap<editor::ScreenMove, ScreenId>,
+    gesture_sequence: u64,
+    grid_changed: bool,
     edited_templates: HashSet<String>,
     template_layers: HashMap<String, f64>,
     resolvers: HashMap<String, ResolveSettings>,
@@ -157,6 +161,10 @@ impl Screens {
             }
         }
         Ok(Self {
+            gestures: Vec::new(),
+            screen_moves: HashMap::new(),
+            gesture_sequence: 0,
+            grid_changed: false,
             edited_templates: HashSet::new(),
             template_layers: HashMap::new(),
             resolvers: HashMap::new(),
@@ -171,6 +179,13 @@ impl Screens {
         let mut value = current.value().clone();
         value["layouts"] = serde_json::to_value(&self.data.layouts)?;
         value["activeLayoutId"] = serde_json::to_value(&self.data.active_layout_id)?;
+        if self.grid_changed {
+            for key in ["editorShowGrid", "editorSnapToGrid", "editorGridSize"] {
+                if let Some(setting) = self.data.app.get(key) {
+                    value["app"][key] = setting.clone();
+                }
+            }
+        }
         for kind in &self.edited_templates {
             let Some(template) = self.data.widget_templates.get(kind) else {
                 continue;
@@ -213,15 +228,23 @@ impl Screens {
         self.editor.as_deref()
     }
     pub fn edit(&mut self, id: &str) -> Result<()> {
-        self.editor = Some(self.layout(id).ok_or(Error::Missing)?.id.clone());
+        self.layout(id).ok_or(Error::Missing)?;
+        if self.editor.as_deref() != Some(id) {
+            self.cancel_geometry_source(GestureSource::Layouts);
+            self.screen_moves.clear();
+            self.editor = Some(id.into());
+        }
         Ok(())
     }
     pub fn close_editor(&mut self) {
-        self.editor = None
+        self.editor = None;
+        self.cancel_geometry_source(GestureSource::Layouts);
+        self.screen_moves.clear();
     }
     pub fn activate(&mut self, id: &str) -> Result<()> {
         let layout = self.layout(id).ok_or(Error::Missing)?;
         if self.data.active_layout_id.as_ref() != Some(&layout.id) {
+            self.cancel_geometry_source(GestureSource::Overlay);
             self.data.active_layout_id = Some(id.into());
             self.presses.clear();
         }
@@ -333,6 +356,7 @@ impl Screens {
             return Err(Error::Missing);
         }
         screen.last_page_id = Some(page.into());
+        self.cancel_geometry_where(|target| target.screen == *id && target.page != page);
         Ok(())
     }
     pub fn cycle(&mut self, id: &ScreenId, direction: Direction, now: Instant) -> Result<()> {
@@ -353,4 +377,9 @@ mod instances;
 mod widget_settings;
 pub use widget_settings::{PanelTarget, WidgetEdit};
 
+mod editor;
 mod layouts;
+pub use editor::{
+    Anchor, Edge, EditorGrid, Geometry, GeometryGesture, GestureSource, Handle, InstanceId,
+    Position, Resize, ResizeRule, ScreenMove, Viewport, GRID_STEPS,
+};

@@ -109,6 +109,7 @@ impl Screens {
                     return self.replace_settings(&owner, widget, next.settings);
                 }
                 *self.instance_mut(&owner, widget)? = next;
+                self.prune_geometry();
                 Ok(())
             }
         }

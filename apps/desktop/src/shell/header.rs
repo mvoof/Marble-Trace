@@ -181,9 +181,8 @@ impl Shell {
                             .when(narrow, |item| item.child(icon(symbol, 16., color, window)))
                             .when(!narrow, |item| item.child(title))
                             .hover(|style| style.text_color(rgb(MUTED)))
-                            .on_click(cx.listener(move |shell, _, _, cx| {
-                                shell.section = section;
-                                cx.notify();
+                            .on_click(cx.listener(move |shell, _, window, cx| {
+                                shell.select_section(section, window, cx);
                             }))
                     },
                 ));
@@ -326,9 +325,8 @@ impl Shell {
                     ),
                 )
                 .aria_selected(settings_open)
-                .on_click(cx.listener(|shell, _, _, cx| {
-                    shell.section = Section::Settings;
-                    cx.notify();
+                .on_click(cx.listener(|shell, _, window, cx| {
+                    shell.select_section(Section::Settings, window, cx);
                 })),
             )
             .child(

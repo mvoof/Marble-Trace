@@ -9,14 +9,10 @@ impl Widget {
         self.page_id.as_deref() == Some(page) && self.r#type == kind
     }
     fn clamp(&mut self, bounds: &Rect) {
-        self.frame.x = self
-            .frame
-            .x
-            .clamp(0., (bounds.width - self.frame.width).max(0.));
-        self.frame.y = self
-            .frame
-            .y
-            .clamp(0., (bounds.height - self.frame.height).max(0.));
+        let geometry = Geometry::from(&self.frame)
+            .clamped(Geometry::from(bounds), ResizeRule::for_widget(&self.r#type));
+        self.frame.x = geometry.origin.x;
+        self.frame.y = geometry.origin.y;
     }
 }
 impl Layout {
@@ -121,13 +117,22 @@ impl Screens {
             .ok_or(Error::Missing)?;
         if from == to {
             source.widgets[index].page_id = Some(page.into());
+            self.cancel_geometry_where(|target| {
+                target.screen == *from && target.widget == key && target.page != page
+            });
             return Ok(());
         }
+        let (width, height) = (source.bounds.width, source.bounds.height);
         let mut widget = source.widgets.remove(index);
         let target = self.screen_mut(to)?;
         widget.page_id = Some(page.into());
+        if width > 0. && height > 0. {
+            widget.frame.x = (widget.frame.x * target.bounds.width / width).round();
+            widget.frame.y = (widget.frame.y * target.bounds.height / height).round();
+        }
         widget.clamp(&target.bounds);
         target.widgets.push(widget);
+        self.cancel_geometry_where(|target| target.screen == *from && target.widget == key);
         Ok(())
     }
     /// Fill absent templates without replacing the user's saved overrides.
@@ -149,9 +154,10 @@ impl Screens {
     ) -> Result<()> {
         let target = self.instance(id, key)?;
         let size = self.resolved_size(target, &mut settings)?;
+        let geometry_owned = self.has_geometry_gesture(id, key);
         let widget = self.instance_mut(id, key)?;
         widget.settings = settings;
-        if let Some(size) = size {
+        if let Some(size) = size.filter(|_| !geometry_owned) {
             widget.frame.width = size.width;
             widget.frame.height = size.height;
         }
@@ -174,6 +180,7 @@ impl Screens {
         self.screen_mut(id)?
             .widgets
             .retain(|widget| widget.id != key);
+        self.cancel_geometry_where(|target| target.screen == *id && target.widget == key);
         Ok(())
     }
     pub fn remove_type(&mut self, id: &ScreenId, page: &str, kind: &str) -> Result<usize> {
@@ -187,7 +194,9 @@ impl Screens {
             widget.enabled = false;
             std::mem::take(&mut first)
         });
-        Ok(before - widgets.len())
+        let removed = before - widgets.len();
+        self.prune_geometry();
+        Ok(removed)
     }
     pub fn disable(&mut self, id: &ScreenId, page: &str, kind: &str) -> Result<()> {
         for widget in &mut self.screen_mut(id)?.widgets {
@@ -195,6 +204,7 @@ impl Screens {
                 widget.enabled = false
             }
         }
+        self.prune_geometry();
         Ok(())
     }
     pub fn enable(&mut self, id: &ScreenId, page: &str, kind: &str) -> Result<String> {

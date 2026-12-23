@@ -42,6 +42,7 @@ impl Screens {
         }
         screen.pages.get_or_insert_default().push(Page::blank(page));
         screen.last_page_id = Some(page.into());
+        self.cancel_geometry_where(|target| target.screen == *id && target.page != page);
         Ok(())
     }
     pub fn configure_page(
@@ -64,6 +65,24 @@ impl Screens {
             self.cancel_page(id, page);
         }
         Ok(())
+    }
+    pub fn rename_page(&mut self, id: &ScreenId, page: &str, name: &str) -> Result<()> {
+        let hold = self
+            .screen(id)
+            .and_then(|screen| screen.ordered().iter().find(|entry| entry.id == page))
+            .ok_or(Error::Missing)?
+            .hold_to_show;
+        self.configure_page(id, page, name, hold)
+    }
+
+    pub fn set_page_hold(&mut self, id: &ScreenId, page: &str, hold: bool) -> Result<()> {
+        let name = self
+            .screen(id)
+            .and_then(|screen| screen.ordered().iter().find(|entry| entry.id == page))
+            .ok_or(Error::Missing)?
+            .name
+            .clone();
+        self.configure_page(id, page, &name, Some(hold))
     }
     fn cancel_page(&mut self, id: &ScreenId, page: &str) {
         self.presses
@@ -102,6 +121,7 @@ impl Screens {
             screen.last_page_id = None;
         }
         self.cancel_page(id, page);
+        self.cancel_geometry_where(|target| target.screen == *id && target.page == page);
         Ok(())
     }
 }

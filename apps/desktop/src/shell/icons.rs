@@ -61,6 +61,14 @@ icons!(
     Maximize => Maximize,
     Check => Check,
     Plus => Plus,
+    ArrowLeft => ArrowLeft,
+    PanelRight => PanelRight,
+    Monitor => Monitor,
+    Overview => LayoutDashboard,
+    More => Ellipsis,
+    Play => Play,
+    Eye => Eye,
+    EyeOff => EyeOff,
 );
 
 type Images = RefCell<HashMap<(Icon, u32, u32), Arc<RenderImage>>>;

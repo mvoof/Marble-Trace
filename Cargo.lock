@@ -4909,6 +4909,7 @@ name = "mt-desktop"
 version = "0.0.0"
 dependencies = [
  "anyhow",
+ "base64 0.23.1",
  "futures",
  "gpui",
  "gpui-kit-assets",
@@ -4930,6 +4931,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "tray-icon",
+ "uuid",
  "windows",
 ]
 

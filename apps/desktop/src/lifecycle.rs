@@ -173,6 +173,9 @@ async fn open(
     let widgets = screens
         .map(|screens| widget_page(screens, core.clone(), hud.clone()))
         .transpose()?;
+    let layouts = widgets
+        .as_ref()
+        .map(|widgets| widgets.layouts(directory.clone()));
     let current = Cell::new(preferences);
     let callbacks = {
         let saved = core.clone();
@@ -238,6 +241,21 @@ async fn open(
                         let page = cx.new(|_| widgets);
                         shell.attach_section(
                             Section::Widgets,
+                            move |catalog, _, cx| {
+                                page.update(cx, |page, cx| page.localize(catalog.language(), cx));
+                                page.clone().into_any_element()
+                            },
+                            cx,
+                        );
+                    }
+                    if let Some(layouts) = layouts {
+                        let page = cx.new(|cx| layouts.attach_window(window, cx));
+                        let leave = page.clone();
+                        shell.on_section_exit(Section::Layouts, move |window, cx| {
+                            leave.update(cx, |page, cx| page.leave(window, cx));
+                        });
+                        shell.attach_section(
+                            Section::Layouts,
                             move |catalog, _, cx| {
                                 page.update(cx, |page, cx| page.localize(catalog.language(), cx));
                                 page.clone().into_any_element()
