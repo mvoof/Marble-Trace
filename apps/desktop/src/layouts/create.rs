@@ -12,6 +12,12 @@ impl Layouts {
                     .text_color(rgb(MUTED))
                     .child(self.catalog.count("layoutList.layoutsCount", count)),
             )
+            .child(self.switch_button(cx))
+            .child(
+                self.button("layout-import", "layoutList.import", false)
+                    .aria_disabled(self.file_busy)
+                    .on_click(cx.listener(|editor, _, _, cx| editor.import_file(cx))),
+            )
             .child(
                 self.button("layout-create", "layoutList.newLayout", true)
                     .flex()

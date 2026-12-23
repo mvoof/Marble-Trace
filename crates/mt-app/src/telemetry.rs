@@ -1,4 +1,5 @@
 //! The SDK handle and the mutable projection never leave their owner thread.
+use crate::screens::{RuleContext, SwitchSituation};
 use mt_model::pit::pit_command::PitCommandRequest;
 use mt_sim_iracing::native::Native;
 use mt_source::{
@@ -61,6 +62,7 @@ pub struct Telemetry {
     thread: Option<JoinHandle<Activity>>,
     stop: SyncSender<()>,
     status: watch::Receiver<ConnectionStatus>,
+    situation: watch::Receiver<Option<SwitchSituation>>,
 }
 
 impl Telemetry {
@@ -68,19 +70,24 @@ impl Telemetry {
         let (sender, requests) = sync_channel(CAPACITY);
         let (stop, shutdown) = sync_channel(1);
         let (publish_status, status) = watch::channel(ConnectionStatus::Idle);
+        let (publish_situation, situation) = watch::channel(None);
         let thread = thread::Builder::new()
             .name("native-telemetry".into())
-            .spawn(move || run(requests, shutdown, publish_status))?;
+            .spawn(move || run(requests, shutdown, publish_status, publish_situation))?;
         Ok(Self {
             sender: Some(sender),
             thread: Some(thread),
             stop,
             status,
+            situation,
         })
     }
 
     pub fn status(&self) -> watch::Receiver<ConnectionStatus> {
         self.status.clone()
+    }
+    pub fn situation(&self) -> watch::Receiver<Option<SwitchSituation>> {
+        self.situation.clone()
     }
     fn submit<Reply>(
         &self,
@@ -153,6 +160,7 @@ fn run(
     requests: Receiver<Request>,
     shutdown: Receiver<()>,
     status: watch::Sender<ConnectionStatus>,
+    situation: watch::Sender<Option<SwitchSituation>>,
 ) -> Activity {
     let mut activity = Activity::default();
     let origin = Instant::now();
@@ -183,6 +191,7 @@ fn run(
                     SourceReadResult::Frame(frame) => {
                         last_frame = Instant::now();
                         publish_status(&status, ConnectionStatus::Connected);
+                        publish_situation(&situation, &frame, source.parsed());
                         clock.tick_session(
                             source.live(),
                             &frame,
@@ -193,11 +202,13 @@ fn run(
                     SourceReadResult::NotReady => {
                         if last_frame.elapsed() >= TELEMETRY_GAP {
                             publish_status(&status, ConnectionStatus::Waiting);
+                            situation.send_if_modified(|previous| previous.take().is_some());
                         }
                         clock.tick(source.live(), &empty);
                     }
                     SourceReadResult::Disconnected => {
                         publish_status(&status, ConnectionStatus::Idle);
+                        situation.send_if_modified(|previous| previous.take().is_some());
                         clock.tick(source.live(), &empty);
                         break;
                     }
@@ -223,6 +234,55 @@ fn run(
         }
     }
     activity
+}
+
+fn publish_situation(
+    out: &watch::Sender<Option<SwitchSituation>>,
+    frame: &SourceFrame,
+    parsed: Option<&mt_source::ParsedSession>,
+) {
+    let snapshot = parsed.map(|session| &session.snapshot);
+    let session = snapshot.and_then(|snapshot| {
+        let index = usize::try_from(
+            frame
+                .session
+                .session_num
+                .unwrap_or(snapshot.current_session_num),
+        )
+        .ok()?;
+        snapshot
+            .sessions
+            .get(index)
+            .map(|entry| &entry.session_type)
+    });
+    let car = snapshot.and_then(|snapshot| {
+        let index = frame
+            .session
+            .player_car_idx
+            .unwrap_or(snapshot.player_car_idx);
+        snapshot
+            .cars
+            .iter()
+            .find(|car| car.car_idx == index && !car.is_pace_car)
+    });
+    let context = RuleContext::from_sim(frame.car_status.is_on_track, session);
+    let car_id = car.map(|car| car.car_id);
+    let car_class = car.and_then(|car| {
+        mt_sim_iracing::car_badges::badge_for_car(car.car_id).or_else(|| {
+            (!car.car_class_short_name.is_empty()).then_some(car.car_class_short_name.as_str())
+        })
+    });
+    out.send_if_modified(|previous| {
+        if previous.as_ref().is_some_and(|previous| {
+            previous.context == context
+                && previous.car_id == car_id
+                && previous.car_class.as_deref() == car_class
+        }) {
+            return false;
+        }
+        *previous = Some(SwitchSituation::new(context, car_id, car_class));
+        true
+    });
 }
 
 fn publish_status(status: &watch::Sender<ConnectionStatus>, next: ConnectionStatus) {

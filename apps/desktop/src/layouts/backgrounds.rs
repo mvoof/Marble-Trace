@@ -1,10 +1,14 @@
 use super::*;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use image::{codecs::gif::GifDecoder, AnimationDecoder, ImageFormat, ImageReader, Limits};
+use mt_app::{
+    profile::{BACKGROUND_DIRECTORY, OWNED_BACKGROUND_PREFIX},
+    screens::background_source,
+};
 use std::{
     collections::VecDeque,
     fs::File,
-    io::{Cursor, Read as _},
+    io::{Cursor, Read as _, Write as _},
     path::{Component, Path},
     sync::Arc,
     time::Duration,
@@ -45,10 +49,48 @@ pub(super) struct Backgrounds {
 impl Backgrounds {
     pub fn new(directory: PathBuf) -> Self {
         Self {
-            directory: directory.join("backgrounds"),
+            directory: directory.join(BACKGROUND_DIRECTORY),
             entries: VecDeque::new(),
             frame: 0,
         }
+    }
+
+    pub fn directory(&self) -> &Path {
+        &self.directory
+    }
+
+    pub fn invalidate(&mut self, source: &str, window: &mut Window, cx: &mut Context<Layouts>) {
+        self.entries.retain(|(key, _, entry, _)| {
+            if key != source {
+                return true;
+            }
+            if let Entry::Ready(Some(image)) = entry {
+                cx.drop_image(image.clone(), Some(window));
+            }
+            false
+        });
+    }
+
+    pub fn retain_used(
+        &mut self,
+        screens: &Screens,
+        window: &mut Window,
+        cx: &mut Context<Layouts>,
+    ) {
+        self.entries.retain(|(source, _, entry, _)| {
+            let referenced = screens.layouts().iter().any(|layout| {
+                layout
+                    .monitors
+                    .iter()
+                    .any(|screen| background_source(layout, screen) == Some(source.as_str()))
+            });
+            if !referenced {
+                if let Entry::Ready(Some(image)) = entry {
+                    cx.drop_image(image.clone(), Some(window));
+                }
+            }
+            referenced
+        });
     }
 
     pub fn begin_frame(&mut self) {
@@ -63,11 +105,7 @@ impl Backgrounds {
         window: &mut Window,
         cx: &mut Context<Layouts>,
     ) -> Option<Arc<RenderImage>> {
-        let source = screen
-            .extra
-            .get("backgroundImage")
-            .or_else(|| layout.extra.get("backgroundImages")?.get(&screen.name))?
-            .as_str()?;
+        let source = background_source(layout, screen)?;
         if let Some((_, _, entry, used)) = self
             .entries
             .iter_mut()
@@ -150,8 +188,12 @@ fn read(directory: &Path, source: &str) -> anyhow::Result<Vec<u8>> {
         file.parent() == Some(directory.as_path()),
         "Background outside profile directory"
     );
+    read_bounded(&file)
+}
+
+fn read_bounded(path: &Path) -> anyhow::Result<Vec<u8>> {
     let mut bytes = Vec::new();
-    File::open(file)?
+    File::open(path)?
         .take(MAX_INPUT_BYTES + 1)
         .read_to_end(&mut bytes)?;
     anyhow::ensure!(
@@ -163,7 +205,18 @@ fn read(directory: &Path, source: &str) -> anyhow::Result<Vec<u8>> {
 
 fn decode(directory: &Path, source: &str, extent: u32) -> anyhow::Result<RenderImage> {
     let bytes = read(directory, source)?;
-    let format = image::guess_format(&bytes)?;
+    let (_, image) = decode_bytes(&bytes)?;
+    let image = if image.width() > extent || image.height() > extent {
+        image.thumbnail(extent, extent)
+    } else {
+        image
+    };
+    let frame = ImageFrame::from_rgba(image.into_rgba8(), Duration::ZERO)?;
+    Ok(RenderImage::from_frames([frame]))
+}
+
+fn decode_bytes(bytes: &[u8]) -> anyhow::Result<(ImageFormat, image::DynamicImage)> {
+    let format = image::guess_format(bytes)?;
     let mut limits = Limits::default();
     limits.max_image_width = Some(MAX_EDGE);
     limits.max_image_height = Some(MAX_EDGE);
@@ -171,7 +224,7 @@ fn decode(directory: &Path, source: &str, extent: u32) -> anyhow::Result<RenderI
     let image = match format {
         ImageFormat::Gif => {
             use image::ImageDecoder;
-            let mut decoder = GifDecoder::new(Cursor::new(&bytes))?;
+            let mut decoder = GifDecoder::new(Cursor::new(bytes))?;
             decoder.set_limits(limits)?;
             let frame = decoder
                 .into_frames()
@@ -181,18 +234,54 @@ fn decode(directory: &Path, source: &str, extent: u32) -> anyhow::Result<RenderI
             image::DynamicImage::ImageRgba8(frame.into_buffer())
         }
         ImageFormat::Png | ImageFormat::Jpeg | ImageFormat::WebP => {
-            let mut reader = ImageReader::with_format(Cursor::new(&bytes), format);
+            let mut reader = ImageReader::with_format(Cursor::new(bytes), format);
             reader.limits(limits);
             reader.decode()?
         }
-        ImageFormat::Avif => wic::decode(&bytes)?,
+        ImageFormat::Avif => wic::decode(bytes)?,
         _ => anyhow::bail!("Unsupported background type"),
     };
-    let image = if image.width() > extent || image.height() > extent {
-        image.thumbnail(extent, extent)
-    } else {
-        image
-    };
-    let frame = ImageFrame::from_rgba(image.into_rgba8(), Duration::ZERO)?;
-    Ok(RenderImage::from_frames([frame]))
+    Ok((format, image))
+}
+
+pub(super) fn install_background(directory: &Path, path: &Path) -> anyhow::Result<String> {
+    let bytes = read_bounded(path)?;
+    store_background(directory, &bytes)
+}
+
+pub(super) fn copy_background(directory: &Path, source: &str) -> anyhow::Result<String> {
+    let bytes = read(directory, source)?;
+    if source.starts_with("data:") {
+        decode_bytes(&bytes)?;
+        return Ok(source.to_owned());
+    }
+    store_background(directory, &bytes)
+}
+
+fn store_background(directory: &Path, bytes: &[u8]) -> anyhow::Result<String> {
+    let (format, _) = decode_bytes(bytes)?;
+    let extension = format.extensions_str()[0];
+    std::fs::create_dir_all(directory)?;
+    let name = format!(
+        "{OWNED_BACKGROUND_PREFIX}{}.{extension}",
+        uuid::Uuid::new_v4()
+    );
+    let mut temporary = tempfile::NamedTempFile::new_in(directory)?;
+    temporary.write_all(bytes)?;
+    temporary.as_file().sync_all()?;
+    temporary
+        .persist_noclobber(directory.join(&name))
+        .map_err(|error| error.error)?;
+    Ok(name)
+}
+
+#[::core::prelude::v1::test]
+fn rejected_background_is_never_installed_as_a_copy() -> anyhow::Result<()> {
+    let root = tempfile::tempdir()?;
+    let bad = root.path().join("broken.png");
+    std::fs::write(&bad, b"broken image")?;
+    let directory = root.path().join("backgrounds");
+    assert!(install_background(&directory, &bad).is_err());
+    assert!(!directory.exists());
+    Ok(())
 }

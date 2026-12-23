@@ -1,5 +1,7 @@
 //! Native settings own a separate file. Legacy files are read-only.
+mod backgrounds;
 mod migration;
+pub use backgrounds::{BACKGROUND_DIRECTORY, OWNED_BACKGROUND_PREFIX};
 pub mod schema;
 #[cfg(test)]
 mod tests;
@@ -90,18 +92,40 @@ enum Command {
     Changed,
     Flush(mpsc::Sender<io::Result<()>>),
 }
-type Pending = std::sync::Arc<std::sync::Mutex<Option<Settings>>>;
+type Pending = std::sync::Arc<std::sync::Mutex<PendingProfile>>;
+
+#[derive(Default)]
+struct PendingProfile {
+    settings: Option<Settings>,
+    unused_images: std::collections::BTreeSet<String>,
+}
 
 // Only the latest complete snapshot is retained. A failed save stays pending
 // for an explicit flush, shutdown or the next change.
 fn writer(root: PathBuf, pending: Pending, receiver: mpsc::Receiver<Command>) -> io::Result<()> {
     let mut latest = None;
+    let mut unused_images = std::collections::BTreeSet::new();
     let mut flush = || {
-        if let Some(settings) = mt_model::utils::lock_or_recover(&pending).take() {
-            latest = Some(settings);
+        {
+            let mut pending = mt_model::utils::lock_or_recover(&pending);
+            if let Some(settings) = pending.settings.take() {
+                latest = Some(settings);
+            }
+            unused_images.append(&mut pending.unused_images);
         }
         if let Some(settings) = &latest {
             save(&root, settings)?;
+            let mut retained = backgrounds::owned_names(settings);
+            let pending = mt_model::utils::lock_or_recover(&pending);
+            if let Some(newer) = &pending.settings {
+                retained.extend(backgrounds::owned_names(newer));
+            }
+            backgrounds::prune(
+                &root,
+                std::mem::take(&mut unused_images)
+                    .into_iter()
+                    .filter(|name| !retained.contains(name)),
+            );
             latest = None;
         }
         Ok(())
@@ -173,10 +197,19 @@ impl Profile {
         self.current.as_ref()
     }
     pub fn update(&mut self, settings: Settings) -> io::Result<()> {
-        if self.current.is_err() {
-            return Err(io::Error::other("Profile locked"));
+        let current = self
+            .current
+            .as_ref()
+            .map_err(|_| io::Error::other("Profile locked"))?;
+        let previous_names = backgrounds::owned_names(current);
+        let next_names = backgrounds::owned_names(&settings);
+        {
+            let mut pending = mt_model::utils::lock_or_recover(&self.pending);
+            pending
+                .unused_images
+                .extend(previous_names.difference(&next_names).cloned());
+            pending.settings = Some(settings.clone());
         }
-        *mt_model::utils::lock_or_recover(&self.pending) = Some(settings.clone());
         self.current = Ok(settings);
         self.send(Command::Changed)
     }

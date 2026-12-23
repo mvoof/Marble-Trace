@@ -13,7 +13,7 @@ use gpui::{
 };
 use mt_app::{
     profile::{Profile, Settings},
-    screens::Screens,
+    screens::{Screens, SwitchSituation},
     shell::ShellPreferences,
     telemetry::ConnectionStatus,
     Core,
@@ -39,6 +39,7 @@ enum Event {
     ResetMode,
     Show,
     SimStatus(ConnectionStatus),
+    Situation(Option<SwitchSituation>),
 }
 
 pub fn run(directory: PathBuf) -> Result<ExitCode> {
@@ -101,13 +102,22 @@ pub fn run(directory: PathBuf) -> Result<ExitCode> {
                 let (events, receiver) = mpsc::unbounded();
                 let hud_errors = events.clone();
                 let statuses = events.clone();
+                let situations = events.clone();
                 let hud_screens = screens.clone();
                 *hud_task.borrow_mut() = Some(app.spawn(async move |app| {
-                    if let Err(error) =
-                        hud::run_shell(app, hud_screens, &preferences, receive_hud, move |status| {
+                    if let Err(error) = hud::run_shell(
+                        app,
+                        hud_screens,
+                        &preferences,
+                        receive_hud,
+                        move |status| {
                             let _ = statuses.unbounded_send(Event::SimStatus(status));
-                        })
-                        .await
+                        },
+                        move |situation| {
+                            let _ = situations.unbounded_send(Event::Situation(situation));
+                        },
+                    )
+                    .await
                     {
                         eprintln!("HUD: {error:#}");
                         let _ = hud_errors.unbounded_send(Event::Error(format!("{error:#}")));
@@ -170,8 +180,12 @@ async fn open(
         standings::load_fonts(app)
     })?;
     let mut tray = Tray::new(&catalog_for(&preferences), events.clone())?;
+    let mutate = screens
+        .as_ref()
+        .map(|screens| screens_owner(screens.clone(), core.clone(), hud.clone()));
     let widgets = screens
-        .map(|screens| widget_page(screens, core.clone(), hud.clone()))
+        .zip(mutate.clone())
+        .map(|(screens, mutate)| widget_page(screens, core.clone(), mutate))
         .transpose()?;
     let layouts = widgets
         .as_ref()
@@ -220,6 +234,8 @@ async fn open(
     let minimized = preferences.start_minimized;
     let close = events.clone();
     let bounds = app.update(|cx| Bounds::centered(None, size(px(1280.), px(800.)), cx));
+    let layouts_entity = Rc::new(RefCell::new(None));
+    let layout_page = layouts_entity.clone();
     let window = app
         .open_window(
             WindowOptions {
@@ -250,6 +266,7 @@ async fn open(
                     }
                     if let Some(layouts) = layouts {
                         let page = cx.new(|cx| layouts.attach_window(window, cx));
+                        *layout_page.borrow_mut() = Some(page.downgrade());
                         let leave = page.clone();
                         shell.on_section_exit(Section::Layouts, move |window, cx| {
                             leave.update(cx, |page, cx| page.leave(window, cx));
@@ -365,6 +382,22 @@ async fn open(
                 hidden_position.set(None);
                 tray.hide();
             }
+            Event::Situation(situation) => {
+                if let Some(update) = &mutate {
+                    let result = update(Box::new(move |screens| {
+                        screens.observe_situation(situation);
+                        Ok(())
+                    }));
+                    window.update(app, |shell, _, cx| {
+                        if let Err(error) = result {
+                            shell.notify_error(error, cx);
+                        }
+                        if let Some(page) = layouts_entity.borrow().as_ref() {
+                            let _ = page.update(cx, |_, cx| cx.notify());
+                        }
+                    })?;
+                }
+            }
             Event::SimStatus(status) => {
                 let status = match status {
                     ConnectionStatus::Idle => SimStatus::Idle,
@@ -382,7 +415,7 @@ async fn open(
 fn widget_page(
     screens: hud::SharedScreens,
     core: Rc<RefCell<ProfileCore>>,
-    hud: HudSender,
+    mutate: widgets::Mutate,
 ) -> Result<widgets::Widgets> {
     let preferences = core
         .borrow_mut()
@@ -399,18 +432,6 @@ fn widget_page(
                 })
         })
         .map_err(|_| anyhow!("Application stopped"))?;
-    let mutate: widgets::Mutate = {
-        let screens = screens.clone();
-        let core = core.clone();
-        Rc::new(move |action| {
-            let mut next = screens.borrow().clone();
-            action(&mut next).map_err(|error| format!("{error:?}"))?;
-            update_profile(&core, |current| next.settings(current))?;
-            *screens.borrow_mut() = next;
-            let _ = hud.unbounded_send(hud::ShellEvent::ScreensChanged);
-            Ok(())
-        })
-    };
     let save: widgets::Save = Rc::new(move |preferences| {
         update_profile(&core, |current| {
             let mut next = current.value().clone();
@@ -430,6 +451,21 @@ fn widget_page(
         })
     });
     widgets::Widgets::new(screens, mutate, save, preferences)
+}
+
+fn screens_owner(
+    screens: hud::SharedScreens,
+    core: Rc<RefCell<ProfileCore>>,
+    hud: HudSender,
+) -> widgets::Mutate {
+    Rc::new(move |action| {
+        let mut next = screens.borrow().clone();
+        action(&mut next).map_err(|error| format!("{error:?}"))?;
+        update_profile(&core, |current| next.settings(current))?;
+        *screens.borrow_mut() = next;
+        let _ = hud.unbounded_send(hud::ShellEvent::ScreensChanged);
+        Ok(())
+    })
 }
 
 fn update_profile(

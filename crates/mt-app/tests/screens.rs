@@ -618,3 +618,233 @@ fn new_layout_starts_empty_on_primary_and_keeps_the_live_layout() {
     );
     assert!(screens.layout("spare").unwrap().monitors.is_empty());
 }
+
+#[test]
+fn layout_exchange_preserves_missing_displays_and_rejects_broken_links() {
+    let settings = fixture().unwrap();
+    let mut value = settings.value().clone();
+    let layout = &mut value["layouts"][1];
+    layout["backgroundImages"] = json!({"left":"a.png"});
+    layout["monitors"][0]["backgroundImage"] = json!("data:image/png;base64,abc");
+    layout["monitors"][1]["startPageId"] = json!("b");
+    layout["monitors"][1]["widgets"] = json!([{
+        "id":"placed","type":"fuel","enabled":true,"hotkeys":false,"pageId":"b",
+        "frame":{"x":2,"y":0,"width":120,"height":60}, "settings":{}
+    }]);
+    let mut screens = Screens::load(&Settings::checked(value).unwrap()).unwrap();
+    screens.edit("pit").unwrap();
+    let exported = screens.export_layout("race").unwrap();
+    let mut document: serde_json::Value = serde_json::from_slice(&exported).unwrap();
+    assert_eq!(document["kind"], "marble-trace-layout");
+    assert!(document["layout"].get("backgroundImages").is_none());
+    assert!(document["layout"]["monitors"][0]
+        .get("backgroundImage")
+        .is_none());
+    document["layout"]["monitors"][0]["backgroundImage"] = json!("../../bad.png");
+    screens
+        .import_layout(&serde_json::to_vec(&document).unwrap(), "imported", 30)
+        .unwrap();
+    assert_eq!(screens.active().unwrap().id, "race");
+    assert_eq!(screens.editor(), Some("pit"));
+    assert_eq!(screens.layout("imported").unwrap().name, "Race");
+    let left = screens.screen(&ScreenId::new("imported", "left")).unwrap();
+    assert!(left.extra.get("backgroundImage").is_none());
+    let pad = screens.screen(&ScreenId::new("imported", "pad")).unwrap();
+    assert_eq!(pad.slug.as_deref(), Some("dash"));
+    assert_eq!(pad.extra["background"], "#123456");
+    assert_eq!(pad.last_page_id.as_deref(), Some("b"));
+    assert_eq!(pad.widgets[0].hotkeys, Some(false));
+
+    document["layout"]["monitors"][1]["widgets"][0]["pageId"] = json!("gone");
+    assert!(screens
+        .import_layout(&serde_json::to_vec(&document).unwrap(), "bad", 31)
+        .is_err());
+    document["layout"]["monitors"][1]["widgets"][0]["pageId"] = json!("b");
+    document["layout"]["monitors"][1]["widgets"][0]["type"] = json!("unknown-widget");
+    assert!(screens
+        .import_layout(&serde_json::to_vec(&document).unwrap(), "bad", 31)
+        .is_err());
+    document["layout"]["monitors"][1]["widgets"][0]["type"] = json!("fuel");
+    document["layout"]["monitors"][1]["widgets"][0]["settings"]["opacity"] = json!("opaque");
+    assert!(screens
+        .import_layout(&serde_json::to_vec(&document).unwrap(), "bad", 31)
+        .is_err());
+    document["layout"]["monitors"][1]["widgets"][0]["settings"] = json!({});
+    document["layout"]["monitors"][1]["slug"] = json!("../bad");
+    assert!(screens
+        .import_layout(&serde_json::to_vec(&document).unwrap(), "bad", 31)
+        .is_err());
+    assert!(screens.layout("bad").is_none());
+}
+
+#[test]
+fn auto_switch_prioritizes_car_rules_and_keeps_manual_selection_until_change() {
+    let settings = fixture().unwrap();
+    let mut value = settings.value().clone();
+    value["autoSwitchRules"] = json!([
+        {"id":"any","context":null,"carClass":null,"carId":null,"layoutId":"pit"},
+        {"id":"class","context":"Race","carClass":"GT3","carId":null,"layoutId":"pit"},
+        {"id":"car","context":null,"carClass":null,"carId":33,"layoutId":"race"}
+    ]);
+    let mut screens = Screens::load(&Settings::checked(value).unwrap()).unwrap();
+    screens.edit("pit").unwrap();
+    let racing = SwitchSituation::new(Some(RuleContext::Race), Some(33), Some("GT3"));
+    assert_eq!(screens.layout_for(&racing), Some("race"));
+    screens.observe_situation(Some(racing.clone()));
+    assert_eq!(screens.active().unwrap().id, "race");
+    screens.activate("pit").unwrap();
+    screens.observe_situation(Some(racing));
+    assert_eq!(screens.active().unwrap().id, "pit");
+    screens.observe_situation(Some(SwitchSituation::new(
+        Some(RuleContext::Qualify),
+        Some(33),
+        Some("GT3"),
+    )));
+    assert_eq!(screens.active().unwrap().id, "race");
+    assert_eq!(screens.editor(), Some("pit"));
+    assert_eq!(
+        screens.add_rule(AutoRule {
+            id: "duplicate".into(),
+            context: None,
+            car_class: None,
+            car_id: Some(33),
+            layout_id: "race".into(),
+        }),
+        Err(Error::Duplicate)
+    );
+    screens.remove_rule("any").unwrap();
+    screens.remove_rule("car").unwrap();
+    screens.observe_situation(Some(SwitchSituation::new(
+        Some(RuleContext::Garage),
+        Some(33),
+        Some("GT3"),
+    )));
+    assert_eq!(screens.active().unwrap().id, "race");
+    assert!(screens.hide_in_garage());
+    screens.observe_situation(None);
+    assert!(!screens.hide_in_garage());
+}
+
+#[test]
+fn shared_background_survives_until_its_last_screen_reference_is_saved() {
+    let root = tempfile::tempdir().unwrap();
+    let directory = root.path().join("backgrounds");
+    std::fs::create_dir(&directory).unwrap();
+    let name = "gpui-c6fdd0f6-6b3f-4e31-bf90-d39f05ff4b3b.png";
+    let path = directory.join(name);
+    std::fs::write(&path, "image content").unwrap();
+    let mut profile = Profile::open(root.path()).unwrap();
+    let mut value = fixture().unwrap().value().clone();
+    value["layouts"][0]["backgroundImages"] = json!({"pad":name});
+    value["layouts"][1]["monitors"][1]["backgroundImage"] = json!(name);
+    profile.update(Settings::checked(value).unwrap()).unwrap();
+    profile.flush().unwrap();
+
+    let mut screens = Screens::load(profile.settings().unwrap()).unwrap();
+    let pit = ScreenId::new("pit", "pad");
+    assert_eq!(screens.background(&pit), Some(name));
+    screens.set_background(&pit, None).unwrap();
+    profile
+        .update(screens.settings(profile.settings().unwrap()).unwrap())
+        .unwrap();
+    profile.flush().unwrap();
+    assert!(path.exists());
+    assert_eq!(screens.background(&pit), None);
+
+    let race = ScreenId::new("race", "pad");
+    screens.remove_screen(&race).unwrap();
+    profile
+        .update(screens.settings(profile.settings().unwrap()).unwrap())
+        .unwrap();
+    profile.flush().unwrap();
+    assert!(!path.exists());
+}
+
+#[test]
+fn switch_precedence_is_independent_of_rule_order_and_missing_displays() {
+    let rules = [
+        ("any", None, None, None),
+        ("practice", Some(RuleContext::Practice), None, None),
+        ("class", None, Some("GT3"), None),
+        (
+            "class-practice",
+            Some(RuleContext::Practice),
+            Some("GT3"),
+            None,
+        ),
+        ("car", None, None, Some(33)),
+        ("car-practice", Some(RuleContext::Practice), None, Some(33)),
+    ];
+    let practice = SwitchSituation::new(Some(RuleContext::Practice), Some(33), Some("GT3"));
+    for reversed in [false, true] {
+        let settings = fixture().unwrap();
+        let mut screens = Screens::load(&settings).unwrap();
+        let ordered = if reversed {
+            rules.into_iter().rev().collect::<Vec<_>>()
+        } else {
+            rules.to_vec()
+        };
+        for (id, context, class, car_id) in ordered {
+            screens.create_layout(id, id, 42, None).unwrap();
+            screens
+                .add_rule(AutoRule {
+                    id: id.into(),
+                    context,
+                    car_class: class.map(str::to_owned),
+                    car_id,
+                    layout_id: id.into(),
+                })
+                .unwrap();
+        }
+        let missing_display = ScreenId::new("car-practice", "DISPLAY99");
+        let bounds = Geometry {
+            origin: Position { x: 0., y: 0. },
+            width: 800.,
+            height: 600.,
+        };
+        screens
+            .add_physical_screen(&missing_display, bounds)
+            .unwrap();
+        screens.edit("pit").unwrap();
+        screens.set_auto_switch_enabled(false);
+        screens.observe_situation(Some(practice.clone()));
+        assert_eq!(screens.active().unwrap().id, "race");
+        assert_eq!(screens.layout_for(&practice), Some("car-practice"));
+        screens.set_auto_switch_enabled(true);
+        assert_eq!(screens.active().unwrap().id, "car-practice");
+        assert_eq!(screens.editor(), Some("pit"));
+        assert!(screens.screen(&missing_display).is_some());
+        screens.remove_layout("car-practice").unwrap();
+        assert_eq!(screens.active().unwrap().id, "car");
+        assert!(screens
+            .auto_rules()
+            .iter()
+            .all(|rule| rule.layout_id != "car-practice"));
+        for (id, _, _, _) in rules.into_iter().rev().skip(1) {
+            assert_eq!(screens.layout_for(&practice), Some(id));
+            screens.remove_rule(id).unwrap();
+        }
+        assert_eq!(screens.layout_for(&practice), None);
+        let all_practice = AutoRule {
+            id: "redundant".into(),
+            context: Some(RuleContext::Practice),
+            car_class: None,
+            car_id: None,
+            layout_id: "pit".into(),
+        };
+        screens
+            .add_rule(AutoRule {
+                id: "fallback".into(),
+                context: None,
+                car_class: None,
+                car_id: None,
+                layout_id: "pit".into(),
+            })
+            .unwrap();
+        screens.add_rule(all_practice).unwrap();
+        assert_eq!(
+            screens.rule_redundant("redundant", &switch_catalogue()),
+            Some(vec!["fallback".into()])
+        );
+    }
+}

@@ -9,7 +9,7 @@ use anyhow::{ensure, Result};
 use futures::{channel::mpsc, FutureExt, StreamExt};
 use gpui::{prelude::*, App, AsyncApp, WindowHandle};
 use mt_app::{
-    screens::{Direction, Geometry, Position, ScreenId, Screens},
+    screens::{Direction, Geometry, Position, ScreenId, Screens, SwitchSituation},
     shell::{LanguagePreference, ShellPreferences},
     telemetry::{ConnectionStatus, Telemetry},
 };
@@ -356,7 +356,12 @@ impl Composition {
         viewport: gpui::Size<gpui::Pixels>,
     ) -> Vec<Item> {
         let offline = self.hide_offline && !self.connected && self.mode != Mode::Move && !self.demo;
-        if self.hidden || offline {
+        let garage = self.mode != Mode::Move
+            && self
+                .screens
+                .as_ref()
+                .is_some_and(|screens| screens.borrow().hide_in_garage());
+        if self.hidden || offline || garage {
             return Vec::new();
         }
 
@@ -484,6 +489,7 @@ pub async fn run_shell(
     settings: &ShellPreferences,
     events: mpsc::UnboundedReceiver<ShellEvent>,
     status_changed: impl Fn(ConnectionStatus) + 'static,
+    situation_changed: impl Fn(Option<SwitchSituation>) + 'static,
 ) -> Result<()> {
     let mut composition = Composition::with_screens(screens, false)?;
     composition.demo = false;
@@ -495,6 +501,7 @@ pub async fn run_shell(
         Some(ShellHost {
             events,
             status_changed: Box::new(status_changed),
+            situation_changed: Box::new(situation_changed),
         }),
     )
     .await
@@ -503,6 +510,7 @@ pub async fn run_shell(
 struct ShellHost {
     events: mpsc::UnboundedReceiver<ShellEvent>,
     status_changed: Box<dyn Fn(ConnectionStatus)>,
+    situation_changed: Box<dyn Fn(Option<SwitchSituation>)>,
 }
 
 async fn run_loop(
@@ -533,6 +541,10 @@ async fn drive(
         .as_ref()
         .and(telemetry.as_ref())
         .map(Telemetry::status);
+    let mut situation = shell
+        .as_ref()
+        .and(telemetry.as_ref())
+        .map(Telemetry::situation);
     if let Some((status, shell)) = status.as_mut().zip(shell.as_ref()) {
         let initial = *status.borrow_and_update();
         composition.connected = initial == ConnectionStatus::Connected;
@@ -588,6 +600,12 @@ async fn drive(
                 composition.connected = connection == ConnectionStatus::Connected;
                 if let Some(shell) = shell.as_ref() {
                     (shell.status_changed)(connection);
+                }
+                continue;
+            },
+            current = next_situation(&mut situation).fuse() => {
+                if let Some(shell) = shell.as_ref() {
+                    (shell.situation_changed)(current?);
                 }
                 continue;
             },
@@ -727,6 +745,18 @@ async fn next_status(
         None => std::future::pending().await,
     }
 }
+async fn next_situation(
+    situation: &mut Option<watch::Receiver<Option<SwitchSituation>>>,
+) -> Result<Option<SwitchSituation>> {
+    match situation {
+        Some(situation) => {
+            situation.changed().await?;
+            Ok(situation.borrow_and_update().clone())
+        }
+        None => std::future::pending().await,
+    }
+}
+
 async fn next_batch(subscription: &mut Option<Screen>) -> Option<Batch> {
     match subscription {
         Some(screen) => screen.next().await,

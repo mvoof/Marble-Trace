@@ -1,0 +1,670 @@
+{
+  "abs": {
+    "hideWhenCarHasNoAbs": { "kind": "bool" },
+    "showLevel": { "kind": "bool" }
+  },
+  "battery": {
+    "compactMode": { "kind": "bool" },
+    "showDeployMode": { "kind": "bool" },
+    "showLapDeploy": { "kind": "bool" },
+    "showPower": { "kind": "bool" }
+  },
+  "close-battle": {
+    "compactMode": { "kind": "bool" },
+    "distanceThreshold": { "kind": "number", "max": 200, "min": 5 },
+    "gapThreshold": { "kind": "number", "max": 5, "min": 0.5 },
+    "glowRange": { "kind": "number", "max": 100, "min": 0 },
+    "hideDelay": { "kind": "number", "max": 15, "min": 0 },
+    "hideInPits": { "kind": "bool" },
+    "maxRows": { "kind": "number", "max": 3, "min": 1 },
+    "mergeDistance": { "kind": "number", "max": 10, "min": 0.5 },
+    "mergeOverlapping": { "kind": "bool" },
+    "nameColumnWidth": { "kind": "number", "max": 200, "min": 60 },
+    "nameMode": { "kind": "choice", "options": ["surname", "initial", "full"] },
+    "otherClass": { "kind": "choice", "options": ["show", "dim", "hide"] },
+    "plateOpacity": { "kind": "number", "max": 1, "min": 0.3 },
+    "playerLineColor": { "kind": "color" },
+    "qualifyingVisibility": {
+      "kind": "choice",
+      "options": ["always", "auto", "never"]
+    },
+    "raceOnly": { "kind": "bool" },
+    "scaleByDistance": { "kind": "bool" },
+    "showAxis": { "kind": "bool" },
+    "showBrand": { "kind": "bool" },
+    "showClassBadge": { "kind": "bool" },
+    "showDistance": { "kind": "bool" },
+    "showLapGap": { "kind": "bool" },
+    "showPlayerLine": { "kind": "bool" },
+    "showTickLabels": { "kind": "bool" },
+    "showTicks": { "kind": "bool" },
+    "sides": { "kind": "choice", "options": ["both", "ahead", "behind"] },
+    "trigger": { "kind": "choice", "options": ["gap", "distance"] }
+  },
+  "coach": {
+    "brakeColor": { "kind": "color" },
+    "chipStyle": {
+      "kind": "choice",
+      "options": ["semantic", "neutral", "text"]
+    },
+    "gainColor": { "kind": "color" },
+    "gasColor": { "kind": "color" },
+    "lossColor": { "kind": "color" },
+    "referenceColor": { "kind": "color" },
+    "showCallRow": { "kind": "bool" },
+    "showCornerExitCalls": { "kind": "bool" },
+    "showPhaseFigures": { "kind": "bool" },
+    "showReferenceLapTime": { "kind": "bool" },
+    "showSpeed": { "kind": "bool" },
+    "showTrace": { "kind": "bool" },
+    "showTrackCondition": { "kind": "bool" },
+    "showUrgencyBar": { "kind": "bool" },
+    "traceChannel": { "kind": "choice", "options": ["speed", "brake"] },
+    "windowMeters": { "kind": "number", "max": 500, "min": 50 }
+  },
+  "crew-radio": {
+    "hideDriverLines": { "kind": "bool" },
+    "history": { "kind": "choice", "options": ["current", "recent"] },
+    "recentCount": { "kind": "number", "max": 6, "min": 2 }
+  },
+  "delta": {
+    "flashDuration": { "kind": "number", "max": 10, "min": 3 },
+    "hideWhenNoReference": { "kind": "bool" },
+    "reference": {
+      "kind": "choice",
+      "options": [
+        "personal_best",
+        "personal_optimal",
+        "session_best",
+        "session_optimal",
+        "session_last"
+      ]
+    },
+    "referenceLabelDuration": { "kind": "number", "max": 10, "min": 3 },
+    "showGauge": { "kind": "bool" },
+    "showLapFlash": { "kind": "bool" }
+  },
+  "drs": {
+    "hideWhenCarHasNoDrs": { "kind": "bool" },
+    "hideWhenUnavailable": { "kind": "bool" }
+  },
+  "engine-panel": {
+    "highlightChanges": { "kind": "bool" },
+    "showAbs": { "kind": "bool" },
+    "showAntiRollFront": { "kind": "bool" },
+    "showAntiRollRear": { "kind": "bool" },
+    "showBrakeBias": { "kind": "bool" },
+    "showBrakeBiasFine": { "kind": "bool" },
+    "showBrakeMisc": { "kind": "bool" },
+    "showDiffEntry": { "kind": "bool" },
+    "showDiffExit": { "kind": "bool" },
+    "showDiffMiddle": { "kind": "bool" },
+    "showEngineBraking": { "kind": "bool" },
+    "showEngineMap": { "kind": "bool" },
+    "showOilPress": { "kind": "bool" },
+    "showOilTemp": { "kind": "bool" },
+    "showPeakBrakeBias": { "kind": "bool" },
+    "showTc": { "kind": "bool" },
+    "showTc2": { "kind": "bool" },
+    "showVoltage": { "kind": "bool" },
+    "showWaterTemp": { "kind": "bool" }
+  },
+  "flat-flags": {
+    "alwaysShow": { "kind": "bool" },
+    "holdDuration": { "kind": "number", "max": 30, "min": 0 }
+  },
+  "fuel": {
+    "barWidth": { "kind": "number", "max": 20, "min": 5 },
+    "chartType": { "kind": "choice", "options": ["line", "bar"] },
+    "chipStyle": {
+      "kind": "choice",
+      "options": ["semantic", "neutral", "text"]
+    },
+    "showChart": { "kind": "bool" },
+    "showFuelSaving": { "kind": "bool" },
+    "showNextStopForecast": { "kind": "bool" },
+    "showStatAvg10": { "kind": "bool" },
+    "showStatLast": { "kind": "bool" },
+    "showStatMax": { "kind": "bool" },
+    "showStatMin": { "kind": "bool" }
+  },
+  "g-meter": {
+    "colorMode": {
+      "kind": "choice",
+      "options": ["mono", "simple", "advanced"]
+    },
+    "displayMode": { "kind": "choice", "options": ["trail", "fading", "peak"] },
+    "scale": { "kind": "choice", "options": [2, 3, 4, 5] },
+    "showAxes": { "kind": "bool" },
+    "showRings": { "kind": "bool" }
+  },
+  "incident-tracker": {
+    "showCleanCorners": { "kind": "bool" },
+    "showPenalties": { "kind": "bool" },
+    "showProjectedSr": { "kind": "bool" },
+    "srChipMode": { "kind": "choice", "options": ["delta", "projected"] }
+  },
+  "input-trace": {
+    "absColor": { "kind": "color" },
+    "apexSpeedColor": { "kind": "color" },
+    "blinkAtShift": { "kind": "bool" },
+    "brakeColor": { "kind": "color" },
+    "clutchColor": { "kind": "color" },
+    "colorizeGearByZone": { "kind": "bool" },
+    "cornerSpeedsPlacement": {
+      "kind": "choice",
+      "options": ["below", "above", "beside"]
+    },
+    "cornerSpeedsVertical": { "kind": "bool" },
+    "customWheelImage": { "kind": "fileName", "nullable": true },
+    "entrySpeedColor": { "kind": "color" },
+    "exitSpeedColor": { "kind": "color" },
+    "historySeconds": { "kind": "number", "max": 60, "min": 1 },
+    "lineWidth": { "kind": "number", "max": 10, "min": 1 },
+    "rpmColorHigh": { "kind": "color" },
+    "rpmColorLimit": { "kind": "color" },
+    "rpmColorShift": { "kind": "color" },
+    "showAbs": { "kind": "bool" },
+    "showBars": { "kind": "bool" },
+    "showBrake": { "kind": "bool" },
+    "showClutch": { "kind": "bool" },
+    "showCornerSpeeds": { "kind": "bool" },
+    "showInputValues": { "kind": "bool" },
+    "showSlide": { "kind": "bool" },
+    "showSpeedGear": { "kind": "bool" },
+    "showSpeedTargetColor": { "kind": "bool" },
+    "showSteering": { "kind": "bool" },
+    "showSteeringTrace": { "kind": "bool", "nullable": true },
+    "showThrottle": { "kind": "bool" },
+    "showTrace": { "kind": "bool" },
+    "slideColor": { "kind": "color" },
+    "smoothing": { "kind": "number", "max": 20, "min": 0 },
+    "speedBlockSide": { "kind": "choice", "options": ["right", "left"] },
+    "speedOnTargetColor": { "kind": "color" },
+    "speedOverTargetColor": { "kind": "color" },
+    "steeringCenterDisplay": {
+      "kind": "choice",
+      "options": ["none", "logo", "gear", "speed", "angle", "speed-gear"]
+    },
+    "steeringCenterPlate": { "kind": "bool" },
+    "steeringMarkerColor": { "kind": "color" },
+    "steeringTraceColor": { "kind": "color" },
+    "steeringWheelStyle": {
+      "kind": "choice",
+      "options": [
+        "default",
+        "gt-round",
+        "flat-bottom",
+        "bagel",
+        "formula-open",
+        "formula-compact",
+        "formula-conspit",
+        "formula-conspit-pro",
+        "formula-gt-hybrid",
+        "custom"
+      ]
+    },
+    "steeringZoom": { "kind": "number", "max": 4, "min": 1 },
+    "throttleColor": { "kind": "color" }
+  },
+  "invisible-dash": {
+    "apexSpeedColor": { "kind": "color" },
+    "backdropColor": { "kind": "color" },
+    "backdropScope": { "kind": "choice", "options": ["clusters", "full"] },
+    "blinkAtShift": { "kind": "bool" },
+    "bloomIntensity": { "kind": "number", "max": 100, "min": 0 },
+    "classPositionInMulticlass": { "kind": "bool" },
+    "colorizeGearByZone": { "kind": "bool" },
+    "colorizeRpmByZone": { "kind": "bool" },
+    "curvature": { "kind": "number", "max": 100, "min": 0 },
+    "depth": { "kind": "number", "max": 100, "min": 0 },
+    "entrySpeedColor": { "kind": "color" },
+    "exitSpeedColor": { "kind": "color" },
+    "projectionTint": { "kind": "color" },
+    "renderMode": { "kind": "choice", "options": ["projection", "contour"] },
+    "rpmColorHigh": { "kind": "color" },
+    "rpmColorLimit": { "kind": "color" },
+    "rpmColorLow": { "kind": "color" },
+    "rpmColorMid": { "kind": "color" },
+    "rpmColorShift": { "kind": "color" },
+    "rpmFormat": { "kind": "choice", "options": ["absolute", "percent"] },
+    "showCornerSpeeds": { "kind": "bool" },
+    "showGear": { "kind": "bool" },
+    "showLap": { "kind": "bool" },
+    "showPosition": { "kind": "bool" },
+    "showRpm": { "kind": "bool" },
+    "showShiftBar": { "kind": "bool" },
+    "showSpeed": { "kind": "bool" },
+    "showSpeedTargetColor": { "kind": "bool" },
+    "speedOnTargetColor": { "kind": "color" },
+    "speedOverTargetColor": { "kind": "color" },
+    "textColor": { "kind": "color" },
+    "useLivePositions": { "kind": "bool" }
+  },
+  "lap-log": {
+    "averageFooter": {
+      "kind": "choice",
+      "options": ["always", "withTime", "never"]
+    },
+    "bestLapChip": {
+      "kind": "choice",
+      "options": ["always", "withTime", "never"]
+    },
+    "chipStyle": {
+      "kind": "choice",
+      "options": ["semantic", "neutral", "text"]
+    },
+    "paceLossBars": { "kind": "bool" },
+    "rowPadding": { "kind": "choice", "options": ["narrow", "medium", "wide"] },
+    "showDelta": { "kind": "bool" }
+  },
+  "led-flags": {
+    "alwaysShow": { "kind": "bool" },
+    "animate": { "kind": "bool" },
+    "forceSingleLed": { "kind": "bool" },
+    "holdDuration": { "kind": "number", "max": 30, "min": 0 },
+    "modeWidths": { "kind": "numRecord" },
+    "split": { "kind": "bool" }
+  },
+  "pit-line": {
+    "alwaysVisible": { "kind": "bool" },
+    "revealOnApproachM": { "kind": "number", "max": 1000, "min": 0 },
+    "showAccelerationPreview": { "kind": "bool" },
+    "showLimitPlate": { "kind": "bool" },
+    "showLimiterPlate": { "kind": "bool" },
+    "showPitApproach": { "kind": "bool" },
+    "showPitBrakeCue": { "kind": "bool" },
+    "showPitSpeed": { "kind": "bool" },
+    "showUnits": { "kind": "bool" }
+  },
+  "pit-service": {
+    "alwaysVisible": { "kind": "bool" },
+    "classPositionInMulticlass": { "kind": "bool" },
+    "commandRevealSeconds": { "kind": "number", "max": 15, "min": 0 },
+    "revealOnApproachM": { "kind": "number", "max": 1000, "min": 0 },
+    "showFooter": { "kind": "bool" },
+    "showFuel": { "kind": "bool" },
+    "showProjectedPosition": { "kind": "bool" },
+    "showRepairs": { "kind": "bool" },
+    "showTires": { "kind": "bool" },
+    "useLivePositions": { "kind": "bool" }
+  },
+  "proximity-radar": {
+    "backgroundTexture": {
+      "kind": "choice",
+      "options": ["none", "polar-dots", "polar-mesh", "hatch", "scanlines"]
+    },
+    "beamOpacity": { "kind": "number", "max": 1, "min": 0.1 },
+    "carOpacity": { "kind": "number", "max": 1, "min": 0.1 },
+    "hideDelay": { "kind": "number", "max": 30, "min": 0 },
+    "monochromeCars": { "kind": "bool" },
+    "qualifyingVisibility": {
+      "kind": "choice",
+      "options": ["always", "auto", "never"]
+    },
+    "scopeRange": { "kind": "number", "max": 30, "min": 5 },
+    "showAxes": { "kind": "bool" },
+    "showAxisTicks": { "kind": "bool" },
+    "showBeam": { "kind": "bool" },
+    "showBeamEdge": { "kind": "bool" },
+    "showCarNumber": { "kind": "bool" },
+    "showDistance": { "kind": "bool" },
+    "showEdgeMarkers": { "kind": "bool" },
+    "showOpponentCars": { "kind": "bool" },
+    "showRangeRings": { "kind": "bool" }
+  },
+  "race-dash": {
+    "apexSpeedColor": { "kind": "color" },
+    "blinkAtShift": { "kind": "bool" },
+    "boxCueDistM": { "kind": "number", "max": 1000, "min": 0 },
+    "classPositionInMulticlass": { "kind": "bool" },
+    "colorizeByRpmZone": { "kind": "bool" },
+    "colorizePosition": { "kind": "bool" },
+    "entrySpeedColor": { "kind": "color" },
+    "exitSpeedColor": { "kind": "color" },
+    "nearLimitDelta": { "kind": "number", "max": 30, "min": 1 },
+    "pitSpeedLimitOverride": {
+      "kind": "number",
+      "max": 200,
+      "min": 0,
+      "nullable": true
+    },
+    "positionColorP1": { "kind": "color" },
+    "positionColorRest": { "kind": "color" },
+    "positionColorTop10": { "kind": "color" },
+    "positionColorTop3": { "kind": "color" },
+    "positionColorTop5": { "kind": "color" },
+    "rpmColorHigh": { "kind": "color" },
+    "rpmColorLimit": { "kind": "color" },
+    "rpmColorLow": { "kind": "color" },
+    "rpmColorMid": { "kind": "color" },
+    "rpmColorShift": { "kind": "color" },
+    "rpmIndicatorMode": {
+      "kind": "choice",
+      "options": ["fill", "comb", "glow", "off"]
+    },
+    "showCornerSpeeds": { "kind": "bool" },
+    "showPitAssist": { "kind": "bool" },
+    "showSpeedTargetColor": { "kind": "bool" },
+    "showSteeringMarker": { "kind": "bool" },
+    "speedOnTargetColor": { "kind": "color" },
+    "speedOverTargetColor": { "kind": "color" },
+    "steeringTrailColor": { "kind": "color" },
+    "useLivePositions": { "kind": "bool" }
+  },
+  "radar-bar": {
+    "qualifyingVisibility": {
+      "kind": "choice",
+      "options": ["always", "auto", "never"]
+    },
+    "showDistance": { "kind": "bool" }
+  },
+  "radio": {
+    "idleShowsChannel": { "kind": "bool" },
+    "nameFormat": { "kind": "choice", "options": ["full", "short"] },
+    "showChannel": { "kind": "bool" },
+    "showOnRetune": { "kind": "bool" }
+  },
+  "relative": {
+    "abbreviateIRating": { "kind": "bool" },
+    "abbreviateNames": { "kind": "bool" },
+    "abbreviateSof": { "kind": "bool" },
+    "columnOrder": {
+      "kind": "order",
+      "options": [
+        "pos",
+        "carNumber",
+        "countryFlag",
+        "name",
+        "sr",
+        "ir",
+        "gap",
+        "speed",
+        "distance",
+        "tire"
+      ]
+    },
+    "footerChipLabelMode": { "kind": "choice", "options": ["text", "icon"] },
+    "footerChipStyle": {
+      "kind": "choice",
+      "options": ["semantic", "neutral", "text"]
+    },
+    "headerChipLabelMode": { "kind": "choice", "options": ["text", "icon"] },
+    "headerChipStyle": {
+      "kind": "choice",
+      "options": ["semantic", "neutral", "text"]
+    },
+    "lapCounter": { "kind": "choice", "options": ["session", "player"] },
+    "lapStatusColors": {
+      "kind": "choice",
+      "options": ["raceOnly", "allSessions", "off"]
+    },
+    "licBadgeStyle": { "kind": "choice", "options": ["badge", "dark"] },
+    "nameColumnWidth": { "kind": "number", "max": 300, "min": 80 },
+    "paceCarShowInPits": { "kind": "bool" },
+    "playerAccentColor": { "kind": "color" },
+    "playerRowColor": { "kind": "color" },
+    "qualifyingVisibility": {
+      "kind": "choice",
+      "options": ["always", "auto", "never"]
+    },
+    "rowPadding": { "kind": "choice", "options": ["narrow", "medium", "wide"] },
+    "showAirTemp": { "kind": "bool" },
+    "showCarNumber": { "kind": "bool" },
+    "showCountryFlag": { "kind": "bool" },
+    "showDistance": { "kind": "bool" },
+    "showDriverFlags": { "kind": "bool" },
+    "showDriverName": { "kind": "bool" },
+    "showGap": { "kind": "bool" },
+    "showIRating": { "kind": "bool" },
+    "showIRatingChip": { "kind": "bool" },
+    "showIncidentsBadge": { "kind": "bool" },
+    "showLapProgress": { "kind": "bool" },
+    "showLicBadge": { "kind": "bool" },
+    "showLicenseLetter": { "kind": "bool" },
+    "showPenalties": { "kind": "bool" },
+    "showPitIndicator": { "kind": "bool" },
+    "showPitStops": { "kind": "bool" },
+    "showPosition": { "kind": "bool" },
+    "showRadioMark": { "kind": "bool" },
+    "showSOF": { "kind": "bool" },
+    "showSafetyRatingValue": { "kind": "bool" },
+    "showSessionTime": { "kind": "bool" },
+    "showSessionType": { "kind": "bool" },
+    "showSpeed": { "kind": "bool" },
+    "showSpeedUnits": { "kind": "bool" },
+    "showTire": { "kind": "bool" },
+    "showTotalDrivers": { "kind": "bool" },
+    "showTrackTemp": { "kind": "bool" },
+    "showTrackWetness": { "kind": "bool" },
+    "useLivePositions": { "kind": "bool" }
+  },
+  "relative-map": {
+    "blinkIncidentZones": { "kind": "bool" },
+    "classShapes": { "kind": "bool" },
+    "flagZoneStyle": { "kind": "choice", "options": ["filled", "outline"] },
+    "orientation": { "kind": "choice", "options": ["horizontal", "vertical"] },
+    "paceCarColor": { "kind": "color" },
+    "paceCarRadiusPx": { "kind": "number", "max": 30, "min": 1 },
+    "paceCarShowInPits": { "kind": "bool" },
+    "paceCarUseClassColor": { "kind": "bool" },
+    "playerDotColor": { "kind": "color" },
+    "showIncidentZones": { "kind": "bool" },
+    "targetDotRadiusPx": { "kind": "number", "max": 30, "min": 1 }
+  },
+  "rpm-lights": {
+    "ledShape": {
+      "kind": "choice",
+      "options": ["square", "circle", "parallelogram"]
+    },
+    "rpmColorHigh": { "kind": "color" },
+    "rpmColorLimit": { "kind": "color" },
+    "rpmColorLow": { "kind": "color" },
+    "rpmColorMid": { "kind": "color" },
+    "rpmColorShift": { "kind": "color" },
+    "rpmColorTheme": {
+      "kind": "choice",
+      "options": ["custom", "gradient", "classic"]
+    }
+  },
+  "safe-rejoin": {
+    "minimumGapS": { "kind": "number", "max": 5, "min": 1 },
+    "showTimer": { "kind": "bool" }
+  },
+  "sector-matrix": {
+    "bestLapChip": {
+      "kind": "choice",
+      "options": ["always", "withTime", "never"]
+    },
+    "chipStyle": {
+      "kind": "choice",
+      "options": ["semantic", "neutral", "text"]
+    },
+    "lastLapChip": {
+      "kind": "choice",
+      "options": ["always", "withTime", "never"]
+    },
+    "predictedLap": {
+      "kind": "choice",
+      "options": ["always", "withTime", "never"]
+    },
+    "showProgress": { "kind": "bool" },
+    "showSectors": { "kind": "bool" }
+  },
+  "standings": {
+    "abbreviateIRating": { "kind": "bool" },
+    "abbreviateNames": { "kind": "bool" },
+    "abbreviateSof": { "kind": "bool" },
+    "columnOrder": {
+      "kind": "order",
+      "options": [
+        "pos",
+        "carNumber",
+        "posChange",
+        "countryFlag",
+        "name",
+        "sr",
+        "ir",
+        "irChange",
+        "laps",
+        "gap",
+        "interval",
+        "lastLap",
+        "lapDelta",
+        "bestLap",
+        "brand",
+        "tire"
+      ]
+    },
+    "dimSecondaryColumns": { "kind": "bool" },
+    "driversAhead": { "kind": "number", "max": 5, "min": 0 },
+    "driversBehind": { "kind": "number", "max": 5, "min": 0 },
+    "footerChipLabelMode": { "kind": "choice", "options": ["text", "icon"] },
+    "footerChipStyle": {
+      "kind": "choice",
+      "options": ["semantic", "neutral", "text"]
+    },
+    "groupedRowsPerClass": { "kind": "number", "max": 30, "min": 0 },
+    "headerChipLabelMode": { "kind": "choice", "options": ["text", "icon"] },
+    "headerChipStyle": {
+      "kind": "choice",
+      "options": ["semantic", "neutral", "text"]
+    },
+    "hideDriversWithoutLap": { "kind": "bool" },
+    "hideRetiredDrivers": { "kind": "bool" },
+    "irDeltaMode": { "kind": "choice", "options": ["driver", "player"] },
+    "lapCounter": { "kind": "choice", "options": ["session", "player"] },
+    "licBadgeStyle": { "kind": "choice", "options": ["badge", "dark"] },
+    "nameColumnWidth": { "kind": "number", "max": 320, "min": 80 },
+    "playerAccentColor": { "kind": "color" },
+    "playerRowColor": { "kind": "color" },
+    "rowPadding": { "kind": "choice", "options": ["narrow", "medium", "wide"] },
+    "scrollResetSeconds": { "kind": "number", "max": 30, "min": 0 },
+    "showAirTemp": { "kind": "bool" },
+    "showBestLap": { "kind": "bool" },
+    "showBrand": { "kind": "bool" },
+    "showCarNumber": { "kind": "bool" },
+    "showColumnHeaders": { "kind": "bool" },
+    "showCountryFlag": { "kind": "bool" },
+    "showDriverFlags": { "kind": "bool" },
+    "showDriverName": { "kind": "bool" },
+    "showGap": { "kind": "bool" },
+    "showIRating": { "kind": "bool" },
+    "showIRatingChip": { "kind": "bool" },
+    "showIncidentsBadge": { "kind": "bool" },
+    "showInterval": { "kind": "bool" },
+    "showIrChange": { "kind": "bool" },
+    "showLapDelta": { "kind": "bool" },
+    "showLapProgress": { "kind": "bool" },
+    "showLapsCompleted": { "kind": "bool" },
+    "showLastLap": { "kind": "bool" },
+    "showLicBadge": { "kind": "bool" },
+    "showLicenseLetter": { "kind": "bool" },
+    "showLivePosChange": { "kind": "bool" },
+    "showPenalties": { "kind": "bool" },
+    "showPitIndicator": { "kind": "bool" },
+    "showPitStopTime": { "kind": "bool" },
+    "showPitStops": { "kind": "bool" },
+    "showPosChange": { "kind": "bool" },
+    "showPosition": { "kind": "bool" },
+    "showRadioMark": { "kind": "bool" },
+    "showSOF": { "kind": "bool" },
+    "showSafetyRatingValue": { "kind": "bool" },
+    "showSessionTime": { "kind": "bool" },
+    "showSessionType": { "kind": "bool" },
+    "showTeamName": { "kind": "bool" },
+    "showTire": { "kind": "bool" },
+    "showTotalDrivers": { "kind": "bool" },
+    "showTrackName": { "kind": "bool" },
+    "showTrackTemp": { "kind": "bool" },
+    "showTrackWetness": { "kind": "bool" },
+    "useLivePositions": { "kind": "bool" },
+    "viewMode": { "kind": "choice", "options": ["all", "grouped", "cycling"] }
+  },
+  "stream-chat": {
+    "badgeImages": { "kind": "bool" },
+    "compactRows": { "kind": "bool" },
+    "maxMessages": { "kind": "number", "max": 200, "min": 3 },
+    "messageLifetimeSeconds": { "kind": "number", "max": 600, "min": 0 },
+    "showActivity": { "kind": "bool" },
+    "showBadges": { "kind": "bool" },
+    "showBanner": { "kind": "bool" },
+    "showEvents": { "kind": "bool" },
+    "showFollows": { "kind": "bool" },
+    "showFooter": { "kind": "bool" },
+    "showPlaceholder": { "kind": "bool" },
+    "showPlatformGlyph": { "kind": "bool" }
+  },
+  "timer": {
+    "classPositionInMulticlass": { "kind": "bool" },
+    "lapCounter": { "kind": "choice", "options": ["session", "player"] },
+    "showLaps": { "kind": "bool" },
+    "showPcDate": { "kind": "bool" },
+    "showPosition": { "kind": "bool" },
+    "showSessionType": { "kind": "bool" },
+    "showSimDate": { "kind": "bool" },
+    "showSimTime": { "kind": "bool" },
+    "showWallClock": { "kind": "bool" },
+    "useLivePositions": { "kind": "bool" }
+  },
+  "track-map": {
+    "blinkIncidentZones": { "kind": "bool" },
+    "classShapes": { "kind": "bool" },
+    "flagZoneStyle": { "kind": "choice", "options": ["filled", "outline"] },
+    "leaderLabelMode": {
+      "kind": "choice",
+      "options": ["all", "own-class", "none"]
+    },
+    "paceCarColor": { "kind": "color" },
+    "paceCarRadiusPx": { "kind": "number", "max": 30, "min": 1 },
+    "paceCarShowInPits": { "kind": "bool" },
+    "paceCarUseClassColor": { "kind": "bool" },
+    "playerDotColor": { "kind": "color" },
+    "qualifyingVisibility": {
+      "kind": "choice",
+      "options": ["always", "auto", "never"]
+    },
+    "rotationMode": { "kind": "choice", "options": ["fixed", "heading-up"] },
+    "sectorStrokePx": { "kind": "number", "max": 20, "min": 1 },
+    "showIncidentZones": { "kind": "bool" },
+    "showPlayerLabel": { "kind": "bool" },
+    "showSectors": { "kind": "bool" },
+    "showSectorsOnMap": { "kind": "bool" },
+    "showStartFinish": { "kind": "bool" },
+    "targetDotRadiusPx": { "kind": "number", "max": 30, "min": 1 },
+    "trackBorderPx": { "kind": "number", "max": 20, "min": 0 },
+    "trackStrokePx": { "kind": "number", "max": 30, "min": 1 },
+    "useLivePositions": { "kind": "bool" },
+    "zoomCircleBackground": { "kind": "bool" },
+    "zoomCircleColor": { "kind": "color" },
+    "zoomCircleOpacity": { "kind": "number", "max": 1, "min": 0.1 },
+    "zoomEnabled": { "kind": "bool" },
+    "zoomLevel": { "kind": "number", "max": 10, "min": 1.5 },
+    "zoomRotate": { "kind": "bool" }
+  },
+  "weather": {
+    "horizontal": { "kind": "bool" },
+    "showAirTemp": { "kind": "bool" },
+    "showCompass": { "kind": "bool" },
+    "showCompassRing": { "kind": "bool" },
+    "showConditions": { "kind": "bool" },
+    "showForecast": { "kind": "bool" },
+    "showHumidity": { "kind": "bool" },
+    "showTrackTemp": { "kind": "bool" },
+    "showTrackUsage": { "kind": "bool" },
+    "showTrackWetness": { "kind": "bool" },
+    "showWind": { "kind": "bool" },
+    "showWindBearing": { "kind": "bool" }
+  },
+  "wheel-to-wheel": {
+    "gapThreshold": { "kind": "number", "max": 3, "min": 0.25 },
+    "hideDelay": { "kind": "number", "max": 15, "min": 0 },
+    "includeLapped": { "kind": "bool" },
+    "layout": { "kind": "choice", "options": ["columns", "rows"] },
+    "qualifyingVisibility": {
+      "kind": "choice",
+      "options": ["always", "auto", "never"]
+    },
+    "raceOnly": { "kind": "bool" }
+  }
+}

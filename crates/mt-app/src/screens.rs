@@ -70,6 +70,9 @@ pub struct Screens {
     template_layers: HashMap<String, f64>,
     resolvers: HashMap<String, ResolveSettings>,
     data: ProfileData,
+    situation: Option<SwitchSituation>,
+    hide_in_garage: bool,
+    switch_changed: bool,
     editor: Option<String>,
     target: Option<String>,
     presses: Vec<Press>,
@@ -169,6 +172,9 @@ impl Screens {
             template_layers: HashMap::new(),
             resolvers: HashMap::new(),
             editor: None,
+            situation: None,
+            hide_in_garage: false,
+            switch_changed: false,
             data,
             target: None,
             presses: Vec::new(),
@@ -179,6 +185,10 @@ impl Screens {
         let mut value = current.value().clone();
         value["layouts"] = serde_json::to_value(&self.data.layouts)?;
         value["activeLayoutId"] = serde_json::to_value(&self.data.active_layout_id)?;
+        if self.switch_changed {
+            value["app"]["autoSwitchLayouts"] = self.auto_switch_enabled().into();
+            value["autoSwitchRules"] = serde_json::to_value(&self.data.auto_switch_rules)?;
+        }
         if self.grid_changed {
             for key in ["editorShowGrid", "editorSnapToGrid", "editorGridSize"] {
                 if let Some(setting) = self.data.app.get(key) {
@@ -383,3 +393,12 @@ pub use editor::{
     Anchor, Edge, EditorGrid, Geometry, GeometryGesture, GestureSource, Handle, InstanceId,
     Position, Resize, ResizeRule, ScreenMove, Viewport, GRID_STEPS,
 };
+
+mod layout_exchange;
+pub use layout_exchange::{IncomingLayout, LayoutFileError, MAX_LAYOUT_BYTES};
+
+mod auto_switch;
+pub use auto_switch::{switch_catalogue, AutoRule, RuleContext, SwitchCar, SwitchSituation};
+
+mod backgrounds;
+pub use backgrounds::background_source;
