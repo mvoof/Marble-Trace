@@ -1,0 +1,53 @@
+<!doctype html>
+<meta name="viewport" content="width=1200">
+<link rel="icon" href="./favicon.ico">
+<title>Marble Trace GPUI proof</title>
+<style>
+  body { margin: 0; overflow: hidden }
+  canvas { height: min(100vh, 49vw) !important }
+  .checker { background: repeating-conic-gradient(#888 0 25%, #eee 0 50%) 0 / 80px 80px }
+</style>
+<body>
+<script type="module">
+  import init, { launch } from "./mt_web_proof.js";
+
+  const options = new URLSearchParams(location.search);
+  document.body.classList.toggle("checker", options.has("checker"));
+  const wait = () => new Promise(resolve => setTimeout(resolve, 1500));
+  const readFrame = async () => {
+    for (;;) {
+      try {
+        const response = await fetch("./frame.json", { cache: "no-store", signal: AbortSignal.timeout(5000) });
+        if (response.ok) return await response.text();
+      } catch (error) {
+        console.warn("Waiting for PC frame", error);
+      }
+      await wait();
+    }
+  };
+
+  let recovering = false;
+  document.addEventListener("webglcontextlost", async event => {
+    event.preventDefault();
+    if (recovering) return;
+    recovering = true;
+    await readFrame();
+    location.reload();
+  }, true);
+
+  const [wasm, frame] = await Promise.all([init(), readFrame()]);
+  launch(options.has("auto"), options.has("control"), frame);
+  const poll = async () => {
+    while (!recovering) {
+      await wait();
+      if (await readFrame() !== frame) {
+        location.reload();
+        return;
+      }
+    }
+  };
+  poll();
+  if (options.has("debug")) {
+    console.info("Initial WASM linear memory (bytes)", wasm.memory.buffer.byteLength);
+  }
+</script>

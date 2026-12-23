@@ -7,6 +7,7 @@
 use std::collections::HashMap;
 
 use serde::Deserialize;
+use serde_yaml_ng::Value;
 
 use super::car_classes::{apply_class_badges, normalize_class_color};
 use super::radio::{parse_radio_info, RawRadioInfo};
@@ -110,6 +111,16 @@ pub fn session_tree(yaml: &str) -> serde_yaml_ng::Value {
 /// Parse the raw iRacing session YAML into the project model.
 /// Returns `None` only if the YAML does not parse at all.
 pub fn parse_session(yaml: &str) -> Option<ParsedSession> {
+    parse_with_ids(yaml).map(|(parsed, _)| parsed)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) struct Identity {
+    pub driver: Option<u64>,
+    pub team: Option<u64>,
+}
+
+pub(crate) fn parse_with_ids(yaml: &str) -> Option<(ParsedSession, HashMap<i32, Identity>)> {
     let yaml = sanitize_session_yaml(yaml);
 
     let raw: RawSession = match serde_yaml_ng::from_str(&yaml) {
@@ -125,6 +136,21 @@ pub fn parse_session(yaml: &str) -> Option<ParsedSession> {
     let session_info = raw.session_info.unwrap_or_default();
     let driver_info = raw.driver_info.unwrap_or_default();
 
+    let identities = driver_info
+        .drivers
+        .iter()
+        .flatten()
+        .filter_map(|car| {
+            let positive = |value: &Value| value.as_u64().filter(|number| *number > 0);
+            Some((
+                car.car_idx?,
+                Identity {
+                    driver: positive(&car.user_id),
+                    team: positive(&car.team_id),
+                },
+            ))
+        })
+        .collect();
     let weather_forecast = parse_weather_forecast(&weekend.extra);
     let weekend_options = weekend.weekend_options;
 
@@ -328,10 +354,13 @@ pub fn parse_session(yaml: &str) -> Option<ParsedSession> {
         player_radio: radio.player_radio,
     };
 
-    Some(ParsedSession {
-        snapshot,
-        weather_forecast,
-    })
+    Some((
+        ParsedSession {
+            snapshot,
+            weather_forecast,
+        },
+        identities,
+    ))
 }
 
 // ---------------------------------------------------------------------------
@@ -474,6 +503,10 @@ struct RawDriverInfo {
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "PascalCase")]
 struct RawDriver {
+    #[serde(default, rename = "UserID")]
+    user_id: Value,
+    #[serde(default, rename = "TeamID")]
+    team_id: Value,
     car_idx: Option<i32>,
     user_name: Option<String>,
     team_name: Option<String>,

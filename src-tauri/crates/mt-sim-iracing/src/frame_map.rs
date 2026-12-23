@@ -196,6 +196,10 @@ const CAR_STATUS_OPTIONAL_VARS: &[(&str, ClearCarStatusField)] = &[
 const RADIO_TRANSMIT_CAR_IDX_VAR: &str = "RadioTransmitCarIdx";
 
 impl DeclaredVars {
+    pub(crate) fn contains(&self, name: &str) -> bool {
+        self.0.contains(name)
+    }
+
     pub fn new(names: impl IntoIterator<Item = String>) -> Self {
         Self(names.into_iter().collect())
     }
@@ -471,7 +475,7 @@ fn pace_formation_from_iracing(raw: i32) -> PaceFormation {
 /// place that knows what those numbers mean.
 ///
 /// @see https://sajax.github.io/irsdkdocs/telemetry/carleftright/
-fn spotter_from_iracing(raw: i32) -> SpotterState {
+pub(crate) fn spotter_from_iracing(raw: i32) -> SpotterState {
     match raw {
         0 => SpotterState::Off,
         1 => SpotterState::Clear,

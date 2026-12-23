@@ -46,7 +46,7 @@ runs:
       if: ${{ inputs.cache-rust == 'true' && inputs.install-rust == 'true' }}
       uses: swatinem/rust-cache@v2
       with:
-        workspaces: src-tauri -> target
+        workspaces: . -> src-tauri/target
 
     - name: Install Dependencies (Ubuntu only)
       if: inputs.platform == 'ubuntu-latest' && inputs.install-system-deps == 'true'

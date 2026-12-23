@@ -44,28 +44,14 @@ pub(super) fn run_processors(
     } = run;
     let track_length = state.track_length_m.unwrap_or(0.0);
 
-    let compute_ctx = ComputeContext {
-        car_dynamics: &frame.car_dynamics,
-        car_inputs: &frame.car_inputs,
-        car_idx: &frame.car_idx,
-        pacing: &frame.pacing,
-        lap_timing: &frame.lap_timing,
-        car_status: &frame.car_status,
-        pit_service: &frame.pit_service,
-        chassis: &frame.chassis,
-        environment: &frame.environment,
+    let compute_ctx = compute_context(
+        frame,
         session,
-        track_length_m: track_length,
-        car_length_m: state.config.car_length_m,
-        start_positions: &state.start_positions,
-        fuel_settings: state.config.fuel,
-        lap_delta_active: (active_mask & EVENT_LAP_DELTA) != 0,
-        session_num: frame.session.session_num,
-        session_time: frame.session.session_time,
-        session_time_remain: frame.session.session_time_remain,
-        session_state: frame.session.session_state,
-        session_flags: frame.session.session_flags,
-    };
+        track_length,
+        &state.start_positions,
+        state.config,
+        (active_mask & EVENT_LAP_DELTA) != 0,
+    );
 
     // The overlay clock's computed frames (lap delta, gated inside the processor).
     for output in state
@@ -140,5 +126,37 @@ pub(super) fn run_processors(
                 other => scatter_output(bundle, other),
             }
         }
+    }
+}
+
+pub(crate) fn compute_context<'frame>(
+    frame: &'frame SourceFrame,
+    session: &'frame SessionSnapshot,
+    track_length: f32,
+    start_positions: &'frame crate::loop_state::StartPositions,
+    config: crate::control::TelemetryConfig,
+    lap_delta_active: bool,
+) -> ComputeContext<'frame> {
+    ComputeContext {
+        car_dynamics: &frame.car_dynamics,
+        car_inputs: &frame.car_inputs,
+        car_idx: &frame.car_idx,
+        pacing: &frame.pacing,
+        lap_timing: &frame.lap_timing,
+        car_status: &frame.car_status,
+        pit_service: &frame.pit_service,
+        chassis: &frame.chassis,
+        environment: &frame.environment,
+        session,
+        track_length_m: track_length,
+        car_length_m: config.car_length_m,
+        start_positions,
+        fuel_settings: config.fuel,
+        lap_delta_active,
+        session_num: frame.session.session_num,
+        session_time: frame.session.session_time,
+        session_time_remain: frame.session.session_time_remain,
+        session_state: frame.session.session_state,
+        session_flags: frame.session.session_flags,
     }
 }

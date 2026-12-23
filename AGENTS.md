@@ -33,6 +33,18 @@ Environment variables: `CONTRIBUTING.md` → Environment variables.
 
 ## Workflow
 
+- **Tauri → GPUI migration.** Apply these steps to every ticket and pass them
+  to the next session. Read the original React components, SCSS, tokens, assets
+  and interaction states before implementing UI. Trace behavior through MobX
+  stores, services, Rust commands and tests. Port domain rules and data operations
+  to Rust modules testable without GPUI. Keep rendering, local interaction state
+  and command dispatch in the UI.
+  Preserve Tauri behavior and design from the first implementation. Only small
+  visual changes that improve the design are acceptable, subject to explicit
+  owner decisions. Before accepting UI, compare the real Tauri and GPUI windows
+  at the same size, DPI, language and data in each affected state. Fix discrepancies
+  in the same ticket. Record the comparison and justify any retained differences
+  in the Answer. If parity is infeasible, stop and consult the owner (Q358–359).
 - **Use the relevant engineering skill** from
   [mattpocock/skills](https://github.com/mattpocock/skills) for agent work.
   Follow the repository guidance in
@@ -80,6 +92,15 @@ compiler, test, or review). Read the file for the area before editing it.
 | why something is built this way                                              | `docs/architecture.md`, `docs/adr/`                                  |
 
 ## Rules that apply everywhere
+
+- **Reuse first.** Check existing project code and maintained libraries for
+  compatibility with the target platforms and pinned dependencies. Prefer a
+  compatible solution. Write a small implementation only when no suitable
+  option exists or the lightest compatible option adds disproportionate build,
+  download, or runtime cost. Explain the trade-off with concrete evidence.
+  For security-sensitive code (cryptography, authentication, secret storage),
+  always use vetted libraries or platform APIs. If none fit, stop and discuss
+  the constraint with the owner.
 
 - **Layers, one way.** Backend: a Cargo workspace, one crate per layer or
   domain under `src-tauri/crates/`; kerb lives in `mt-sim-*` alone, tauri in

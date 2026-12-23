@@ -1,0 +1,25 @@
+[package]
+name = "mt-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time"] }
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+tempfile = "3"
+serde = { workspace = true, features = ["derive"] }
+mt-model.workspace = true
+mt-hotkeys.workspace = true
+mt-input.workspace = true
+mt-source.workspace = true
+mt-telemetry.workspace = true
+mt-sim-iracing.workspace = true
+
+[dev-dependencies]
+mt-computations.workspace = true
+mt-source = { workspace = true, features = ["dev"] }

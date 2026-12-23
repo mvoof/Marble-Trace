@@ -9,6 +9,7 @@
 //! context (the layout gate, the interact key's settings), both pushed by the
 //! main window whenever they change.
 
+pub mod assignments;
 pub mod dispatch;
 pub mod modes;
 pub mod runtime;

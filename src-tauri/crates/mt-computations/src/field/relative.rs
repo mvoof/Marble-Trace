@@ -73,6 +73,12 @@ impl Default for RelativeProcessor {
 }
 
 impl Processor for RelativeProcessor {
+    fn forget_slot(&mut self, slot: i32) {
+        mt_model::utils::lock_or_recover(&self.state).forget_slot(slot);
+        self.speeds.forget_slot(slot);
+        self.pit_timing.forget_slot(slot);
+    }
+
     fn id(&self) -> ProcessorId {
         ProcessorId::Relative
     }

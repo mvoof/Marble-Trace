@@ -1,0 +1,18 @@
+[package]
+name = "mt-widget-settings-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+gpui.workspace = true
+mt-app.workspace = true
+mt-design.workspace = true
+mt-ui.workspace = true
+mt-widgets.workspace = true
+serde_json.workspace = true
+gpui-base = "=1.1.0"

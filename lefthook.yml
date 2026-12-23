@@ -12,7 +12,6 @@ pre-commit:
       stage_fixed: true
     - name: rust-fmt
       glob: "*.rs"
-      root: "src-tauri/"
       run: cargo fmt
       stage_fixed: true
     - name: checks
@@ -27,5 +26,4 @@ pre-commit:
             run: npx vitest related --run {staged_files}
           - name: rust-clippy
             glob: "*.rs"
-            root: "src-tauri/"
             run: cargo clippy --all-targets -- -D warnings && cargo test

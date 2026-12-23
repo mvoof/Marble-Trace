@@ -16,6 +16,58 @@ release build ignores every tape and perf variable.
 
 ---
 
+## Which recording to use
+
+- **After adaptation**, `marble-trace-tape` v1 is the existing gzip stream below.
+  Its header names the sim. Frame `atMs` is elapsed capture time in milliseconds.
+  Session YAML follows the tick that read it. Older frames can lack pacing or
+  radio. Keep these private. ReplaySource has no pit commander. An invalid
+  path keeps the dev launcher disconnected. For offline checks use the test below.
+- **Before adaptation**, set `$env:MARBLE_TRACE_OBSERVATIONS = 'D:/tapes'`
+  in a dev build with an existing directory and connect to live iRacing.
+  Each connection creates a new `iracing-*.observations.jsonl`. Leave
+  `MARBLE_TRACE_REPLAY` unset. Set `MARBLE_TRACE_RECORD` too for paired
+  captures. Match by session and sim time, as the elapsed clocks start separately.
+  A game replay read through kerb is still a kerb input. Note game build,
+  live/replay mode, car, track configuration and app revision alongside the file.
+- **Synthetic** input uses the same observation schema with source `Synthetic`.
+  The shared fixture in `mt-sim-iracing/tests/traffic.jsonl` has two cars across
+  the finish line, a throttle lift, left then both sides occupied, pit entry,
+  refuelling, missing speed and a new session. It carries no real driver data.
+
+### Observation v1
+
+The header identifies `iracing-observations`, version 1 and source `Kerb`
+or `Synthetic`. Live capture copies a subset of kerb 0.6 IracingFrame after
+SDK decoding, before Marble Trace masks or conversions. It includes no YAML,
+names, account IDs or free text. Array indices only link slots within a session.
+Position and LapFraction are CarIdxPosition and CarIdxLapDistPct in slot order.
+Pit is OnPitRoad, Spotter is the CarLeftRight code. Speed (m/s), FuelLevel (L),
+Throttle (fraction) and RPM (rev/min) feed the measured Dynamics samples.
+An omitted Dynamics channel in a Snapshot is unsupported. Null means
+unavailable for this read. Kerb defaults cannot be
+distinguished from actual readings once decoded.
+
+Each read has monotonic microseconds since capture start (`at_us`), SessionNum
+(`session`), optional SessionTick and nonnegative SessionTime in seconds.
+Live frames are complete Snapshots of this subset. NotReady preserves state,
+Disconnected clears it. A Patch retains omitted fields and clears explicit
+nulls. Start each session or backward time jump with a Snapshot. File order
+breaks ties. A worker drains up to 256 queued reads. Overflow stops capture
+and leaves no valid count footer. Keep large files outside Git.
+
+Use `mt_sim_iracing::observations::replay(BufReader::new(file), from_us, visit)`
+with feature `dev`. It rebuilds from the beginning and visits observations
+from the inclusive offset without sleeping or connecting to a game. Check
+the returned Result before accepting measurements, as a missing footer can
+be detected after callbacks. Run from the workspace root in PowerShell.
+
+```powershell
+cargo test -p mt-sim-iracing --features dev --test observations
+$env:MT_TEST_TAPE = 'D:/tapes/session-1792587800.tape.jsonl.gz'
+cargo test -p mt-source --features dev --test legacy_replay -- --ignored
+```
+
 ## Paths: read this first
 
 - **Use absolute paths.** `tauri dev` runs the backend with `src-tauri/` as its
@@ -85,8 +137,8 @@ The main window's status reads **`REPLAY: <tape>`** while it plays.
 To start partway in, add `MARBLE_TRACE_REPLAY_FROM=<seconds>`. Frames before it
 are skipped; the last session YAML recorded before it is kept.
 
-**No `REPLAY:` in the status?** The tape was not opened and the app fell back
-to the live sim. The log says why — `Tape … cannot be replayed: …` — in
+**No `REPLAY:` in the status?** If the tape cannot open, the dev app stays
+disconnected until it can read the file. The log says why — `Tape … cannot be replayed: …` — in
 `%APPDATA%\com.voof.marble-trace\logs\marble-trace.log`. Nine times out of ten
 it is the path (see above).
 

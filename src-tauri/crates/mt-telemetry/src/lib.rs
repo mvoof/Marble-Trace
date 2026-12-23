@@ -28,3 +28,4 @@ pub fn register_types(types: &mut specta::TypeCollection) {
         .register::<delivery::counters::FieldDelivery>()
         .register::<settings::TelemetrySettings>();
 }
+pub mod native;

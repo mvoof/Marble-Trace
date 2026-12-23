@@ -1,10 +1,14 @@
 //! Owns the kerb connection. !Send — lives entirely on the telemetry thread.
 
+#[cfg(feature = "dev")]
+use crate::observations::Capture;
 use kerb::iracing::IRsdkConnection;
+use kerb::ReadResult;
 use kerb::{Connection, SimConnection, SimType as KerbSimType, TelemetryValue};
 use tracing::{debug, warn};
 
 use super::frame_map::{DeclaredVars, FromIracing};
+use super::native::Context;
 use super::pit_command::IracingPitCommander;
 use super::session_parse;
 use mt_model::contract::capabilities::Capabilities;
@@ -13,6 +17,9 @@ use mt_source::raw::{RawValue, RawValues, RawVarMeta, SessionTreeParser};
 use mt_source::{PitCommander, SessionParser, SourceFrame, SourceReadResult, TelemetrySource};
 
 pub struct IracingSource {
+    #[cfg(feature = "dev")]
+    capture: Option<Capture>,
+    pub(crate) context: Context,
     connection: Box<IRsdkConnection>,
     last_session_version: i32,
     /// What this car declares. Read once — the sim fixes the variable list for
@@ -85,6 +92,9 @@ impl IracingSource {
                 let declared = DeclaredVars::new(names);
 
                 Some(Self {
+                    #[cfg(feature = "dev")]
+                    capture: Capture::requested(),
+                    context: Default::default(),
                     connection: conn,
                     last_session_version: -1,
                     declared,
@@ -120,16 +130,23 @@ impl TelemetrySource for IracingSource {
 
     /// Reads a single frame blocking up to `timeout_ms`.
     fn read_frame(&mut self, timeout_ms: u32) -> SourceReadResult<SourceFrame> {
-        match self.connection.read_frame(timeout_ms) {
-            kerb::ReadResult::Frame(raw_frame) => {
+        let read = self.connection.read_frame(timeout_ms);
+        #[cfg(feature = "dev")]
+        if let Some(capture) = &mut self.capture {
+            capture.record(&read, &self.var_meta);
+        }
+
+        match read {
+            ReadResult::Frame(raw_frame) => {
+                self.context = Context::from_frame(&raw_frame, &self.declared);
                 let mut frame = SourceFrame::from_iracing(&raw_frame);
                 self.declared.mask_car_status(&mut frame.car_status);
                 self.declared.mask_radio(&mut frame.radio);
 
                 SourceReadResult::Frame(frame)
             }
-            kerb::ReadResult::NotReady => SourceReadResult::NotReady,
-            kerb::ReadResult::Disconnected => SourceReadResult::Disconnected,
+            ReadResult::NotReady => SourceReadResult::NotReady,
+            ReadResult::Disconnected => SourceReadResult::Disconnected,
         }
     }
 
@@ -148,8 +165,6 @@ impl TelemetrySource for IracingSource {
             self.last_session_version, current_version
         );
 
-        self.last_session_version = current_version;
-
         let Some(raw_yaml) = self.connection.session_yaml() else {
             warn!("session_yaml() returned None (version {})", current_version);
 
@@ -158,6 +173,7 @@ impl TelemetrySource for IracingSource {
 
         debug!("Fetched session YAML ({} bytes)", raw_yaml.len());
 
+        self.last_session_version = current_version;
         Some(raw_yaml)
     }
 

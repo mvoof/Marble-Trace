@@ -1092,7 +1092,27 @@ impl Default for DriverEntriesProcessor {
     }
 }
 
+impl DriverEntriesState {
+    pub(super) fn forget_slot(&mut self, slot: i32) {
+        self.pit_states.remove(&slot);
+        self.finished_cars.remove(&slot);
+        self.previous_laps.remove(&slot);
+        self.towed_cars.remove(&slot);
+        self.previous_location.remove(&slot);
+        self.previous_progress.remove(&slot);
+        if let Some(laps) = &mut self.laps_at_checkered {
+            laps.remove(&slot);
+        }
+    }
+}
+
 impl Processor for DriverEntriesProcessor {
+    fn forget_slot(&mut self, slot: i32) {
+        lock_or_recover(&self.state).forget_slot(slot);
+        self.speeds.forget_slot(slot);
+        self.pit_timing.forget_slot(slot);
+    }
+
     fn id(&self) -> ProcessorId {
         ProcessorId::DriverEntries
     }
@@ -1106,11 +1126,14 @@ impl Processor for DriverEntriesProcessor {
     }
 
     fn compute(&mut self, ctx: &ComputeContext) -> Option<ComputedOutput> {
+        self.compute_native(ctx, true)
+    }
+    fn compute_native(&mut self, ctx: &ComputeContext, ratings: bool) -> Option<ComputedOutput> {
         let mut frame = compute(
             ctx.car_idx,
             ctx.session,
             ctx.start_positions,
-            true,
+            ratings,
             ctx.session_state,
             &self.state,
         );

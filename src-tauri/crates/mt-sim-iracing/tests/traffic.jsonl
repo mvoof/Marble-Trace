@@ -1,0 +1,6 @@
+{"format":"iracing-observations","version":1,"source":"Synthetic"}
+{"at_us":0,"session":1,"tick":1,"seconds":10.0,"kind":"Snapshot","fields":[{"Speed":12},{"Throttle":0.5},{"FuelLevel":20},{"Position":[2,1]},{"LapFraction":[0.99,0.01]},{"Spotter":2},{"Pit":false}]}
+{"at_us":10000,"session":1,"tick":2,"seconds":10.01,"kind":"Patch","fields":[{"Throttle":0},{"Spotter":4},{"Pit":true}]}
+{"at_us":10000,"session":1,"tick":3,"seconds":10.01,"kind":"Patch","fields":[{"Speed":null},{"FuelLevel":21}]}
+{"at_us":20000,"session":2,"tick":0,"seconds":0,"kind":"Snapshot","fields":[{"Speed":0}]}
+{"end":4}

@@ -6,6 +6,9 @@ pub mod car_classes;
 pub mod flags;
 pub mod frame_map;
 pub mod ibt;
+pub mod native;
+#[cfg(feature = "dev")]
+pub mod observations;
 pub mod pit_command;
 pub mod radio;
 pub mod session_parse;

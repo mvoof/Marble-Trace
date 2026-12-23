@@ -84,7 +84,6 @@ pub struct ReferenceSelection {
 }
 
 impl ReferenceSelection {
-    #[cfg(test)]
     pub fn active(&self) -> Option<&Arc<ReferenceLapData>> {
         self.active.as_ref()
     }

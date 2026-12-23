@@ -242,7 +242,7 @@ impl TelemetrySource for RecordingSource {
 }
 
 /// The tape named by `MARBLE_TRACE_REPLAY`, if one is set. A tape that cannot
-/// be opened is reported once per attempt and the live sim is used instead.
+/// be opened is reported once per attempt. Keep the source disconnected in that case.
 pub fn replay_from_env(
     parsers_for: fn(SimType) -> SessionParsers,
 ) -> Option<Box<dyn TelemetrySource>> {

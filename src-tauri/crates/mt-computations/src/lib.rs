@@ -39,8 +39,7 @@ use timing::lap_log::LapLogProcessor;
 use timing::reference_lap::ReferenceLapProcessor;
 use track_shape::TrackShapeProcessor;
 
-/// Processor identity — reserved for diagnostics and per-processor gating (Этап 3+).
-#[allow(dead_code)]
+/// Stable within a process. These discriminants are never persisted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProcessorId {
     Coach,
@@ -162,6 +161,14 @@ pub trait Processor: Send {
     fn rate(&self) -> TickRate;
     fn compute(&mut self, ctx: &ComputeContext) -> Option<ComputedOutput>;
     fn reset(&mut self);
+    fn compute_native(
+        &mut self,
+        context: &ComputeContext,
+        _requested: bool,
+    ) -> Option<ComputedOutput> {
+        self.compute(context)
+    }
+    fn forget_slot(&mut self, _slot: i32) {}
     fn command(&mut self, _command: &ProcessorCommand) {}
     /// Writes this processor's part of the memory; most have none.
     fn remember(&self, _memory: &mut SessionMemory) {}
@@ -195,6 +202,65 @@ impl Default for ProcessorRegistry {
 }
 
 impl ProcessorRegistry {
+    /// Relative uses the field history when available. Reference changes apply on the next tick.
+    pub fn run_native(
+        &mut self,
+        capabilities: Capabilities,
+        context: &ComputeContext,
+        requested: impl Fn(ProcessorId) -> bool,
+        sample_incidents: bool,
+        mut collect: impl FnMut(ProcessorId, ComputedOutput),
+    ) {
+        for processor in &mut self.processors {
+            let identity = processor.id();
+            if !capabilities.contains(processor.required()) {
+                processor.reset();
+                continue;
+            }
+            let publish = requested(identity);
+            match identity {
+                ProcessorId::Proximity if !publish => continue,
+                ProcessorId::Incidents if !sample_incidents => continue,
+                ProcessorId::Relative if capabilities.contains(Capabilities::STANDINGS) => continue,
+                _ => {}
+            }
+            if let Some(output) = processor.compute_native(context, publish) {
+                if let ComputedOutput::DriverEntries(field) = &output {
+                    if requested(ProcessorId::Relative)
+                        && capabilities.contains(Capabilities::RELATIVE)
+                        && !context.session.cars.is_empty()
+                    {
+                        let mut relative =
+                            field::relative::compute(&field.entries, field.player_car_idx);
+                        // Relative has no rating projections in the Tauri contract.
+                        for row in &mut relative.entries {
+                            row.estimated_ir_delta_live = None;
+                            row.estimated_ir_delta_official = None;
+                            row.player_ir_delta_live = None;
+                            row.player_ir_delta_official = None;
+                        }
+                        collect(ProcessorId::Relative, ComputedOutput::Relative(relative));
+                    }
+                }
+                collect(identity, output);
+            }
+        }
+    }
+
+    pub fn forget_slot(&mut self, slot: i32) {
+        for processor in &mut self.processors {
+            processor.forget_slot(slot);
+        }
+    }
+
+    pub fn reset_matching(&mut self, matches: impl Fn(ProcessorId) -> bool) {
+        for processor in &mut self.processors {
+            if matches(processor.id()) {
+                processor.reset();
+            }
+        }
+    }
+
     pub fn command(&mut self, command: ProcessorCommand) {
         for processor in &mut self.processors {
             processor.command(&command);
@@ -285,4 +351,42 @@ pub fn register_types(types: &mut specta::TypeCollection) {
         .register::<field::proximity::RadarDistances>()
         .register::<field::relative::RelativeFrame>()
         .register::<rating::safety_rating::SafetyRatingFrame>();
+}
+
+#[cfg(test)]
+mod registry_tests {
+    use super::{ProcessorId::*, ProcessorRegistry};
+
+    #[test]
+    fn native_plan_has_one_slot_per_processor_in_execution_order() {
+        let registry = ProcessorRegistry::default();
+        let order: Vec<_> = registry
+            .processors
+            .iter()
+            .map(|processor| processor.id())
+            .collect();
+        assert_eq!(
+            order,
+            [
+                Coach,
+                CornerSpeeds,
+                Fuel,
+                LapDelta,
+                LapLog,
+                PaceCar,
+                PitStops,
+                Proximity,
+                Incidents,
+                ReferenceLap,
+                Relative,
+                DriverEntries,
+                SafetyRating,
+                TrackShape
+            ]
+        );
+        for (index, identity) in order.iter().enumerate() {
+            assert_eq!(*identity as usize, index);
+            assert!(index < u32::BITS as usize);
+        }
+    }
 }

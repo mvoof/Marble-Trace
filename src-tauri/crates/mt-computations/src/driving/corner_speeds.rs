@@ -618,3 +618,82 @@ mod tests {
         );
     }
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CornerPoint {
+    Entry,
+    Apex,
+    Exit,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TargetSpeed {
+    OnTarget,
+    Over,
+}
+
+impl CornerSpeedsFrame {
+    pub fn highlighted(&self) -> Option<CornerPoint> {
+        let passed = [self.entry_passed, self.apex_passed, self.exit_passed]
+            .into_iter()
+            .filter(|passed| *passed)
+            .count();
+        let points = [CornerPoint::Entry, CornerPoint::Apex, CornerPoint::Exit];
+        let index = if self.from_reference {
+            passed.min(points.len() - 1)
+        } else {
+            passed.checked_sub(1)?
+        };
+        points.get(index).copied()
+    }
+
+    pub fn target_state(&self, speed_mps: f32) -> Option<TargetSpeed> {
+        const TOLERANCE_MPS: f32 = 5.0 / 3.6;
+        if !self.from_reference {
+            return None;
+        }
+        let target = match self.highlighted()? {
+            CornerPoint::Entry => self.entry,
+            CornerPoint::Apex => self.apex,
+            CornerPoint::Exit => self.exit,
+        }?;
+        let difference = speed_mps - target;
+        if !difference.is_finite() {
+            return None;
+        }
+        if difference.abs() <= TOLERANCE_MPS {
+            Some(TargetSpeed::OnTarget)
+        } else {
+            (difference > 0.).then_some(TargetSpeed::Over)
+        }
+    }
+}
+#[cfg(test)]
+mod presentation_tests {
+    use super::*;
+
+    #[test]
+    fn highlights_next_target_or_last_measurement() {
+        let mut frame = CornerSpeedsFrame {
+            entry: Some(50.),
+            apex: Some(30.),
+            exit: Some(40.),
+            ..Default::default()
+        };
+        assert_eq!(frame.highlighted(), None);
+        frame.entry_passed = true;
+        assert_eq!(frame.highlighted(), Some(CornerPoint::Entry));
+        assert_eq!(frame.target_state(50.), None);
+        frame.from_reference = true;
+        assert_eq!(frame.highlighted(), Some(CornerPoint::Apex));
+        assert_eq!(frame.target_state(31.), Some(TargetSpeed::OnTarget));
+        assert_eq!(frame.target_state(32.), Some(TargetSpeed::Over));
+        assert_eq!(frame.target_state(28.), None);
+        assert_eq!(frame.target_state(f32::INFINITY), None);
+        frame.apex = None;
+        assert_eq!(frame.target_state(30.), None);
+        frame.apex_passed = true;
+        frame.exit_passed = true;
+        assert_eq!(frame.highlighted(), Some(CornerPoint::Exit));
+    }
+}

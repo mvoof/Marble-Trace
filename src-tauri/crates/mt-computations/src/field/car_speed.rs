@@ -38,6 +38,10 @@ pub struct CarSpeedTracker {
 }
 
 impl CarSpeedTracker {
+    pub(super) fn forget_slot(&mut self, slot: i32) {
+        self.samples.remove(&slot);
+    }
+
     pub fn apply(
         &mut self,
         entries: &mut [DriverEntry],
