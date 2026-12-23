@@ -18,9 +18,10 @@ use mt_presentation::{Content, Frame, Item};
 use mt_telemetry::native::{Batch, Demand, Screen, View};
 use mt_widgets::{Input, Registry};
 use std::{
-    cell::{Cell, RefCell},
+    cell::{Cell, Ref, RefCell},
     collections::HashMap,
     ptr::null_mut,
+    rc::Rc,
     sync::Arc,
     time::{Duration, Instant},
 };
@@ -118,7 +119,9 @@ enum Event {
 pub enum ShellEvent {
     Preferences(ShellPreferences),
     Mode(HudMode),
+    ScreensChanged,
 }
+pub type SharedScreens = Rc<RefCell<Screens>>;
 thread_local! {
     static EVENTS: RefCell<Option<mpsc::UnboundedSender<Event>>> = const {RefCell::new(None)};
     static HOST_WINDOW: Cell<HWND> = const { Cell::new(HWND(null_mut())) };
@@ -250,7 +253,7 @@ impl Render for Hud {
 }
 
 struct Composition {
-    screens: Option<Screens>,
+    screens: Option<SharedScreens>,
     registry: Registry,
     hidden: bool,
     catalog: Catalog,
@@ -264,10 +267,17 @@ struct Composition {
 }
 
 impl Composition {
-    fn new(mut screens: Option<Screens>, demo: bool) -> Result<Self> {
+    fn new(screens: Option<Screens>, demo: bool) -> Result<Self> {
+        Self::with_screens(screens.map(|screens| Rc::new(RefCell::new(screens))), demo)
+    }
+
+    fn with_screens(screens: Option<SharedScreens>, demo: bool) -> Result<Self> {
         let registry = Registry::built_in().map_err(|error| anyhow::anyhow!("{error:?}"))?;
-        let hidden = screens.as_ref().is_some_and(Screens::hide_all_widgets);
-        let language = screens.as_ref().and_then(Screens::language);
+        let hidden = screens
+            .as_ref()
+            .is_some_and(|screens| screens.borrow().hide_all_widgets());
+        let settings = screens.as_ref().map(|screens| screens.borrow());
+        let language = settings.as_ref().and_then(|screens| screens.language());
         let catalog = Catalog::new(
             Language::ALL
                 .iter()
@@ -275,11 +285,15 @@ impl Composition {
                 .find(|candidate| Some(candidate.tag()) == language)
                 .unwrap_or(Language::En),
         );
-        if let Some(screens) = screens.as_mut() {
-            registry.register(screens);
+        drop(settings);
+        if let Some(screens) = &screens {
+            registry.register(&mut screens.borrow_mut());
         }
         let preview = Content::Standings(Arc::new(standings::load("default", 0, 1.)?.0));
-        let demo = demo || screens.as_ref().and_then(Screens::active).is_none();
+        let demo = demo
+            || screens
+                .as_ref()
+                .is_none_or(|screens| screens.borrow().active().is_none());
         Ok(Self {
             screens,
             registry,
@@ -304,8 +318,8 @@ impl Composition {
         }
     }
 
-    fn screen(&self, name: &str) -> Option<(&Screens, ScreenId)> {
-        let screens = self.screens.as_ref()?;
+    fn screen(&self, name: &str) -> Option<(Ref<'_, Screens>, ScreenId)> {
+        let screens = self.screens.as_ref()?.borrow();
         let id = ScreenId::new(&screens.active()?.id, name);
         screens.screen(&id).filter(|screen| !screen.remote())?;
         Some((screens, id))
@@ -334,10 +348,15 @@ impl Composition {
             };
             return self
                 .registry
-                .project(screens, &id, now, false)
+                .project(&screens, &id, now, false)
                 .prepare(input, &self.catalog);
         }
-        if !self.fallback_preview || self.screens.as_ref().and_then(Screens::active).is_some() {
+        if !self.fallback_preview
+            || self
+                .screens
+                .as_ref()
+                .is_some_and(|screens| screens.borrow().active().is_some())
+        {
             return Vec::new();
         }
         let Content::Standings(data) = &self.preview;
@@ -363,7 +382,7 @@ impl Composition {
             |union, (screens, id)| {
                 union.union(
                     self.registry
-                        .project(screens, &id, now, self.hidden)
+                        .project(&screens, &id, now, self.hidden)
                         .demand(),
                 )
             },
@@ -379,7 +398,8 @@ impl Composition {
         let ids: Vec<_> = names
             .filter_map(|name| self.screen(name.as_ref()).map(|(_, id)| id))
             .collect();
-        if let Some(screens) = self.screens.as_mut() {
+        if let Some(screens) = &self.screens {
+            let mut screens = screens.borrow_mut();
             for id in ids {
                 let _ = screens.cycle(&id, direction, now);
             }
@@ -437,12 +457,12 @@ pub async fn run(app: &mut AsyncApp, screens: Option<Screens>, demo: bool) -> Re
 
 pub async fn run_shell(
     app: &mut AsyncApp,
-    screens: Option<Screens>,
+    screens: Option<SharedScreens>,
     settings: &ShellPreferences,
     events: mpsc::UnboundedReceiver<ShellEvent>,
     status_changed: impl Fn(ConnectionStatus) + 'static,
 ) -> Result<()> {
-    let mut composition = Composition::new(screens, false)?;
+    let mut composition = Composition::with_screens(screens, false)?;
     composition.demo = false;
     composition.fallback_preview = false;
     composition.apply_preferences(settings);
@@ -580,6 +600,7 @@ async fn drive(
                 composition.apply_preferences(&settings);
                 continue;
             }
+            Event::Shell(ShellEvent::ScreensChanged) => continue,
             Event::Shell(ShellEvent::Mode(mode)) => match mode {
                 HudMode::Normal => Mode::Passive,
                 HudMode::Drag => Mode::Move,
@@ -729,7 +750,7 @@ fn reconnect_uses_local_frames_of_the_active_physical_page() -> Result<()> {
     let (active, id) = composition.screen("DISPLAY2").context("Missing screen")?;
     let items = composition
         .registry
-        .project(active, &id, now, false)
+        .project(&active, &id, now, false)
         .prepare(Input::Preview(&composition.preview), &composition.catalog);
     assert_eq!(items.len(), 1);
     assert_eq!(items[0].id, "one");

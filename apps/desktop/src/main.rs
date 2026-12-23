@@ -12,6 +12,7 @@ mod settings_prototype;
 mod shell;
 mod standings;
 mod track_map;
+mod widgets;
 use standings::Panel;
 
 use anyhow::{ensure, Context as _, Result};

@@ -229,3 +229,76 @@ fn shipped_templates_fill_gaps_and_manifest_resolves_reset_geometry() {
     screens.reset_settings(&pad, &timer).unwrap();
     assert_eq!(screens.screen(&pad).unwrap().widgets[0].frame.width, 80.);
 }
+
+#[test]
+fn widget_panel_targets_round_trip_without_crossing_instances_or_templates() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut profile = Profile::open(directory.path()).unwrap();
+    let mut value = fixture().unwrap().value().clone();
+    value["widgetTemplates"]["fuel"]["future"] = json!(["keep"]);
+    let settings = Settings::checked(value).unwrap();
+    let mut screens = Screens::load(&settings).unwrap();
+    let screen = ScreenId::new("race", "left");
+    let template = PanelTarget::Template("fuel".into());
+    let original = screens.enable(&screen, "first", "fuel").unwrap();
+    let copy = screens.duplicate(&screen, &original).unwrap();
+    let instance = |widget: &str| PanelTarget::Instance {
+        layout: "race".into(),
+        widget: widget.into(),
+    };
+    let original = instance(&original);
+    let copy = instance(&copy);
+    let setting = |value| WidgetEdit::Setting("color".into(), json!(value));
+    screens.edit_widget(&template, setting("green")).unwrap();
+    screens
+        .edit_widget(&template, WidgetEdit::Layer(99.))
+        .unwrap();
+    assert_eq!(screens.panel_widget(&template).unwrap().frame.z, Some(99.));
+    screens.edit_widget(&copy, setting("blue")).unwrap();
+    screens
+        .edit_widget(&copy, WidgetEdit::Hotkeys(false))
+        .unwrap();
+    screens.edit_widget(&copy, WidgetEdit::Layer(42.)).unwrap();
+    screens
+        .edit_widget(&original, WidgetEdit::Layer(13.))
+        .unwrap();
+
+    screens.disable(&screen, "first", "fuel").unwrap();
+    assert!(!screens.panel_widget(&original).unwrap().enabled);
+    assert!(!screens.panel_widget(&copy).unwrap().enabled);
+    screens.enable(&screen, "first", "fuel").unwrap();
+
+    profile
+        .update(screens.settings(&settings).unwrap())
+        .unwrap();
+    profile.close().unwrap();
+    let profile = Profile::open(directory.path()).unwrap();
+    let settings = profile.settings().unwrap();
+    let mut screens = Screens::load(settings).unwrap();
+    assert_eq!(
+        settings.value()["widgetTemplates"]["fuel"]["future"],
+        json!(["keep"])
+    );
+    assert_eq!(
+        screens.panel_widget(&template).unwrap().settings["color"],
+        "green"
+    );
+    assert_eq!(screens.panel_widget(&template).unwrap().frame.z, None);
+    assert!(settings.value()["widgetTemplates"]["fuel"]["settings"]
+        .get("zIndex")
+        .is_none());
+    let original = screens.panel_widget(&original).unwrap();
+    assert!(original.enabled);
+    assert_eq!(original.settings["color"], "red");
+    assert_eq!(original.frame.z, Some(13.));
+    let duplicate = screens.panel_widget(&copy).unwrap();
+    assert!(!duplicate.enabled);
+    assert_eq!(duplicate.hotkeys, Some(false));
+    assert_eq!(duplicate.settings["color"], "blue");
+    assert_eq!(duplicate.frame.z, Some(42.));
+    screens.edit_widget(&copy, WidgetEdit::Reset).unwrap();
+    let duplicate = screens.panel_widget(&copy).unwrap();
+    assert!(duplicate.settings.is_empty());
+    assert_eq!(duplicate.hotkeys, Some(false));
+    assert_eq!(duplicate.frame.z, Some(42.));
+}

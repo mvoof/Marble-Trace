@@ -17,6 +17,7 @@ gpui.workspace = true
 gpui-kit-assets = { version = "=1.1.0", default-features = false, features = ["bundled", "gpui-pre"] }
 mt-screen.workspace = true
 mt-widgets.workspace = true
+mt-widget-settings-ui.workspace = true
 mt-presentation.workspace = true
 mt-telemetry.workspace = true
 gpui_platform.workspace = true

@@ -8,7 +8,7 @@ macro_rules! icons {
         icon_assets!(ShellIcons, [$($source),+]);
 
         #[derive(Clone, Copy, PartialEq, Eq, Hash)]
-        pub(super) enum Icon {
+        pub(crate) enum Icon {
             $($name,)+
             Brand,
             GitHub,
@@ -55,6 +55,12 @@ icons!(
     Info => Info,
     Globe => Globe,
     ChevronDown => ChevronDown,
+    PanelLeft => PanelLeft,
+    PanelTop => PanelTop,
+    Shrink => Shrink,
+    Maximize => Maximize,
+    Check => Check,
+    Plus => Plus,
 );
 
 type Images = RefCell<HashMap<(Icon, u32, u32), Arc<RenderImage>>>;
@@ -63,7 +69,7 @@ thread_local! {
     static IMAGES: Images = RefCell::new(HashMap::new());
 }
 
-pub(super) fn icon(symbol: Icon, extent: f32, color: u32, window: &Window) -> Div {
+pub(crate) fn icon(symbol: Icon, extent: f32, color: u32, window: &Window) -> Div {
     let pixels = (extent * window.scale_factor()).round().max(1.) as u32;
     let image = IMAGES.with_borrow_mut(|images| {
         let key = (symbol, pixels, color);

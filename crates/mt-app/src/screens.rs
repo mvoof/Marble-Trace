@@ -48,6 +48,7 @@ pub enum Error {
 }
 type Result<T> = std::result::Result<T, Error>;
 pub const HOLD_DELAY: Duration = Duration::from_millis(250);
+#[derive(Clone)]
 struct Press {
     screen: ScreenId,
     page: String,
@@ -59,7 +60,10 @@ struct Press {
 /// The widget manifest checks overrides and resolves content-dependent dimensions.
 pub type ResolveSettings = fn(&Widget, &mut Fields) -> Option<Size>;
 
+#[derive(Clone)]
 pub struct Screens {
+    edited_templates: HashSet<String>,
+    template_layers: HashMap<String, f64>,
     resolvers: HashMap<String, ResolveSettings>,
     data: ProfileData,
     editor: Option<String>,
@@ -153,6 +157,8 @@ impl Screens {
             }
         }
         Ok(Self {
+            edited_templates: HashSet::new(),
+            template_layers: HashMap::new(),
             resolvers: HashMap::new(),
             editor: None,
             data,
@@ -165,6 +171,18 @@ impl Screens {
         let mut value = current.value().clone();
         value["layouts"] = serde_json::to_value(&self.data.layouts)?;
         value["activeLayoutId"] = serde_json::to_value(&self.data.active_layout_id)?;
+        for kind in &self.edited_templates {
+            let Some(template) = self.data.widget_templates.get(kind) else {
+                continue;
+            };
+            let destination = &mut value["widgetTemplates"][kind];
+            destination["enabled"] = template.enabled.into();
+            destination["size"] = serde_json::to_value(&template.size)?;
+            if template.design.is_some() {
+                destination["design"] = serde_json::to_value(&template.design)?;
+            }
+            destination["settings"] = serde_json::to_value(&template.settings)?;
+        }
         Settings::checked(value)
     }
     pub fn hide_all_widgets(&self) -> bool {
@@ -332,5 +350,7 @@ impl Screens {
 mod pages;
 
 mod instances;
+mod widget_settings;
+pub use widget_settings::{PanelTarget, WidgetEdit};
 
 mod layouts;

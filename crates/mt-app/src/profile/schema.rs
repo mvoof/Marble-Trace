@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 pub type Fields = serde_json::Map<String, Value>;
 
 // Validate known structure while retaining extension fields and exact JSON numbers.
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProfileData {
     pub app: Fields,
@@ -19,7 +19,7 @@ pub struct ProfileData {
     #[serde(default)]
     pub auto_switch_rules: Vec<Fields>,
 }
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 pub struct Units {
     pub system: System,
 }
@@ -30,7 +30,7 @@ pub enum System {
     Metric,
     Imperial,
 }
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 pub struct Template {
     pub enabled: bool,
     pub size: Size,

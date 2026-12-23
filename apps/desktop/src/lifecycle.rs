@@ -3,8 +3,8 @@ mod tray;
 
 use crate::{
     hud, overlay,
-    shell::{catalog_for, HudMode, Shell, ShellCallbacks, SimStatus},
-    standings,
+    shell::{catalog_for, HudMode, Section, Shell, ShellCallbacks, SimStatus},
+    standings, widgets,
 };
 use anyhow::{anyhow, Context as _, Result};
 use futures::{channel::mpsc, StreamExt};
@@ -12,7 +12,11 @@ use gpui::{
     prelude::*, px, size, AsyncApp, Bounds, QuitMode, TitlebarOptions, WindowBounds, WindowOptions,
 };
 use mt_app::{
-    profile::Profile, screens::Screens, shell::ShellPreferences, telemetry::ConnectionStatus, Core,
+    profile::{Profile, Settings},
+    screens::Screens,
+    shell::ShellPreferences,
+    telemetry::ConnectionStatus,
+    Core,
 };
 use placement::Placement;
 use std::{
@@ -41,7 +45,11 @@ pub fn run(directory: PathBuf) -> Result<ExitCode> {
     let profile = Profile::open(&directory)?;
     let (preferences, screens, profile_error) = match profile.settings() {
         Ok(settings) => match Screens::load(settings) {
-            Ok(screens) => (ShellPreferences::read(settings), Some(screens), None),
+            Ok(screens) => (
+                ShellPreferences::read(settings),
+                Some(Rc::new(RefCell::new(screens))),
+                None,
+            ),
             Err(error) => (
                 ShellPreferences::read(settings),
                 None,
@@ -93,9 +101,10 @@ pub fn run(directory: PathBuf) -> Result<ExitCode> {
                 let (events, receiver) = mpsc::unbounded();
                 let hud_errors = events.clone();
                 let statuses = events.clone();
+                let hud_screens = screens.clone();
                 *hud_task.borrow_mut() = Some(app.spawn(async move |app| {
                     if let Err(error) =
-                        hud::run_shell(app, screens, &preferences, receive_hud, move |status| {
+                        hud::run_shell(app, hud_screens, &preferences, receive_hud, move |status| {
                             let _ = statuses.unbounded_send(Event::SimStatus(status));
                         })
                         .await
@@ -108,8 +117,11 @@ pub fn run(directory: PathBuf) -> Result<ExitCode> {
                     app,
                     directory,
                     core,
-                    preferences,
-                    profile_error,
+                    ShellStartup {
+                        preferences,
+                        profile_error,
+                        screens,
+                    },
                     send_hud,
                     (events, receiver),
                 )
@@ -134,12 +146,21 @@ type ProfileCore = Core<Profile, fn(Profile) -> io::Result<()>>;
 type HudSender = mpsc::UnboundedSender<hud::ShellEvent>;
 type WindowEvents = (mpsc::UnboundedSender<Event>, mpsc::UnboundedReceiver<Event>);
 
+struct ShellStartup {
+    preferences: ShellPreferences,
+    profile_error: Option<String>,
+    screens: Option<hud::SharedScreens>,
+}
+
 async fn open(
     app: &mut AsyncApp,
     directory: PathBuf,
     core: Rc<RefCell<ProfileCore>>,
-    preferences: ShellPreferences,
-    profile_error: Option<String>,
+    ShellStartup {
+        preferences,
+        profile_error,
+        screens,
+    }: ShellStartup,
     hud: HudSender,
     (events, mut receive): WindowEvents,
 ) -> Result<()> {
@@ -149,6 +170,9 @@ async fn open(
         standings::load_fonts(app)
     })?;
     let mut tray = Tray::new(&catalog_for(&preferences), events.clone())?;
+    let widgets = screens
+        .map(|screens| widget_page(screens, core.clone(), hud.clone()))
+        .transpose()?;
     let current = Cell::new(preferences);
     let callbacks = {
         let saved = core.clone();
@@ -210,6 +234,17 @@ async fn open(
             move |window, cx| {
                 let shell = cx.new(|cx| {
                     let mut shell = Shell::new(preferences, callbacks, cx);
+                    if let Some(widgets) = widgets {
+                        let page = cx.new(|_| widgets);
+                        shell.attach_section(
+                            Section::Widgets,
+                            move |catalog, _, cx| {
+                                page.update(cx, |page, cx| page.localize(catalog.language(), cx));
+                                page.clone().into_any_element()
+                            },
+                            cx,
+                        );
+                    }
                     shell.focus(window, cx);
                     if let Some(error) = profile_error {
                         shell.notify_error(error, cx);
@@ -324,4 +359,73 @@ async fn open(
     }
 
     Ok(())
+}
+
+fn widget_page(
+    screens: hud::SharedScreens,
+    core: Rc<RefCell<ProfileCore>>,
+    hud: HudSender,
+) -> Result<widgets::Widgets> {
+    let preferences = core
+        .borrow_mut()
+        .command(|profile| {
+            profile
+                .settings()
+                .ok()
+                .map_or_else(widgets::ViewPreferences::default, |settings| {
+                    let app = &settings.value()["app"];
+                    widgets::ViewPreferences {
+                        alphabetical: app["widgetMenuSort"] == "az",
+                        preview_left: app["widgetPreviewPosition"] == "left",
+                    }
+                })
+        })
+        .map_err(|_| anyhow!("Application stopped"))?;
+    let mutate: widgets::Mutate = {
+        let screens = screens.clone();
+        let core = core.clone();
+        Rc::new(move |action| {
+            let mut next = screens.borrow().clone();
+            action(&mut next).map_err(|error| format!("{error:?}"))?;
+            update_profile(&core, |current| next.settings(current))?;
+            *screens.borrow_mut() = next;
+            let _ = hud.unbounded_send(hud::ShellEvent::ScreensChanged);
+            Ok(())
+        })
+    };
+    let save: widgets::Save = Rc::new(move |preferences| {
+        update_profile(&core, |current| {
+            let mut next = current.value().clone();
+            next["app"]["widgetMenuSort"] = if preferences.alphabetical {
+                "az"
+            } else {
+                "tier"
+            }
+            .into();
+            next["app"]["widgetPreviewPosition"] = if preferences.preview_left {
+                "left"
+            } else {
+                "top"
+            }
+            .into();
+            Settings::checked(next)
+        })
+    });
+    widgets::Widgets::new(screens, mutate, save, preferences)
+}
+
+fn update_profile(
+    core: &RefCell<ProfileCore>,
+    update: impl FnOnce(&Settings) -> io::Result<Settings>,
+) -> Result<(), String> {
+    core.borrow_mut()
+        .command(|profile| {
+            let current = profile.settings().map_err(ToString::to_string)?;
+            let next = update(current).map_err(|error| error.to_string())?;
+            if next.value() == current.value() {
+                return Ok(());
+            }
+            profile.update(next).map_err(|error| error.to_string())
+        })
+        .map_err(|_| String::from("Application stopped"))?
 }

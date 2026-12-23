@@ -4920,6 +4920,7 @@ dependencies = [
  "mt-screen",
  "mt-telemetry",
  "mt-ui",
+ "mt-widget-settings-ui",
  "mt-widgets",
  "raw-window-handle",
  "resvg 0.45.1",
@@ -5089,6 +5090,19 @@ dependencies = [
  "serde",
  "serde_json",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "mt-widget-settings-ui"
+version = "0.0.0"
+dependencies = [
+ "gpui",
+ "gpui-base",
+ "mt-app",
+ "mt-design",
+ "mt-ui",
+ "mt-widgets",
+ "serde_json",
 ]
 
 [[package]]

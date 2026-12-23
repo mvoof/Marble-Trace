@@ -11,7 +11,7 @@ use mt_design::{theme::*, Catalog, Language};
 
 mod appearance;
 mod header;
-mod icons;
+pub(crate) mod icons;
 mod settings;
 pub use settings::Tab as SettingsSection;
 
@@ -158,10 +158,6 @@ impl Shell {
     }
 
     /// The callback owns its section content and receives the active locale on each render.
-    #[expect(
-        dead_code,
-        reason = "installed by the separate native section migrations"
-    )]
     pub fn attach_section(
         &mut self,
         section: Section,

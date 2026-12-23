@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/mt-design", "crates/mt-ui", "crates/mt-app", "crates/mt-presentation", "crates/mt-screen", "crates/mt-widgets", "src-tauri", "src-tauri/crates/*", "apps/desktop", "apps/web-proof"]
+members = ["crates/mt-design", "crates/mt-ui", "crates/mt-app", "crates/mt-presentation", "crates/mt-screen", "crates/mt-widgets", "crates/mt-widget-settings-ui", "src-tauri", "src-tauri/crates/*", "apps/desktop", "apps/web-proof"]
 resolver = "2"
 
 [workspace.package]
@@ -32,6 +32,7 @@ mt-app = { path = "crates/mt-app" }
 mt-presentation = { path = "crates/mt-presentation" }
 mt-screen = { path = "crates/mt-screen" }
 mt-widgets = { path = "crates/mt-widgets" }
+mt-widget-settings-ui = { path = "crates/mt-widget-settings-ui" }
 gpui = { git = "https://github.com/zed-industries/gpui", rev = "b3503fcd910f715554969a4750b737d0d81e1654", default-features = false, features = ["image"] }
 gpui_platform = { git = "https://github.com/zed-industries/gpui", rev = "b3503fcd910f715554969a4750b737d0d81e1654", default-features = false }
 gpui_platform_web = { git = "https://github.com/zed-industries/gpui", rev = "b3503fcd910f715554969a4750b737d0d81e1654", default-features = false }

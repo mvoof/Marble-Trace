@@ -60,9 +60,16 @@ impl Layout {
 }
 
 impl Screens {
-    fn instance(&self, id: &ScreenId, key: &str) -> Result<&Widget> {
+    pub(super) fn instance(&self, id: &ScreenId, key: &str) -> Result<&Widget> {
         self.screen(id)
             .and_then(|screen| screen.widgets.iter().find(|widget| widget.id == key))
+            .ok_or(Error::Missing)
+    }
+    pub(super) fn instance_mut(&mut self, id: &ScreenId, key: &str) -> Result<&mut Widget> {
+        self.screen_mut(id)?
+            .widgets
+            .iter_mut()
+            .find(|widget| widget.id == key)
             .ok_or(Error::Missing)
     }
     pub fn ordinal(&self, id: &ScreenId, key: &str) -> Option<(usize, usize)> {
@@ -134,26 +141,15 @@ impl Screens {
     pub fn reset_settings(&mut self, id: &ScreenId, key: &str) -> Result<()> {
         self.replace_settings(id, key, Fields::new())
     }
-    fn replace_settings(&mut self, id: &ScreenId, key: &str, mut settings: Fields) -> Result<()> {
+    pub(super) fn replace_settings(
+        &mut self,
+        id: &ScreenId,
+        key: &str,
+        mut settings: Fields,
+    ) -> Result<()> {
         let target = self.instance(id, key)?;
-        let size = self
-            .resolvers
-            .get(&target.r#type)
-            .and_then(|resolve| resolve(target, &mut settings));
-        if size.as_ref().is_some_and(|size| {
-            !size.width.is_finite()
-                || !size.height.is_finite()
-                || size.width <= 0.
-                || size.height <= 0.
-        }) {
-            return Err(Error::InvalidProfile);
-        }
-        let widget = self
-            .screen_mut(id)?
-            .widgets
-            .iter_mut()
-            .find(|widget| widget.id == key)
-            .ok_or(Error::Missing)?;
+        let size = self.resolved_size(target, &mut settings)?;
+        let widget = self.instance_mut(id, key)?;
         widget.settings = settings;
         if let Some(size) = size {
             widget.frame.width = size.width;

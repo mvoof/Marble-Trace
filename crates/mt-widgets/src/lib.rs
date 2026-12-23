@@ -37,6 +37,10 @@ pub enum RegistrationError {
 pub struct Registry(BTreeMap<&'static str, &'static Manifest>);
 
 impl Registry {
+    pub fn manifests(&self) -> impl Iterator<Item = &'static Manifest> + '_ {
+        self.0.values().copied()
+    }
+
     pub fn built_in() -> Result<Self, RegistrationError> {
         Self::new(inventory::iter::<Manifest>)
     }
@@ -179,15 +183,15 @@ fn appearance(settings: &Fields) -> Appearance {
         background: settings
             .get("backgroundColor")
             .and_then(serde_json::Value::as_str)
-            .and_then(color),
+            .and_then(parse_widget_color),
         border: settings
             .get("borderColor")
             .and_then(serde_json::Value::as_str)
-            .and_then(color),
+            .and_then(parse_widget_color),
     }
 }
 
-fn color(value: &str) -> Option<u32> {
+pub fn parse_widget_color(value: &str) -> Option<u32> {
     if value == "transparent" {
         return Some(0);
     }
@@ -200,16 +204,20 @@ fn color(value: &str) -> Option<u32> {
             _ => None,
         };
     }
-    let parts: Vec<_> = value
-        .strip_prefix("rgba(")?
+    let (channels, has_alpha) = value
+        .strip_prefix("rgba(")
+        .map(|channels| (channels, true))
+        .or_else(|| value.strip_prefix("rgb(").map(|channels| (channels, false)))?;
+    let parts: Vec<_> = channels
         .strip_suffix(')')?
         .split(',')
         .map(str::trim)
         .collect();
-    let [red, green, blue, alpha] = parts.as_slice() else {
-        return None;
+    let (red, green, blue, alpha) = match (parts.as_slice(), has_alpha) {
+        ([red, green, blue, alpha], true) => (red, green, blue, alpha.parse::<f32>().ok()?),
+        ([red, green, blue], false) => (red, green, blue, 1.),
+        _ => return None,
     };
-    let alpha = alpha.parse::<f32>().ok()?;
     if !alpha.is_finite() {
         return None;
     }
@@ -219,6 +227,12 @@ fn color(value: &str) -> Option<u32> {
         blue.parse().ok()?,
         (alpha.clamp(0., 1.) * 255.).round() as u8,
     ]))
+}
+
+pub fn widget_color_with_opacity(color: u32, percent: u8) -> String {
+    let [red, green, blue, _] = color.to_be_bytes();
+    let alpha = f32::from(percent.min(100)) / 100.;
+    format!("rgba({red},{green},{blue},{alpha})")
 }
 
 fn setting<T: for<'de> Deserialize<'de>>(settings: &Fields, key: &str, default: T) -> T {
